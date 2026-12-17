@@ -28,7 +28,7 @@ export function createVercelHandler({
 
   const initialize = async () => {
     const config = configReader()
-    await databaseConnector(config.mongoUri)
+    await databaseConnector(config.mongoUri, { maxPoolSize: config.mongoMaxPoolSize })
     return appFactory({ config, serveClient: false })
   }
 

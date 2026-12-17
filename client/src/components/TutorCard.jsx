@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)}đ`
+const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)} VNĐ`
 
 function TutorCard({ tutor, layout = 'grid' }) {
   return (
@@ -25,7 +25,7 @@ function TutorCard({ tutor, layout = 'grid' }) {
       <div className="tutor-card__footer">
         <span>
           <small>Mức tham khảo</small>
-          <strong>{formatVnd(tutor.rate)} / buổi</strong>
+          <strong>{formatVnd(tutor.rate)}/buổi · {tutor.durationMinutes} phút</strong>
         </span>
         <Link className="button button--outline button--small" to={`/tutors/${tutor.id}`}>
           Xem hồ sơ

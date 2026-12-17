@@ -24,11 +24,15 @@ test('rewrite Vercel không cho path nội bộ bất hợp lệ', () => {
 
 test('Vercel handler khởi tạo app một lần và không phục vụ static qua Express', async () => {
   let initializationCount = 0
+  let connectorOptions
   const apiApp = express()
   apiApp.get('/api/health', (_req, res) => res.json({ status: 'ok' }))
   const handler = createVercelHandler({
-    configReader: () => ({ mongoUri: 'mongodb://fixture.invalid/test' }),
-    databaseConnector: async () => { initializationCount += 1 },
+    configReader: () => ({ mongoUri: 'mongodb://fixture.invalid/test', mongoMaxPoolSize: 7 }),
+    databaseConnector: async (_uri, options) => {
+      initializationCount += 1
+      connectorOptions = options
+    },
     appFactory: ({ serveClient }) => {
       assert.equal(serveClient, false)
       return apiApp
@@ -41,11 +45,12 @@ test('Vercel handler khởi tạo app một lần và không phục vụ static 
   await request(wrapper).get('/api/index?__path=health').expect(200, { status: 'ok' })
   await request(wrapper).get('/api/index?__path=health').expect(200, { status: 'ok' })
   assert.equal(initializationCount, 1)
+  assert.deepEqual(connectorOptions, { maxPoolSize: 7 })
 })
 
 test('lỗi khởi tạo Vercel trả 503 mà không lộ chuỗi kết nối', async () => {
   const handler = createVercelHandler({
-    configReader: () => ({ mongoUri: 'mongodb://fixture.invalid/test' }),
+    configReader: () => ({ mongoUri: 'mongodb://fixture.invalid/test', mongoMaxPoolSize: 7 }),
     databaseConnector: async () => { throw new Error('mongodb://user:secret@host/test') },
     logger: { error() {} },
   })
@@ -60,6 +65,8 @@ test('lỗi khởi tạo Vercel trả 503 mà không lộ chuỗi kết nối', 
 test('vercel.json giữ API rewrite trước SPA fallback và đúng output', async () => {
   const config = JSON.parse(await fs.readFile(path.join(repositoryRoot, 'vercel.json'), 'utf8'))
   assert.equal(config.buildCommand, 'npm run build')
+  assert.equal(config.installCommand, 'npm ci --include=dev')
+  assert.equal(config.framework, null)
   assert.equal(config.outputDirectory, 'client/dist')
   assert.equal(config.rewrites[0].source, '/api/:path*')
   assert.equal(config.rewrites[1].destination, '/index.html')

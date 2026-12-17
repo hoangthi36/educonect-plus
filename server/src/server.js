@@ -4,7 +4,7 @@ import { connectDatabase, disconnectDatabase } from './config/database.js'
 import { readConfig } from './config/env.js'
 
 const config = readConfig()
-await connectDatabase(config.mongoUri)
+await connectDatabase(config.mongoUri, { maxPoolSize: config.mongoMaxPoolSize })
 
 const app = createApp({ config })
 const server = http.createServer(app)

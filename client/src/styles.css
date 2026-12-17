@@ -346,9 +346,9 @@ select:focus-visible {
 }
 
 .hero-search {
-  max-width: 720px;
+  max-width: 900px;
   display: grid;
-  grid-template-columns: minmax(180px, 1.35fr) minmax(150px, 0.9fr) auto;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(145px, 0.85fr) minmax(175px, 1fr) auto;
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--border);
@@ -364,7 +364,8 @@ select:focus-visible {
   padding: 5px 12px;
 }
 
-.search-field--location {
+.search-field--location,
+.search-field--fee {
   border-left: 1px solid var(--border);
 }
 
@@ -1233,7 +1234,8 @@ select:focus-visible {
     padding: 8px 10px;
   }
 
-  .search-field--location {
+  .search-field--location,
+  .search-field--fee {
     border-top: 1px solid var(--border);
     border-left: 0;
   }

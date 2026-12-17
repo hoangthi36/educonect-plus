@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
 
+const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)} VNĐ`
+
 function formFromUser(user) {
   return {
     name: user.name,
@@ -8,6 +10,10 @@ function formFromUser(user) {
     location: user.profile?.location || '',
     headline: user.profile?.headline || '',
     subjects: (user.profile?.subjects || []).join(', '),
+    sessionFee: user.profile?.sessionFee ? String(user.profile.sessionFee) : '',
+    sessionDurationMinutes: user.profile?.sessionDurationMinutes
+      ? String(user.profile.sessionDurationMinutes)
+      : '',
   }
 }
 
@@ -33,6 +39,8 @@ function AccountProfilePage() {
     }
     if (user.role === 'tutor') {
       patch.subjects = form.subjects.split(',').map((item) => item.trim()).filter(Boolean)
+      patch.sessionFee = Number(form.sessionFee)
+      patch.sessionDurationMinutes = Number(form.sessionDurationMinutes)
     }
     try {
       await updateProfile(patch)
@@ -78,11 +86,53 @@ function AccountProfilePage() {
             <textarea name="headline" maxLength="160" value={form.headline} onChange={update} />
           </label>
           {user.role === 'tutor' && (
-            <label className="form-field">
-              <span>Môn dạy</span>
-              <input name="subjects" maxLength="300" value={form.subjects} onChange={update} placeholder="Ví dụ: Toán, Vật lý" />
-              <small>Phân tách các môn bằng dấu phẩy; tối đa 10 mục.</small>
-            </label>
+            <>
+              <label className="form-field">
+                <span>Môn dạy</span>
+                <input name="subjects" maxLength="300" value={form.subjects} onChange={update} placeholder="Ví dụ: Toán, Vật lý" />
+                <small>Phân tách các môn bằng dấu phẩy; tối đa 10 mục.</small>
+              </label>
+              <div className="account-form__grid">
+                <label className="form-field">
+                  <span>Học phí mỗi buổi (VNĐ/buổi)</span>
+                  <input
+                    name="sessionFee"
+                    type="number"
+                    inputMode="numeric"
+                    required
+                    min="150000"
+                    max="250000"
+                    step="10000"
+                    value={form.sessionFee}
+                    onChange={update}
+                    placeholder="Ví dụ: 150000"
+                  />
+                  <small>Nhập từ 150.000 đến 250.000 VNĐ cho mỗi buổi.</small>
+                </label>
+                <label className="form-field">
+                  <span>Thời lượng mỗi buổi (phút)</span>
+                  <input
+                    name="sessionDurationMinutes"
+                    type="number"
+                    inputMode="numeric"
+                    required
+                    min="30"
+                    max="240"
+                    step="15"
+                    value={form.sessionDurationMinutes}
+                    onChange={update}
+                    placeholder="Ví dụ: 90"
+                  />
+                  <small>Giúp phụ huynh hiểu rõ mức phí áp dụng cho bao nhiêu phút.</small>
+                </label>
+              </div>
+              {form.sessionFee && form.sessionDurationMinutes && (
+                <div className="profile-fee-preview" aria-live="polite">
+                  <span>Xem trước mức phí trên hồ sơ</span>
+                  <strong>{formatVnd(Number(form.sessionFee))}/buổi · {form.sessionDurationMinutes} phút</strong>
+                </div>
+              )}
+            </>
           )}
           <div className="account-form__actions">
             <button className="button button--primary" type="submit" disabled={submitting}>

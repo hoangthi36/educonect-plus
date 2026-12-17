@@ -2,13 +2,6 @@ export const subjectOptions = ['Toán', 'Tiếng Anh', 'Vật lý', 'Hóa học'
 
 export const locationOptions = ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng']
 
-export const priceOptions = [
-  { label: 'Không giới hạn', value: '' },
-  { label: 'Đến 220.000đ / buổi', value: '220000' },
-  { label: 'Đến 250.000đ / buổi', value: '250000' },
-  { label: 'Đến 300.000đ / buổi', value: '300000' },
-]
-
 export const tutors = [
   {
     id: 'nguyen-thu-ha',
@@ -21,6 +14,7 @@ export const tutors = [
     city: 'Hà Nội',
     subjects: ['Toán', 'Toán lớp 9', 'Luyện thi 10'],
     rate: 250000,
+    durationMinutes: 90,
     experience: '5 năm kinh nghiệm giảng dạy',
     introduction:
       'Tập trung củng cố kiến thức nền tảng, xây dựng thói quen tự kiểm tra và chuẩn bị kế hoạch ôn tập phù hợp với mục tiêu của học sinh.',
@@ -39,6 +33,7 @@ export const tutors = [
     city: 'Hà Nội',
     subjects: ['Vật lý', 'Toán', 'Luyện thi THPT'],
     rate: 200000,
+    durationMinutes: 90,
     experience: '3 năm hỗ trợ học sinh lớp 10–12',
     introduction:
       'Ưu tiên giúp học sinh hiểu bản chất hiện tượng, nhận diện dạng bài và luyện cách trình bày lời giải mạch lạc.',
@@ -56,7 +51,8 @@ export const tutors = [
     area: 'Đống Đa',
     city: 'Hà Nội',
     subjects: ['Tiếng Anh', 'IELTS', 'Tiếng Anh THCS'],
-    rate: 300000,
+    rate: 250000,
+    durationMinutes: 90,
     experience: '6 năm dạy kèm 1–1',
     introduction:
       'Xây dựng lộ trình theo mục tiêu giao tiếp hoặc học thuật, cân bằng từ vựng, phát âm và kỹ năng làm bài.',
@@ -75,6 +71,7 @@ export const tutors = [
     city: 'Hà Nội',
     subjects: ['Hóa học', 'Luyện thi THPT'],
     rate: 220000,
+    durationMinutes: 90,
     experience: '4 năm đồng hành cùng học sinh THPT',
     introduction:
       'Hệ thống hóa kiến thức theo chuyên đề và giúp học sinh hình thành quy trình giải bài ổn định.',
@@ -92,7 +89,8 @@ export const tutors = [
     area: 'Nam Từ Liêm',
     city: 'Hà Nội',
     subjects: ['Tiếng Nhật', 'JLPT N5', 'Giao tiếp cơ bản'],
-    rate: 280000,
+    rate: 250000,
+    durationMinutes: 90,
     experience: '4 năm dạy tiếng Nhật sơ cấp',
     introduction:
       'Hỗ trợ người mới bắt đầu xây nền phát âm, chữ viết và phản xạ giao tiếp trong tình huống quen thuộc.',
@@ -111,6 +109,7 @@ export const tutors = [
     city: 'TP. Hồ Chí Minh',
     subjects: ['Ngữ văn', 'Ngữ văn THCS', 'Luyện viết'],
     rate: 230000,
+    durationMinutes: 90,
     experience: '4 năm hướng dẫn đọc hiểu và viết',
     introduction:
       'Giúp học sinh đọc đề có phương pháp, tìm ý và diễn đạt rõ ràng thay vì học thuộc bài mẫu.',
@@ -129,6 +128,7 @@ export const tutors = [
     city: 'Đà Nẵng',
     subjects: ['Toán', 'Toán tiểu học'],
     rate: 180000,
+    durationMinutes: 90,
     experience: '2 năm hỗ trợ học sinh tiểu học',
     introduction:
       'Tạo không khí học nhẹ nhàng, giúp học sinh nắm chắc phép tính và tự tin giải bài toán có lời văn.',

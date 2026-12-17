@@ -6,6 +6,8 @@ const profileSchema = new mongoose.Schema(
     location: { type: String, default: '', maxlength: 100 },
     headline: { type: String, default: '', maxlength: 160 },
     subjects: { type: [String], default: [] },
+    sessionFee: { type: Number, default: null, min: 150000, max: 250000 },
+    sessionDurationMinutes: { type: Number, default: null, min: 30, max: 240 },
     verificationStatus: {
       type: String,
       enum: ['unverified'],

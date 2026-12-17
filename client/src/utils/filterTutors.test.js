@@ -22,6 +22,13 @@ test('trả về danh sách rỗng khi không có hồ sơ phù hợp', () => {
   assert.equal(result.length, 0)
 })
 
+test('mức phí tối đa nhập tay lọc theo học phí mỗi buổi', () => {
+  const result = filterTutors(tutors, { maxPrice: '200000' })
+
+  assert.deepEqual(result.map((tutor) => tutor.id), ['tran-minh-quan', 'do-minh-tam'])
+  assert.equal(result.every((tutor) => tutor.durationMinutes > 0), true)
+})
+
 test('fixture công khai không chứa trường liên hệ riêng tư', () => {
   const privateFields = ['phone', 'email', 'address', 'contact']
 

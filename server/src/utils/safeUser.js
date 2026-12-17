@@ -10,6 +10,8 @@ export function toSafeUser(user) {
       location: user.profile?.location ?? '',
       headline: user.profile?.headline ?? '',
       subjects: user.profile?.subjects ?? [],
+      sessionFee: user.profile?.sessionFee ?? null,
+      sessionDurationMinutes: user.profile?.sessionDurationMinutes ?? null,
       verificationStatus: user.profile?.verificationStatus ?? 'unverified',
     },
     createdAt: user.createdAt,

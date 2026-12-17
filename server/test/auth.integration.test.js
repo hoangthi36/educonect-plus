@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import MongoStore from 'connect-mongo'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import request from 'supertest'
 import { createApp } from '../src/app.js'
@@ -13,7 +12,6 @@ process.env.NODE_ENV = 'test'
 const ORIGIN = 'http://127.0.0.1:3000'
 const PASSWORD = 'MatKhauRatManh!123'
 let mongoServer
-let sessionStore
 let app
 let config
 
@@ -59,18 +57,17 @@ before(async () => {
   }
   await connectDatabase(mongoUri)
   await User.syncIndexes()
-  sessionStore = MongoStore.create({ mongoUrl: mongoUri, ttl: 8 * 60 * 60 })
-  app = createApp({ config, sessionStore, serveClient: false })
+  app = createApp({ config, serveClient: false })
 })
 
 after(async () => {
   await disconnectDatabase()
-  await sessionStore?.close()
   await mongoServer?.stop()
 })
 
 test('health, readiness và API 404 có shape an toàn', async () => {
-  await request(app).get('/api/health').expect(200, { status: 'ok' })
+  const health = await request(app).get('/api/health').expect(200, { status: 'ok' })
+  assert.equal(health.headers['cache-control'], 'private, no-store')
   await request(app).get('/api/ready').expect(200, { status: 'ready' })
   const missing = await request(app).get('/api/unknown').expect(404)
   assert.equal(missing.body.error.code, 'API_NOT_FOUND')
@@ -162,7 +159,7 @@ test('login rotate session, refresh giữ phiên, profile owner-only, RBAC và l
   assert.match(loggedIn.headers['set-cookie'][0], /HttpOnly/i)
   assert.match(loggedIn.headers['set-cookie'][0], /SameSite=Lax/i)
 
-  const restartedApp = createApp({ config, sessionStore, serveClient: false })
+  const restartedApp = createApp({ config, serveClient: false })
   const restored = await request(restartedApp)
     .get('/api/auth/me')
     .set('Cookie', loginCookie)
@@ -210,6 +207,43 @@ test('tutor sai quyền admin; admin CLI-style có quyền summary', async () =>
   await login(tutorAgent, 'tutor@example.com')
   await tutorAgent.get('/api/admin/summary').expect(403)
 
+  const tutorProfileCsrf = await csrf(tutorAgent)
+  const tutorProfile = await tutorAgent
+    .patch('/api/me/profile')
+    .set('Origin', ORIGIN)
+    .set('x-csrf-token', tutorProfileCsrf)
+    .send({ sessionFee: 150000, sessionDurationMinutes: 90 })
+    .expect(200)
+  assert.equal(tutorProfile.body.user.profile.sessionFee, 150000)
+  assert.equal(tutorProfile.body.user.profile.sessionDurationMinutes, 90)
+
+  const persistedTutor = await User.findOne({ emailNormalized: 'tutor@example.com' })
+  assert.equal(persistedTutor.profile.sessionFee, 150000)
+  assert.equal(persistedTutor.profile.sessionDurationMinutes, 90)
+
+  await tutorAgent
+    .patch('/api/me/profile')
+    .set('Origin', ORIGIN)
+    .set('x-csrf-token', tutorProfileCsrf)
+    .send({ sessionFee: 149999, sessionDurationMinutes: 90 })
+    .expect(400)
+
+  const parentAgent = request.agent(app)
+  await register(parentAgent, {
+    name: 'Phụ huynh Kiểm tra Phí',
+    email: 'fee-parent@example.com',
+    password: PASSWORD,
+    role: 'parent',
+  })
+  await login(parentAgent, 'fee-parent@example.com')
+  const parentProfileCsrf = await csrf(parentAgent)
+  await parentAgent
+    .patch('/api/me/profile')
+    .set('Origin', ORIGIN)
+    .set('x-csrf-token', parentProfileCsrf)
+    .send({ sessionFee: 150000, sessionDurationMinutes: 90 })
+    .expect(400)
+
   await User.create({
     name: 'Quản trị Test',
     emailNormalized: 'admin@example.com',
@@ -219,7 +253,7 @@ test('tutor sai quyền admin; admin CLI-style có quyền summary', async () =>
   const adminAgent = request.agent(app)
   await login(adminAgent, 'admin@example.com')
   const summary = await adminAgent.get('/api/admin/summary').expect(200)
-  assert.equal(summary.body.users.parent, 1)
+  assert.equal(summary.body.users.parent, 2)
   assert.equal(summary.body.users.tutor, 1)
   assert.equal(summary.body.users.admin, 1)
 })

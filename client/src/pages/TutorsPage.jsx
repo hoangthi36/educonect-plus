@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import FixtureNotice from '../components/FixtureNotice.jsx'
 import TutorCard from '../components/TutorCard.jsx'
-import { locationOptions, priceOptions, subjectOptions, tutors } from '../fixtures/publicData.js'
+import { locationOptions, subjectOptions, tutors } from '../fixtures/publicData.js'
 import { filterTutors } from '../utils/filterTutors.js'
 
 function TutorsPage() {
@@ -76,15 +76,18 @@ function TutorsPage() {
             </label>
 
             <label className="form-field">
-              <span>Mức phí dự kiến</span>
-              <select
+              <span>Học phí tối đa (VNĐ/buổi)</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min="150000"
+                max="250000"
+                step="10000"
                 value={filters.maxPrice}
                 onChange={(event) => updateFilter('maxPrice', event.target.value)}
-              >
-                {priceOptions.map((option) => (
-                  <option key={option.value || 'all'} value={option.value}>{option.label}</option>
-                ))}
-              </select>
+                placeholder="Ví dụ: 200000"
+              />
+              <small>Để trống nếu không muốn giới hạn mức phí.</small>
             </label>
 
             <button className="button button--outline filter-reset-button" type="button" onClick={resetFilters}>

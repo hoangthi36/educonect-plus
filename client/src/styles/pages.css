@@ -2051,6 +2051,31 @@
   justify-content: flex-end;
 }
 
+.profile-fee-preview {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #bcd8cf;
+  border-radius: 0.9rem;
+  background: #effaf6;
+}
+
+.profile-fee-preview span {
+  color: #527269;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.profile-fee-preview strong {
+  color: #0b6857;
+  font-size: 1.05rem;
+}
+
+.profile-session-duration {
+  margin: -0.2rem 0 0;
+  color: var(--color-muted, #687b98);
+}
+
 .real-dashboard-grid {
   margin-top: 1.25rem;
 }

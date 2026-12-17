@@ -3,7 +3,7 @@ import FixtureNotice from '../components/FixtureNotice.jsx'
 import { tutors } from '../fixtures/publicData.js'
 import NotFoundPage from './NotFoundPage.jsx'
 
-const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)}đ`
+const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)} VNĐ`
 
 function TutorProfilePage() {
   const { tutorId } = useParams()
@@ -63,12 +63,13 @@ function TutorProfilePage() {
           <aside className="profile-sidebar">
             <div className="profile-card profile-cta-card">
               <span>Mức phí tham khảo</span>
-              <strong>{formatVnd(tutor.rate)} <small>/ buổi</small></strong>
+              <strong>{formatVnd(tutor.rate)} <small>/buổi</small></strong>
+              <p className="profile-session-duration">Thời lượng mỗi buổi: <strong>{tutor.durationMinutes} phút</strong></p>
               <p>Học phí dạy thử và các buổi sau do hai bên tự thỏa thuận. Phụ huynh không đặt cọc qua nền tảng.</p>
               <Link className="button button--primary" to="/login">
                 Đăng nhập phụ huynh để kết nối
               </Link>
-              <small>Đăng nhập thật chưa được triển khai ở bản hiện tại.</small>
+              <small>Cần tài khoản phụ huynh để tiếp tục vào luồng được bảo vệ.</small>
             </div>
 
             <div className="privacy-card">

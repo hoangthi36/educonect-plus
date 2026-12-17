@@ -67,6 +67,7 @@ export function readConfig(env = process.env) {
     production,
     port: positiveInteger(env.PORT, 3000, { min: 1, max: 65535 }),
     mongoUri,
+    mongoMaxPoolSize: positiveInteger(env.MONGODB_MAX_POOL_SIZE, 10, { min: 1, max: 100 }),
     sessionSecret,
     appOrigin,
     sessionTtlHours,

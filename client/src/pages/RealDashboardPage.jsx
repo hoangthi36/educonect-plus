@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { apiRequest } from '../features/auth/api.js'
 import { roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
 
+const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)} VNĐ/buổi`
+
 function AdminSummary() {
   const [state, setState] = useState({ loading: true, data: null, error: '' })
 
@@ -53,6 +55,12 @@ function RealDashboardPage({ role }) {
               <div><dt>Email</dt><dd>{user.email}</dd></div>
               <div><dt>Vai trò</dt><dd>{roleLabels[user.role]}</dd></div>
               <div><dt>Xác minh hồ sơ</dt><dd>Chưa xác minh</dd></div>
+              {isTutor && (
+                <>
+                  <div><dt>Học phí</dt><dd>{user.profile?.sessionFee ? formatVnd(user.profile.sessionFee) : 'Chưa cập nhật'}</dd></div>
+                  <div><dt>Thời lượng</dt><dd>{user.profile?.sessionDurationMinutes ? `${user.profile.sessionDurationMinutes} phút/buổi` : 'Chưa cập nhật'}</dd></div>
+                </>
+              )}
             </dl>
           </article>
 

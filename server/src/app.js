@@ -5,7 +5,7 @@ import MongoStore from 'connect-mongo'
 import express from 'express'
 import session from 'express-session'
 import helmet from 'helmet'
-import { isDatabaseReady } from './config/database.js'
+import { getDatabaseClient, isDatabaseReady } from './config/database.js'
 import { errorHandler, notFoundApi } from './middleware/errorHandler.js'
 import { createMutationProtection } from './middleware/security.js'
 import { createAdminRouter } from './routes/adminRoutes.js'
@@ -19,7 +19,7 @@ export function createApp({ config, sessionStore, serveClient = config.productio
   const app = express()
   const ttlSeconds = config.sessionTtlHours * 60 * 60
   const store = sessionStore ?? MongoStore.create({
-    mongoUrl: config.mongoUri,
+    client: getDatabaseClient(),
     ttl: ttlSeconds,
     autoRemove: 'native',
   })
@@ -40,6 +40,10 @@ export function createApp({ config, sessionStore, serveClient = config.productio
     },
   }))
   app.use(express.json({ limit: '16kb' }))
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store')
+    next()
+  })
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' })

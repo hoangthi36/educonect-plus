@@ -15,7 +15,7 @@ if (typeof password !== 'string' || password.length < 12 || password.length > 12
 }
 
 try {
-  await connectDatabase(config.mongoUri)
+  await connectDatabase(config.mongoUri, { maxPoolSize: config.mongoMaxPoolSize })
   const existing = await User.findOne({ emailNormalized: email })
 
   if (existing) {

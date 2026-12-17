@@ -15,4 +15,8 @@ yarn-error.log*
 *.pfx
 credentials*.json
 service-account*.json
+uploads/
+server/uploads/
+client/public/uploads/
+verification-documents/
 .DS_Store

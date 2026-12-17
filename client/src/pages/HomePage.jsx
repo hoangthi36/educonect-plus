@@ -23,6 +23,7 @@ const connectionSteps = [
 function HomePage() {
   const [subject, setSubject] = useState('')
   const [location, setLocation] = useState('Hà Nội')
+  const [maxPrice, setMaxPrice] = useState('')
   const navigate = useNavigate()
 
   const handleSearch = (event) => {
@@ -30,6 +31,7 @@ function HomePage() {
     const params = new URLSearchParams()
     if (subject.trim()) params.set('subject', subject.trim())
     if (location) params.set('location', location)
+    if (maxPrice) params.set('maxPrice', maxPrice)
     navigate(`/tutors${params.size ? `?${params.toString()}` : ''}`)
   }
 
@@ -65,6 +67,19 @@ function HomePage() {
                   <option>TP. Hồ Chí Minh</option>
                   <option>Đà Nẵng</option>
                 </select>
+              </label>
+              <label className="search-field search-field--fee">
+                <span>Học phí tối đa (VNĐ/buổi)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="150000"
+                  max="250000"
+                  step="10000"
+                  value={maxPrice}
+                  onChange={(event) => setMaxPrice(event.target.value)}
+                  placeholder="Ví dụ: 200000"
+                />
               </label>
               <button className="button button--primary hero-search__submit" type="submit">
                 Tìm gia sư

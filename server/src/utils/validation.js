@@ -65,7 +65,7 @@ export function validateLogin(body) {
 
 export function validateProfilePatch(body, role) {
   const allowed = ['name', 'phone', 'location', 'headline']
-  if (role === 'tutor') allowed.push('subjects')
+  if (role === 'tutor') allowed.push('subjects', 'sessionFee', 'sessionDurationMinutes')
   rejectUnknownKeys(body, allowed)
   const fields = {}
   const patch = {}
@@ -94,6 +94,26 @@ export function validateProfilePatch(body, role) {
       } else {
         patch['profile.subjects'] = [...new Set(subjects)]
       }
+    }
+  }
+
+  if ('sessionFee' in body) {
+    if (!Number.isInteger(body.sessionFee) || body.sessionFee < 150000 || body.sessionFee > 250000) {
+      fields.sessionFee = 'Học phí mỗi buổi phải từ 150.000 đến 250.000 VNĐ.'
+    } else {
+      patch['profile.sessionFee'] = body.sessionFee
+    }
+  }
+
+  if ('sessionDurationMinutes' in body) {
+    if (
+      !Number.isInteger(body.sessionDurationMinutes)
+      || body.sessionDurationMinutes < 30
+      || body.sessionDurationMinutes > 240
+    ) {
+      fields.sessionDurationMinutes = 'Thời lượng mỗi buổi phải từ 30 đến 240 phút.'
+    } else {
+      patch['profile.sessionDurationMinutes'] = body.sessionDurationMinutes
     }
   }
 
