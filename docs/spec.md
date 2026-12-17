@@ -41,6 +41,8 @@ Bốn trường tạo tài khoản kế thừa [form đăng ký P2b](https://edu
 
 Người dùng có thể lưu nháp hồ sơ gia sư và xem trước phần công khai. Cả hai vai trò nhập khu vực để tìm kiếm. Khi cho phép dùng vị trí thiết bị, người dùng có thể tìm theo khoảng cách.
 
+Trang chủ dùng danh sách nổi bật và vị trí khám phá từ UC10.4. Thẻ gia sư hiển thị sao cùng số phụ huynh. Hồ sơ cá nhân có mục “Điểm ưu tiên của tôi” giải thích từng khoản cộng và trừ. Chuyển vai trò không chuyển điểm.
+
 ### UC2. Trao đổi, kết nối
 
 1. Phụ huynh hoặc gia sư gửi yêu cầu từ hồ sơ hoặc bài đăng. Người nhận chọn **Đồng ý trao đổi** hoặc **Từ chối**. Gửi hoặc từ chối yêu cầu chưa phát sinh biến động Token.
@@ -55,6 +57,8 @@ Người dùng có thể lưu nháp hồ sơ gia sư và xem trước phần cô
 Tìm gia sư theo tên, khu vực, môn, lớp 1–12, ngoại ngữ, chứng chỉ, mức phí mỗi buổi và khoảng cách khi có vị trí. Bộ lọc môn, trình độ và giá phải cùng khớp một dòng học phí của gia sư. Ví dụ, gia sư dạy Toán lớp 9 giá 200.000đ và lớp 12 giá 350.000đ sẽ không xuất hiện khi lọc Toán lớp 12 dưới 250.000đ.
 
 Mỗi thẻ hiển thị ảnh, tên, chuyên môn, khu vực tương đối, giá phù hợp, trạng thái xác minh và đánh giá nếu có. Kết quả áp dụng quyền hiển thị từ UC8 và mức ưu tiên từ UC10. Khi chưa có đánh giá, hiển thị **Chưa có đánh giá**. Khi kết quả trống, cho phép bỏ từng bộ lọc.
+
+Dùng X theo UC10.4 trên toàn bộ ứng viên khớp. Hiển thị cách sắp xếp và tùy chọn ưu tiên gần.
 
 ### UC4. Thanh toán
 
@@ -82,7 +86,7 @@ Ví dụ, từ 2 Token khả dụng, sau khi mở một chat, gia sư còn 1 kh�
 Khi UC2 thành công, hệ thống lưu một giao dịch xác nhận lớp gồm mã kết nối, tài khoản phụ huynh, tài khoản gia sư, thời điểm xác nhận và trạng thái **Đang dạy**. Hai bên tự quản lý lịch, số buổi, việc học tiếp và học phí.
 
 - Một trong hai bên có thể chọn **Kết thúc dạy**. Khi người thao tác hoàn tất popup, hệ thống chuyển lớp sang **Đã nghỉ** ngay, lưu người xác nhận và thời điểm, thông báo cho bên còn lại và dừng nhắc đánh giá định kỳ.
-- Nếu phụ huynh chủ động kết thúc, popup yêu cầu chấm sao và nhận xét về gia sư. Nếu gia sư chủ động kết thúc, popup yêu cầu lý do và hệ thống gửi yêu cầu đánh giá cuối riêng cho phụ huynh. Phụ huynh có thể trả lời sau.
+- Nếu phụ huynh chủ động kết thúc, popup yêu cầu hoàn thành biểu mẫu UC10.6, gồm cả lựa chọn chưa đủ cơ sở. Nếu gia sư chủ động kết thúc, popup yêu cầu lý do và hệ thống gửi yêu cầu đánh giá cuối riêng cho phụ huynh. Phụ huynh có thể trả lời sau.
 - Nếu cả hai cùng kết thúc, hệ thống chỉ ghi nhận một lần chuyển trạng thái. Yêu cầu bồi hoàn được xét riêng theo UC10.
 
 ### UC7. Quản lý bài đăng
@@ -90,6 +94,8 @@ Khi UC2 thành công, hệ thống lưu một giao dịch xác nhận lớp gồ
 Phụ huynh đăng nhu cầu tìm gia sư. Gia sư đăng bài giới thiệu hoặc ưu đãi học phí. Bài đăng gồm tiêu đề, nội dung, môn, trình độ, khu vực tương đối, khung giờ và ngân sách hoặc mức phí mỗi buổi. Chủ bài có thể xem trước, sửa và đóng bài khi đã tìm được người phù hợp.
 
 Bảng tin công khai chặn thông tin liên hệ trong văn bản và dùng OCR kiểm tra chữ trong ảnh bài đăng. Quy tắc này áp dụng cho bài đăng công khai. Chat trước xác nhận học chỉ nhận văn bản theo UC2. Nút **Gửi yêu cầu trao đổi** trên bài mở đúng luồng kết nối với tác giả.
+
+Bài giới thiệu gia sư áp dụng F trong UC10.4 và hiển thị sao của tác giả. Chỉ bài thuộc chính tài khoản đủ quyền mới được đề xuất.
 
 ### UC8. Quản lý bảo mật và xác minh
 
@@ -106,11 +112,139 @@ Trung tâm hỗ trợ có mục cho phụ huynh và gia sư, tìm kiếm câu h�
 ### UC10. Đánh giá, phản ánh và khiếu nại
 
 - **Đánh giá định kỳ.** Đề xuất gửi thông báo cho phụ huynh sau mỗi 30 ngày kể từ ngày xác nhận học khi lớp còn Đang dạy. Nếu bỏ qua, tiếp tục nhắc ở kỳ sau. Chỉ đánh giá đã gửi được tính điểm.
-- **Đánh giá cuối.** Ghi nhận theo UC6 và gắn với giao dịch xác nhận lớp. Hiển thị đánh giá sao và nhận xét trên hồ sơ gia sư. Lý do kết thúc và bằng chứng khiếu nại được lưu riêng.
+- **Đánh giá cuối.** Ghi nhận theo UC6 và gắn với giao dịch xác nhận lớp. Hiển thị đánh giá sao và nhận xét đủ điều kiện chia sẻ theo UC10.6 trên hồ sơ gia sư. Lý do kết thúc và bằng chứng khiếu nại được lưu riêng.
 - **Phản ánh theo tài khoản.** Mỗi bên có thể chọn tài khoản liên quan, kết nối, lý do, mô tả và đính kèm bằng chứng. Bên được phản ánh có quyền giải trình. Admin kiểm tra, kết luận và thông báo kết quả.
 - **Bồi hoàn.** Sau xác nhận học, yêu cầu bồi hoàn cần xác nhận của cả hai bên, bằng chứng phù hợp và quyết định duyệt của admin. Hệ thống hoàn đúng 1 Token cho gia sư, tối đa một lần cho mỗi giao dịch. Việc một bên xác nhận nghỉ có hiệu lực độc lập với hồ sơ bồi hoàn.
-- **Uy tín.** Tỷ lệ phản ánh có căn cứ ảnh hưởng đến thứ tự đề xuất. Vi phạm đã xác nhận có thể ảnh hưởng quyền đăng bài, hiển thị và ưu tiên theo vị trí. Theo quy tắc hiện tại, gia sư bị khóa tài khoản từ phản ánh có căn cứ thứ tư. Phản ánh đang xét hoặc bị bác không tính vào ngưỡng này.
-- **Kết thúc dạy nhiều lần.** Ghi nhận theo tài khoản chịu trách nhiệm. Những lần thuộc diện tính phạt ảnh hưởng trọng số đề xuất khi vượt ngưỡng. Ngưỡng và tiêu chí cần chốt trước khi áp dụng tự động.
+
+#### UC10.1 · Điểm sao và ưu tiên hiển thị · v2 kế thừa công thức v1
+
+Các hệ số là đề xuất để nhóm duyệt qua kiểm thử. Quy định khóa từ vụ có căn cứ thứ tư kế thừa UC10. Mỗi tài khoản có điểm riêng cho vai trò gia sư. Tài khoản phụ huynh vi phạm vẫn được xử lý theo UC8 và UC10, không lấy điểm gia sư để xếp bài tìm người dạy.
+
+| Chỉ số | Công thức | Người xem |
+|---|---|---|
+| Sao phụ huynh R | Tổng sao S / số phụ huynh có phiếu hợp lệ N | Công khai R với một chữ số thập phân và N |
+| Tỷ lệ đánh giá tốt | 100 × G/N, G là số phiếu từ 4,0 sao trở lên | Công khai trên trang chi tiết, kèm G/N |
+| Ưu tiên P | 0–100 theo công thức dưới đây | Gia sư và admin xem thành phần, lịch sử thay đổi, ngày hết phạt. P/20 là quy đổi nội bộ thang 5 |
+
+Chỉ phụ huynh có giao dịch xác nhận học hợp lệ mới được chấm 1–5 sao nguyên trên từng tiêu chí theo UC10.6, mỗi 30 ngày một phiếu và một phiếu cuối khi nghỉ. Mỗi cặp tài khoản đóng góp **một phiếu** cho R, G và P. Lấy phiếu có điểm hợp lệ mới nhất theo đợt học và kỳ đánh giá, phiếu cuối ưu tiên trong cùng đợt. Phiếu cũ gửi muộn không đè kỳ mới. Khi gỡ phiếu gian lận, quay về phiếu hợp lệ gần nhất. Lưu lịch sử. Bồi hoàn Token không tự xóa đánh giá có thật. Bỏ qua lời mời không phát sinh phiếu. Khi N = 0, công khai “Chưa có đánh giá”, R và tỷ lệ tốt là null.
+
+#### UC10.2 · Công thức và mức cộng
+
+~~~text
+Q = (S + 5 × 4) / (N + 5)
+B = 6 × min(H/12, 1) + 4 × min(G/10, 1)
+  + 3 × min(M/12, 1) + 2 × min(T/20, 1)
+P = max(0, min(100, 17 × Q + B − D))
+~~~
+
+Q là trung bình có trọng số với mốc nền 4/5 và trọng lượng tương đương 5 phiếu. Giá trị nền chỉ dùng xếp hạng, tuyệt đối không sinh đánh giá giả. Gia sư mới có điểm nền 68. Một phiếu 5 sao cho Q = 4,167. Q tiến gần R khi N lớn. Phần chất lượng tối đa 85 điểm và phần gắn bó B tối đa 15. Chỉ làm tròn khi trình bày, so ngưỡng bằng giá trị đầy đủ.
+
+| Biến | Điều kiện | Cộng trên thang 100 |
+|---|---|---:|
+| H | Số tài khoản phụ huynh khác nhau từng xác nhận học. Loại giao dịch đã bồi hoàn hoặc gian lận. Cặp còn giao dịch hợp lệ tính một lần | +0,5 mỗi người, tối đa 6 |
+| G | Số phụ huynh có phiếu đại diện từ 4,0 sao trở lên. Giới hạn vì sao cũng tham gia Q | +0,4 mỗi người, tối đa 4 |
+| M | Số tháng lịch khác nhau theo giờ Việt Nam có xác nhận học hợp lệ mới hoặc nhận đánh giá hợp lệ. Loại tháng mất toàn bộ sự kiện hợp lệ | +0,25 mỗi tháng hoạt động, tối đa 3 |
+| T | Tổng Token mua thành công đã đối soát trừ lượt mua bị đảo. Không tính giữ, dùng, tặng hoặc bồi hoàn như lượt mua mới | +0,1 mỗi Token, tối đa 2 |
+
+Một gói 2 Token cộng 0,2 điểm. Từ 10 gói trở lên phần này vẫn tối đa 2 điểm. Phần “Cách sắp xếp” công khai việc lịch sử mua Token đóng góp tối đa 2/100. Số dư và lịch sử mua riêng tư. Một gia sư có thể mua nhiều gói mà chưa dạy phụ huynh nào.
+
+#### UC10.3 · Mức trừ và phục hồi
+
+Một điểm ưu tiên bằng một điểm phần trăm trên thang 100, tương đương 0,05 trên thang ưu tiên 5. Các khoản trừ cộng trực tiếp. Mức thay đổi sao công khai do mua Token hoặc kỷ luật bằng 0%. Chỉ phiếu phụ huynh quyết định R.
+
+| Mức admin kết luận | Ví dụ có bằng chứng | Trừ điểm | Quy đổi /5 | Hiệu lực |
+|---|---|---:|---:|---|
+| Nhẹ | Đi muộn hoặc đổi lịch gây ảnh hưởng mà không báo theo thỏa thuận | 5 | 0,25 | 30 ngày |
+| Vừa | Bỏ hẹn, dừng dạy trái thỏa thuận, cố tình lách kiểm soát liên hệ | 10 | 0,50 | 60 ngày |
+| Nặng | Giả hồ sơ, thao túng đánh giá hoặc gian lận bồi hoàn | 20 | 1,00 | 90 ngày và xét hạn chế quyền UC8 |
+
+- Mỗi sự việc có một mã gốc, nhiều phản ánh cùng vụ chỉ tính mức cao nhất. D bắt đầu bằng tổng phạt còn hiệu lực. Tính từ lúc quyết định có hiệu lực đến trước thời điểm cộng đủ số ngày. Sửa mức giữ mốc gốc. Vụ chờ xét, bị bác, lỗi regex tự động, nghỉ tự nguyện hoặc riêng việc được bồi hoàn đều trừ 0.
+- Trong 90 ngày gần nhất, đếm K vụ dừng dạy trái thỏa thuận do lỗi gia sư được xác nhận. Vụ đầu chịu mức cơ bản. Vụ thứ hai cộng thêm 5 điểm phạt, từ vụ thứ ba cộng thêm 10 điểm phạt tổng cộng. Công thức phụ trội D là 0 nếu K < 2, 5 nếu K = 2, 10 nếu K ≥ 3. Hết 90 ngày từng vụ ra khỏi K. Hai vụ vừa trong 60 ngày trừ 25 điểm. Mỗi vụ chỉ tính một lần trong K.
+- Gia sư có **4 vụ riêng biệt được xác nhận** trong lịch sử bị khóa theo UC8. Hết hạn phạt điểm không xóa số vụ. Khi admin đảo quyết định, loại vụ khỏi D, K và bộ đếm khóa. Gỡ riêng lý do khóa này khi dưới ngưỡng, giữ các lý do độc lập. Khóa luôn ưu tiên hơn điểm.
+- Admin theo dõi tỷ lệ cặp bị phản ánh có căn cứ trong 90 ngày trên tổng số cặp có lớp hoạt động hoặc có kết luận trong kỳ. Mẫu số 0 hiển thị chưa có dữ liệu. V1 dùng mức độ và số vụ trong D để tránh trừ lặp tỷ lệ này.
+
+#### UC10.4 · Mức ưu tiên từng kênh
+
+Lọc quyền UC8 trước. Gia sư phải được xác minh, tài khoản hoạt động và được phép hiển thị tại kênh đó. Bài phải công khai và qua kiểm duyệt. Hết Token khả dụng vẫn có thể xem hồ sơ, kiểm tra khả năng mở chat tại UC2.
+
+| P | Ưu tiên quy đổi /5 | Trang chủ | Phần điểm trong bài gia sư | Phần điểm trong tìm kiếm |
+|---|---|---|---|---|
+| 90–100 | 4,50–5 | Nổi bật A | 54–60 | 27–30 |
+| 80 đến dưới 90 | 4,00 đến dưới 4,50 | Nổi bật B | 48 đến dưới 54 | 24 đến dưới 27 |
+| 70 đến dưới 80 | 3,50 đến dưới 4,00 | Đề xuất C | 42 đến dưới 48 | 21 đến dưới 24 |
+| 60 đến dưới 70 | 3,00 đến dưới 3,50 | Khám phá D nếu đủ điều kiện mới | 36 đến dưới 42 | 18 đến dưới 21 |
+| Dưới 60 | Dưới 3,00 | Ngoài khu nổi bật | Dưới 36 | Dưới 18 |
+
+Mức này mô tả trọng số xếp thứ tự. Không cộng thưởng nhóm lần thứ hai và không cam kết tỷ lệ lượt xem.
+
+- **Trang chủ UC1** — lọc nhu cầu đã chọn nếu có. Tối đa 10 hồ sơ riêng biệt. Chọn 9 hồ sơ P ≥ 70 theo P giảm dần. Dành 1 vị trí cho người có N < 3, P ≥ 60, D = 0 chưa được chọn. Luân phiên theo ngày Việt Nam bằng cách xếp ID tăng và dịch điểm bắt đầu theo số ngày từ 01/01/2026 modulo số ứng viên mới. Nếu thiếu ứng viên mới, lấy tiếp nhóm chính. Nếu thiếu nhóm chính, rút gọn. Khi bằng P ưu tiên N cao hơn rồi ID tăng.
+- **Bảng tin UC7** — điểm bài gia sư F = 0,60 × P + 0,40 × L. L = 100 × max(0, 1 − tuổi bài theo giờ / 168). Tuổi tính từ lần công khai đầu, sửa bài không làm mới tuổi. Tối đa một bài mỗi gia sư trong 10 bài đầu của nhóm, chọn bài có điểm cao nhất. Hòa điểm ưu tiên bài mới hơn rồi ID tăng. Bài tìm gia sư của phụ huynh qua kiểm duyệt theo UC10.7 rồi xếp riêng theo thời gian giảm dần. Tab tổng hợp luân phiên một bài nhu cầu và một bài gia sư, bù từ nhóm còn bài.
+- **Tìm kiếm UC3** — lọc cứng tên, môn, lớp, giá, khu vực hoặc bán kính theo yêu cầu. X = 0,70 × A + 0,30 × P. Khi bật ưu tiên gần và có tọa độ hai phía, A = 100 × max(0, 1 − khoảng cách km / bán kính tham chiếu), mặc định 10 km hoặc bán kính dương đã chọn. Nếu thiếu vị trí người tìm hoặc tắt ưu tiên gần, A = 100 cho mọi kết quả phù hợp. Nếu chỉ gia sư thiếu tọa độ khi ưu tiên gần, đưa xuống nhóm chưa rõ khoảng cách và xếp theo P, loại khỏi lọc bán kính bắt buộc. Hòa X ưu tiên P cao hơn rồi ID tăng. Khi chọn giá hoặc gần nhất, dùng tiêu chí đó trước, P phân xử hòa.
+- **Ảnh hưởng tối đa của Token** — 2 điểm trang chủ, 1,2 điểm bài đăng, 0,6 điểm tìm kiếm. Ngưỡng nhóm có thể thay đổi khi qua ranh giới.
+
+#### UC10.5 · Ví dụ nghiệm thu
+
+Gia sư có 8 phiếu 5 sao, 2 phiếu 4 sao, H = 12, G = 10, M = 8, T = 20. R = 4,8/5, tỷ lệ tốt 100%, Q = 68/15. P = 91,07 khi chưa có phạt. Bài đăng 42 giờ có L = 75 nên F = 84,64. Khi A = 80 thì X = 83,32. Một vụ mức vừa làm P xuống 81,07, F xuống 78,64 và X xuống 80,32 nếu giữ nguyên yếu tố khác. Hồ sơ chuyển A → B, phụ huynh vẫn thấy 4,8/5. Hết 60 ngày khôi phục 10 điểm nếu dữ liệu khác giữ nguyên.
+
+#### UC10.6 · Phiếu đánh giá có cấu trúc (đề xuất v2)
+
+Áp dụng cho popup định kỳ và khi kết thúc tại UC6. Đầu phiếu ghi tên gia sư, môn, kỳ và loại đánh giá. Mỗi hàng có tiêu đề, câu hỏi, 5 nút sao, điểm x/5 và “Chưa đủ cơ sở đánh giá”. Khởi tạo trống. Mỗi tiêu chí có trọng số 20% khi chấm đủ.
+
+| Mã cố định | Tiêu chí | Câu hỏi dành cho phụ huynh |
+|---|---|---|
+| clarity | Khả năng truyền đạt | Khi học sinh chưa hiểu, gia sư có giải thích lại theo cách dễ hiểu hơn không? |
+| preparation | Chuẩn bị và tổ chức | Buổi học có mục tiêu, nội dung và tài liệu phù hợp không? |
+| commitment | Trách nhiệm và giao tiếp | Gia sư có giữ đúng cam kết và chủ động báo khi có thay đổi không? |
+| support | Hỗ trợ học sinh | Gia sư có kiên nhẫn, tôn trọng và khuyến khích học sinh đặt câu hỏi không? |
+| progress | Tiến độ học tập | So với mục tiêu ban đầu, học sinh đã tiến bộ đến mức nào? |
+
+**Thang đo** — 1 rất chưa đạt, 2 cần cải thiện nhiều, 3 đạt yêu cầu, 4 tốt, 5 rất tốt. Hướng dẫn người chấm dựa trên điều đã quan sát, nhất là khi mới bắt đầu học. Các lựa chọn hỗ trợ bàn phím và có nhãn đọc màn hình.
+
+1. Yêu cầu phản hồi cả 5 dòng bằng sao hoặc lựa chọn chưa đủ cơ sở. Thiếu câu trả lời khác với chủ động chọn chưa đủ cơ sở. Từ 3 dòng có sao trở lên, điểm phiếu r = tổng sao / số dòng có sao. Khi có 3 hoặc 4 dòng, các dòng đã chấm chia đều 100%. Không suy sao từ nhận xét, lựa chọn Khác, thái độ phản hồi hay số chữ.
+2. Với dưới 3 dòng có sao, cho phép gửi phản hồi định tính và hoàn thành popup nghỉ. Ghi trạng thái FEEDBACK_ONLY, không tính vào S, N, G, M và không thay phiếu đại diện cũ. Giao dịch kết nối vẫn có thể đóng góp M theo UC10.2. Hủy trước buổi đầu có lựa chọn “Chưa diễn ra buổi học” để đánh dấu cả 5 dòng chưa quan sát.
+3. Nhận xét theo gợi ý “Điều gia sư làm tốt”, “Điều cần cải thiện” và “Khác”. Định kỳ có thể bỏ qua nhận xét. Khi phụ huynh kết thúc, yêu cầu phản hồi bằng một nhận xét hoặc lý do chưa thể đánh giá. Lý do nghỉ riêng tư. Nhận xét công khai cần được người viết chọn chia sẻ và qua kiểm duyệt. Góp ý Khác về tiêu chí chuyển admin xem xét khi sửa biểu mẫu phiên bản sau.
+4. Lấy một phiếu có điểm đại diện mỗi cặp theo UC10.1. S = tổng r của N cặp. G đếm r ≥ 4 bằng giá trị gốc. Với năm trọng số bằng nhau, có thể lưu số nguyên u = 60 × r, tính G bằng u ≥ 240 và S = tổng u / 60. Chỉ làm tròn khi xuất giao diện. Mỗi cặp có trọng số ngang nhau dù chấm 3 hay 5 dòng.
+5. Mỗi tiêu chí trên trang hồ sơ hiện trung bình và số người chấm riêng từ cùng tập phiếu đại diện. Bỏ qua giá trị chưa quan sát. Nếu chưa ai chấm, hiển thị “Chưa có dữ liệu”. Không lấy trung bình của năm dòng tổng hợp để tính R vì mẫu số có thể khác nhau.
+6. Ví dụ A chấm 5, 4, 5, 4, 3 nên r = 4,2. B chấm 4, 4, 3, chưa rõ, chưa rõ nên r = 11/3. R = 3,9333… hiển thị 3,9/5, N = 2, G = 1, tỷ lệ tốt 50%, Q = 3,9810. Nếu cả năm mục trong ảnh đều 4, phiếu được 4,0/5.
+
+#### UC10.7 · Danh mục tố cáo và bằng chứng
+
+Mở từ kết nối, lớp, bài đăng hoặc hồ sơ có liên quan. Máy chủ xác định vai trò người gửi và người bị phản ánh theo ngữ cảnh gốc. Trên form chọn một lý do chính, có thể thêm lý do phụ. Mỗi mục cần thời điểm, mô tả và ít nhất một bằng chứng phù hợp trong dòng tương ứng. Cho chọn tin nhắn của chính cuộc trao đổi hoặc tệp riêng đã che dữ liệu thừa. Một bằng chứng được tham chiếu ở nhiều mục khi liên quan. Admin kiểm tra tính phù hợp, có thể yêu cầu bổ sung. Chứng cứ tố cáo đi qua kênh riêng kể cả khi chat đang khóa file.
+
+**Phụ huynh phản ánh gia sư** — trừ vào P theo UC10.3 sau kết luận.
+
+| Mã | Nhóm và hành vi | Bằng chứng phù hợp | Trừ cơ bản / thời hạn |
+|---|---|---|---|
+| T01 | Lịch hẹn · đến muộn, thay đổi không báo | Thỏa thuận giờ và tin nhắn hoặc dấu thời gian thực tế | 5 / 30 ngày |
+| T02 | Cam kết · bỏ hẹn, tự ý nghỉ trái thỏa thuận | Lịch đã chốt và trao đổi xác nhận bỏ hẹn hoặc dừng | 10 / 60 ngày |
+| T03 | Nội dung · dạy sai phạm vi đã thống nhất | Đề xuất đã xác nhận và tài liệu hoặc trao đổi thể hiện sai lệch | 10 / 60 ngày |
+| T04 | Liên hệ · cố tình lách kiểm soát trước xác nhận | Mã tin nhắn, bài đăng hoặc nhật ký có ngữ cảnh | 10 / 60 ngày |
+| T05 | Hồ sơ · giả mạo trình độ, danh tính | Hồ sơ đã công bố và căn cứ để admin đối chiếu tài liệu gốc | 20 / 90 ngày |
+| T06 | Ứng xử · quấy rối, đe dọa, tiết lộ dữ liệu | Đoạn trao đổi hoặc nội dung bị phát tán đã che thông tin trẻ em | 20 / 90 ngày |
+| T07 | Gian lận · thao túng đánh giá, Token hoặc bồi hoàn | Mã giao dịch và trao đổi hoặc lịch sử đối soát liên quan | 20 / 90 ngày |
+
+**Gia sư phản ánh phụ huynh** — đề xuất dùng chỉ số tuân thủ riêng C = max(0, 100 − tổng điểm phạt phụ huynh còn hiệu lực). Chỉ chủ tài khoản và admin xem C. Khi C < 80, bài nhu cầu mới cần admin duyệt trước khi xuất hiện. Từ 80 trở lên quay lại quy trình thông thường. Bài đang chờ vẫn được xét. Chỉ số này độc lập với P khi cùng tài khoản có hai vai trò. V1 chỉ quy định ngưỡng khóa bốn vụ cho gia sư.
+
+| Mã | Nhóm và hành vi | Bằng chứng phù hợp | Trừ C / thời hạn |
+|---|---|---|---|
+| P01 | Lịch hẹn · đổi sát giờ trái cam kết | Lịch và thời điểm báo đổi | 5 / 30 ngày |
+| P02 | Cam kết · bỏ hẹn hoặc cung cấp nhu cầu sai có chủ ý | Bài đăng hoặc đề xuất và trao đổi liên quan | 10 / 60 ngày |
+| P03 | Học phí · vi phạm thỏa thuận thanh toán trực tiếp | Thỏa thuận, căn cứ đã dạy và trao đổi đối soát đã che dữ liệu ngân hàng | 10 / 60 ngày |
+| P04 | Liên hệ · cố tình lách kiểm soát | Tin nhắn hoặc nhật ký có ngữ cảnh | 10 / 60 ngày |
+| P05 | Ứng xử · quấy rối, đe dọa hoặc tiết lộ dữ liệu | Tin nhắn, hình ảnh liên quan đã che thông tin riêng | 20 / 90 ngày |
+| P06 | Gian lận · ép đánh giá, giả bằng chứng, thông đồng hoàn Token | Lịch sử trao đổi và mã vụ việc hoặc giao dịch | 20 / 90 ngày |
+
+P03 chỉ xét hành vi trên nền tảng. Việc đối soát và thanh toán học phí do hai bên thực hiện. Điểm thấp, tiến bộ chậm hoặc khác biệt phương pháp tự thân chỉ là phản hồi. Chỉ quyết định có bằng chứng về hành vi vi phạm mới sinh phạt. Nếu gia sư chưa từng dạy, vẫn cho phép tố cáo hành vi ở hồ sơ hoặc chat mà không cần tạo phiếu sao.
+
+#### UC10.8 · Màn hình admin và quyết định
+
+- Hai tab theo đối tượng bị phản ánh, mỗi tab có cụm lịch hẹn, cam kết, ứng xử, gian lận và các nhóm tương ứng trong bảng. Lọc theo mã lý do, trạng thái, thời gian, người phụ trách, tài khoản, mã kết nối. Hiện số vụ riêng biệt, vụ chờ bổ sung và số đã xác nhận. Thống kê theo lý do chính để tổng không bị trùng. Có bộ lọc riêng tìm cả lý do phụ.
+- Trang chi tiết đặt từng cáo buộc cạnh bằng chứng, giải trình và lựa chọn kết luận. Tách ghi chú nội bộ khỏi kết luận gửi người dùng. Hiện trước đối tượng chịu phạt, mức cũ/mới, ngày hết hạn, K, D hoặc C, điều kiện khóa và bồi hoàn. Ghi người quyết định, thời gian và phiên bản.
+- Tiếp nhận → đang xét → chờ bổ sung nếu cần → kết luận từng mục → thực thi → hoàn thành. Kết luận gồm có căn cứ, bị bác, thiếu căn cứ hoặc trùng vụ. Chỉ mục có căn cứ sau quyết định chính thức mới có hiệu lực. Hoàn thành đơn bị bác trừ 0. Bồi hoàn vẫn cần đủ điều kiện UC10. Kết luận và thực thi có khóa chống lặp. Gửi lại, mở lại để xem hoặc retry không tạo thêm phạt.
+- Gộp cùng sự việc, cùng người chịu trách nhiệm và cùng vai trò vào một incidentId. Lưu tất cả lý do, áp mức cơ bản cao nhất được xác nhận cho vụ đó. Hai hành vi độc lập có hai incidentId. Chỉ T02 có hành vi dừng dạy trái thỏa thuận được đánh dấu tính K. Ví dụ cùng vụ T01 và T02 được xác nhận lần đầu trừ 10, K = 1 nếu dừng dạy trái thỏa thuận. Quy đổi 10/100 thành 0,5/5 nội bộ, R giữ nguyên. Khi lật một mục, tính lại từ các mục còn hiệu lực theo mốc quyết định gốc.
+- **Khác** có ở cả hai vai trò. Yêu cầu mô tả và chứng cứ. Mặc định chưa có mức phạt. Admin có thể gán về mã hiện hữu, bác, yêu cầu bổ sung hoặc tạo đề xuất mã mới. Mã mới cần vai trò, nhóm, mô tả hành vi, bằng chứng tối thiểu, mức chuẩn 5/10/20 và ngày hiệu lực. Khi cần tỷ lệ mới, người có quyền quản lý chính sách duyệt phiên bản riêng trước khi dùng. Không nhập tùy ý phần trăm vào vụ việc. Chính sách mới áp dụng cho sự việc từ ngày hiệu lực. Nếu vụ cũ không có điều khoản phù hợp tại thời điểm xảy ra, lưu phản hồi với mức 0, không tính vào ngưỡng khóa.
+- Nếu quyết định sai, ghi phiên bản đảo, tính lại quyền và điểm từ nguồn, đóng đúng lý do hạn chế và thông báo kết quả. Tránh đưa bằng chứng vào đánh giá công khai.
+
 
 ## 3. Đặc tả giao diện
 
@@ -149,7 +283,7 @@ Admin dùng điều hướng riêng, sidebar cố định trên desktop, thanh t
 | Bài đăng | Lọc bài bị báo cáo hoặc nghi có liên hệ, xem nội dung, ẩn hoặc khôi phục kèm lý do |
 | Thanh toán và Token | Đối soát mã thanh toán, số tiền, trạng thái và lịch sử cộng, giữ, trả, dùng, bồi hoàn. Mở vụ việc gốc khi có điều chỉnh |
 | Khiếu nại | Mã vụ việc, người gửi, tài khoản bị phản ánh, bằng chứng, giải trình, xác nhận hai phía, người phụ trách, quyết định và trạng thái thực thi |
-| Đánh giá và uy tín | Xem điểm, số lượt, lý do giảm đề xuất, số vi phạm đã xác nhận và tài khoản bị ảnh hưởng |
+| Đánh giá và uy tín | Xem R, G/N, P, thành phần, phiên bản công thức, lịch sử và lý do giảm đề xuất, số vi phạm đã xác nhận và tài khoản bị ảnh hưởng |
 | Hỗ trợ | Quản lý FAQ, phân công yêu cầu, trả lời và đánh dấu hoàn thành |
 | Nhật ký và cấu hình | Lưu người thao tác, thời điểm, lý do và thay đổi. Quản lý chính sách đã được nhóm phê duyệt |
 
@@ -164,8 +298,7 @@ Admin dùng điều hướng riêng, sidebar cố định trên desktop, thanh t
 | Một cặp đã nghỉ muốn học lại | Đề xuất dùng lại quyền liên hệ đã mua theo cặp. Cần chốt riêng trường hợp từng được hoàn Token |
 | Quyền khi chờ xác minh | Đề xuất cho sửa hồ sơ và xem bảng tin, chỉ công khai hồ sơ và mở kết nối mới khi admin duyệt |
 | Token bị giữ khi chat bỏ dở | Hiện trả khi đóng kết nối. Chưa quy định tự đóng theo thời gian |
-| Đánh giá | Đề xuất chu kỳ 30 ngày, thang 1–5 sao. Cần chốt cách tổng hợp nhiều đánh giá từ cùng một phụ huynh |
-| Phạt do nghỉ nhiều lần | Cần chốt số lần, cửa sổ thời gian, trách nhiệm từng bên và mức giảm đề xuất |
+| Xếp hạng v2 | Duyệt 5 trọng số, ngưỡng tối thiểu 3 mục, bảng phạt, C < 80 cho phụ huynh và hệ số, thời hạn phạt, trọng số Token, ngưỡng và chu kỳ nêu tại UC10 trước khi bật trên dữ liệu thật |
 | Xác nhận chuyển khoản | Cần chốt nguồn đối soát tự động hoặc quy trình admin kiểm tra giao dịch |
 
 ## 5. Tham chiếu

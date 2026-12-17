@@ -23,3 +23,15 @@ Mất GPS vẫn lọc theo vùng. Kiểm tra tên không dấu, nhiều môn, gi
 ## Tiến độ
 
 17/12/2026 · Đã đối chiếu mã nguồn và lập đặc tả. [Phiên khởi tạo](../sessions/2026-12-17-docs.md). Các trạng thái mục tiêu ở trên cần được kiểm chứng khi triển khai.
+
+## Xếp hạng v1 · thiết kế đề xuất
+
+Áp dụng X sau lọc và trước phân trang. Khi không có GPS, xếp theo P và ID. Thử khoảng cách bằng nhau, mất tọa độ, hai mức học phí cùng gia sư và hồ sơ bị khóa nhưng điểm cũ còn cao.
+
+Áp dụng [UC10.1–10.5](../spec.md) và [kiến trúc tính điểm](../architecture.md). [Biên bản](../sessions/2026-12-17-ranking.md).
+
+## Biểu mẫu và xử lý phản ánh v2
+
+Dùng ratingAvg, ratingCount và positiveRate mới. Trường hợp chỉ có FEEDBACK_ONLY hiển thị chưa có đánh giá. Chỉ làm tròn khi hiển thị.
+
+[Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)

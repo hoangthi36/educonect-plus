@@ -23,3 +23,9 @@ Kiểm tra FAQ trống, gửi lặp, xem chéo tài khoản và chuyển vụ vi
 ## Tiến độ
 
 17/12/2026 · Đã đối chiếu mã nguồn và lập đặc tả. [Phiên khởi tạo](../sessions/2026-12-17-docs.md). Các trạng thái mục tiêu ở trên cần được kiểm chứng khi triển khai.
+
+## Biểu mẫu và xử lý phản ánh v2
+
+Chuyển hỗ trợ sang UC10 với đúng vai trò, mã tham chiếu và quyền bằng chứng. Gợi ý Khác không tự tạo vi phạm.
+
+[Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)

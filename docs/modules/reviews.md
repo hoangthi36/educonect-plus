@@ -23,3 +23,15 @@ Thử nghỉ ngay trước kỳ nhắc, bỏ qua đánh giá, bác đơn, từ p
 ## Tiến độ
 
 17/12/2026 · Đã đối chiếu mã nguồn và lập đặc tả. [Phiên khởi tạo](../sessions/2026-12-17-docs.md). Các trạng thái mục tiêu ở trên cần được kiểm chứng khi triển khai.
+
+## Xếp hạng v1 · thiết kế đề xuất
+
+Sở hữu công thức, phiên bản và xử lý khiếu nại. Một cặp một phiếu đại diện. Khi sửa, gỡ, thay đổi kết luận, hết phạt hoặc thay đổi bộ đếm K, tính lại từ nguồn cho đúng tài khoản. Admin xem chênh lệch và mã lý do. Thử đồng thời, truy vấn lặp, hết hạn đúng mốc, đảo quyết định, tài khoản mới và các ngưỡng tier.
+
+Áp dụng [UC10.1–10.5](../spec.md) và [kiến trúc tính điểm](../architecture.md). [Biên bản](../sessions/2026-12-17-ranking.md).
+
+## Biểu mẫu và xử lý phản ánh v2
+
+Đọc UC10.6–10.8 trước khi triển khai. Lưu phiếu có cấu trúc, xử lý FEEDBACK_ONLY, chọn phiếu đại diện và tổng hợp từng tiêu chí. Tách tiếp nhận tố cáo, phân loại, giải trình, quyết định và thực thi. Thử thiếu chứng cứ từng mục, vụ trùng, đảo một phần và mục Khác.
+
+[Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)

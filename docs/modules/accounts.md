@@ -23,3 +23,15 @@ Email trùng sau chuẩn hóa, User cũ chỉ có role, chưa có giá từng l�
 ## Tiến độ
 
 17/12/2026 · Đã đối chiếu mã nguồn và lập đặc tả. [Phiên khởi tạo](../sessions/2026-12-17-docs.md). Các trạng thái mục tiêu ở trên cần được kiểm chứng khi triển khai.
+
+## Xếp hạng v1 · thiết kế đề xuất
+
+HomePage và TutorCard đọc tóm tắt từ máy chủ. Mỗi ID gia sư xuất hiện tối đa một lần. Thử danh sách thiếu ứng viên mới và đủ 9+1. Hồ sơ công khai hiển thị R, N, G/N. Trang riêng xem P, thành phần và thời gian tính.
+
+Áp dụng [UC10.1–10.5](../spec.md) và [kiến trúc tính điểm](../architecture.md). [Biên bản](../sessions/2026-12-17-ranking.md).
+
+## Biểu mẫu và xử lý phản ánh v2
+
+Thẻ chỉ cần R và N. Trang chi tiết dùng criteriaSummary với mẫu số riêng từng dòng. Trang cá nhân hiển thị phân rã P cho gia sư hoặc C cho phụ huynh.
+
+[Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)

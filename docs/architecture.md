@@ -46,3 +46,81 @@ Giữ một ứng dụng Express chia module. Bổ sung theo từng UC khi cần
 4. **Tệp** — Express giới hạn JSON 16 KB. Thiết kế tải tệp riêng, kiểm tra quyền trước upload và download, dùng kho riêng cho CCCD và bằng chứng. OCR chỉ thuộc ảnh bài công khai. Không đưa tệp thật vào fixture.
 5. **Thanh toán** — nguồn đối soát cần chốt theo spec. Chỉ backend ghi nhận sự kiện thành công đã xác thực. Phân biệt tiền bán Token với học phí do hai bên tự trả.
 6. **Kiểm thử tích hợp** — chạy luồng tạo hồ sơ → xét duyệt → tìm đúng giá → gửi yêu cầu từ hai phía → giữ → xác nhận hoặc đóng → nghỉ → đánh giá → xét hoàn. Kiểm tra thêm sự kiện lặp, hai yêu cầu đồng thời, phiên hết hạn, truy cập chéo và lỗi giữa chừng.
+
+## Xếp hạng v1 · thiết kế mục tiêu, chưa có trong mã
+
+### Khảo sát và lựa chọn
+
+| Tham chiếu | Điều quan sát được | Áp dụng cho Educonect+ |
+|---|---|---|
+| [TeacherOn](https://www.teacheron.com/how-we-rank-teachers-on-teacheron) | Có xét trạng thái hồ sơ và lượng coin đã mua | Tách quyền hiển thị khỏi điểm. Hạn chế đóng góp Token |
+| [Superprof](https://www.superprof.com/help/tutors/manage-my-ad/my-ad-s-visibility/52/) | Nhấn mạnh chất lượng hồ sơ, phản hồi, đánh giá và Premium | Cho phụ huynh xem sao thật và giải thích cách xếp |
+| [Preply](https://help.preply.com/en/articles/11405781-tutoring-standards-policy) | Dùng tiêu chuẩn vận hành để xét khả năng xuất hiện trong tìm kiếm | Lọc tài khoản trước khi xếp. Dùng thời hạn cho phạt điểm |
+| [MongoDB Computed Pattern](https://www.mongodb.com/docs/manual/data-modeling/design-patterns/computed-values/computed-schema-pattern/) | Lưu kết quả tính trước khi đọc thường xuyên | Một bản tổng hợp cho mỗi gia sư. Truy vấn chi tiết chỉ khi cần |
+| [MongoDB Atomicity](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/) | Ghi một document là nguyên tử, nhiều document cần phối hợp | Cập nhật dữ liệu gốc và yêu cầu tính lại trong cùng transaction |
+| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation) | Làm mất hiệu lực truy vấn theo khóa rồi nạp lại | Áp dụng nguyên tắc với lớp fetch hiện có, chưa yêu cầu thêm thư viện |
+
+Các nguồn trên gợi ý cách thiết kế. Công thức duy nhất nằm tại spec.md UC10. Tính toàn bộ lịch sử mỗi lần mở trang dễ triển khai nhưng tốn chi phí khi đọc nhiều. Đồng bộ điểm vào mọi bài viết làm tăng số bản ghi phải sửa. Chọn bản tổng hợp bền vững theo gia sư, tính điểm phụ thuộc truy vấn lúc đọc. V1 dùng MongoDB hiện có, chưa cần Redis hay tiến trình Change Stream chạy liên tục.
+
+### Dữ liệu gốc và dữ liệu phục vụ đọc
+
+| Collection dự kiến | Dữ liệu và khóa |
+|---|---|
+| reviews | tutorId, parentId, teachingId, periodKey, periodEnd, schemaVersion, formVersion, answers, scoreUnits, status, submittedAt. Unique (teachingId, parentId, periodKey), dùng FINAL cho phiếu cuối. Kiểm tra tác giả từ giao dịch |
+| moderationCases | incidentId duy nhất cho sự việc đã gộp, subjectAccountId, category, severity, decision, effectiveAt, expiresAt, decisionVersion, appeal. Tách bằng chứng khỏi bản trả công khai |
+| teachingRecords, tokenLedger | UC6 làm nguồn cặp và mốc bắt đầu, UC5 cung cấp mua thành công, đảo giao dịch và bồi hoàn. Không suy T từ số dư |
+| tutorStats | _id = tutorId, S,N,G,H,M,T, penaltyPoints, confirmedCount, ratingAvg, positiveRate, priorityScore, tier, policyVersion, sourceVersion, computedAt, nextRecalcAt. Một document có kích thước hữu hạn cho mỗi tài khoản gia sư |
+| rankingJobs | _id = tutorId, revision tăng dần, processedRevision, dueAt, leaseUntil, attempts. Gộp các yêu cầu đang chờ của cùng tài khoản, giữ revision qua các lần xử lý |
+| rankingHistory | tutorId, revision, policyVersion, trigger, oldScore, newScore, changedAt. Unique (tutorId, revision). Không đính kèm giấy tờ hoặc nội dung khiếu nại |
+
+### Luồng cập nhật
+
+1. Khi phiếu thay đổi, xác nhận học, mua hoặc đảo gói, hoàn Token, thay đổi quyết định hay quyền, module nguồn ghi dữ liệu và tăng revision của job trong cùng transaction. Chỉ tăng khi thay đổi hợp lệ. Chống lặp bằng khóa nghiệp vụ tại nguồn. MongoDB phải hỗ trợ transaction. Với tài khoản cũ, backfill theo lô trước khi bật xếp hạng.
+2. Sau commit, thử xử lý ngay cho gia sư liên quan. Tiến trình theo lịch lấy lại job lỗi hoặc đến hạn bằng lease có hạn. Tính lại từ dữ liệu gốc của đúng tutorId, theo thời điểm asOf cố định. Dùng hàm thuần, không cộng dồn delta vào điểm cũ. Định kỳ so khớp mẫu với phép tính lại toàn phần.
+3. Kiểm tra revision vẫn khớp trong transaction ghi stats, history và đánh dấu đã xử lý. Bỏ kết quả cũ nếu có revision mới, chạy lại. Trường hợp hết hạn phạt hoặc ra khỏi cửa sổ K, nextRecalcAt là mốc sớm nhất còn tới. Đến hạn tạo revision mới đúng một lần. Khi đổi policyVersion, tính thử trên dữ liệu mẫu rồi backfill trước khi chuyển phiên bản.
+4. Quyền khóa, ẩn và hạn chế do UC8 kiểm tra trực tiếp ở mỗi yêu cầu đọc, kể cả khi stats cũ. Không trả hồ sơ bị khóa từ cache. Mục tiêu đề xuất cập nhật điểm trong 60 giây, cần cấu hình bộ chạy lịch phù hợp trước khi cam kết. Khi job lỗi giữ điểm đã tính gần nhất kèm thời gian, báo admin. Phân biệt thiếu bản tổng hợp với N = 0.
+5. Lịch sử sao, điểm và thành phần được trả theo quyền. Trình duyệt chỉ định dạng. Sau ghi, làm mới khóa hồ sơ, danh sách, bảng tin và dashboard bị ảnh hưởng. Khi job hoàn thành có thể phát tutorId và revision qua kênh thời gian thực đã xác thực. Nếu chưa có kênh, nạp lại khi quay về tab và mỗi 60 giây khi đang xem. Bỏ phản hồi cũ, hủy request khi thay bộ lọc, xóa cache riêng khi đổi vai trò. Tránh nhảy danh sách đang đọc bằng nút “Có cập nhật” để tải lại trang đầu. Gỡ ngay hồ sơ khi nhận tín hiệu khóa.
+
+### Truy vấn và chỉ mục đề xuất
+
+- Trang chủ dùng tutorStats {priorityScore:-1,N:-1,_id:1}. Trước khi giới hạn phải kiểm tra quyền, nhu cầu và loại trùng. Kênh khám phá xử lý riêng khi có ứng viên, tránh chia cho 0.
+- Tìm kiếm dùng cùng phần tử bảng giá qua $elemMatch, chỉ mục theo vùng và môn, 2dsphere cho tọa độ hợp lệ khi cần. Bảng tin dùng {status:1,firstPublishedAt:-1,_id:1}. Ghép stats theo tutorId bằng $lookup sau lọc, tính X hoặc F trước sort và phân trang. Không tải lịch sử từng thẻ hoặc chỉ xếp lại một trang đã cắt.
+- reviews {tutorId:1,parentId:1,periodEnd:-1}, moderationCases {subjectAccountId:1,decision:1,effectiveAt:-1}, rankingJobs {dueAt:1}. Dùng [ESR](https://www.mongodb.com/docs/v8.0/tutorial/equality-sort-range-guideline/) và explain executionStats để kiểm tra trên phân bố dữ liệu thật. Điểm kết hợp theo khoảng cách và tuổi bài cần đo chi phí sort riêng.
+- [Phân trang bằng cursor](https://www.mongodb.com/docs/manual/reference/method/cursor.skip/) mang bộ lọc, thời điểm asOf, các khóa sort và ID duy nhất. Giữ nguyên mốc tính tuổi bài trong lượt xem. Điểm tài khoản có thể đổi giữa hai trang, cần loại ID lặp và làm mới từ đầu khi phiên bản chính sách thay đổi. Nếu cần kết quả tuyệt đối cố định, lưu danh sách ID theo phiên truy vấn trong thời hạn ngắn.
+
+## Phiếu và tố cáo v2 · bổ sung cho Ranking v1
+
+### Căn cứ khảo sát
+
+- [Preply](https://help.preply.com/en/articles/11196386-what-are-subcategory-reviews-on-my-tutor-profile) hiển thị điểm và số đánh giá theo bốn khía cạnh. [Airbnb](https://www.airbnb.com/help/article/1257) cho chấm tổng thể riêng. Educonect+ chọn một lần chấm từng tiêu chí rồi tính điểm phiếu theo UC10.6 để tránh mâu thuẫn hai lần nhập.
+- [Zendesk](https://support.zendesk.com/hc/en-us/articles/4408834799770-Creating-conditional-ticket-fields) dùng trường phụ thuộc lựa chọn. Áp dụng một bộ mã lý do xuyên suốt Client, Admin, bộ lọc và thống kê.
+- MongoDB hỗ trợ [nhúng dữ liệu](https://www.mongodb.com/docs/manual/data-modeling/embedding/), [tham chiếu](https://www.mongodb.com/docs/manual/applications/data-models-relationships/), [phiên bản schema](https://www.mongodb.com/docs/manual/data-modeling/design-patterns/data-versioning/schema-versioning/) và [lưu kết quả tính trước](https://www.mongodb.com/docs/manual/data-modeling/design-patterns/computed-values/computed-schema-pattern/). Dùng chung kiến trúc rankingJobs và tutorStats ở trên.
+
+### Cấu trúc đọc và ghi
+
+1. **Form theo cấu hình** — reviewForms và reportPolicies có version, hiệu lực, trạng thái nháp/công bố, mã ổn định, nhãn và thứ tự. Tiêu chí có weight, minScored nằm ở cấp form. Lý do có reporterRole, subjectRole, groupCode, code, evidenceRules, penaltyPoints, durationDays và cờ xét hành vi dừng dạy. Phiên bản đã công bố bất biến. UI lấy cấu hình đúng ngữ cảnh. Server xác minh lại, không nhận mức phạt, điểm tổng hoặc vai trò do client tự quyết định.
+2. **Phiếu nhúng** — mỗi reviews chứa năm câu trả lời cố định, hạn chế kích thước. null nghĩa là chưa quan sát, bắt buộc đủ khóa. schemaVersion mô tả dạng dữ liệu, formVersion chỉ quy tắc chấm, policyVersion chỉ bộ xếp hạng. Phiếu trước đây có stars hợp lệ được đọc tương thích như điểm tổng cũ, không tự gán cho năm tiêu chí. Nếu thay đổi trọng số tương lai, lưu phiên bản và giá trị chính xác theo quy tắc mới, tránh ép mọi phân số vào thang 60.
+3. **Tố cáo có tham chiếu** — reports chứa reporterId, subjectAccountId, subjectRole, contextId, occurredAt, policyVersion, items gồm reasonCode, description và evidenceIds riêng từng dòng. evidence lưu metadata, chủ sở hữu, objectKey riêng, trạng thái kiểm tra. Chỉ cấp URL ngắn hạn sau kiểm tra quyền từng tệp. Chat bị khóa ảnh vẫn có thể gửi chứng cứ riêng qua form. Không lưu file nhị phân trong User, tokenLedger hoặc tutorStats.
+4. **Xử lý vụ việc** — moderationCases chứa incidentId, subjectAccountId, subjectRole, primaryGroup, state, assigneeId, decisionVersion. Dùng caseItems tham chiếu incidentId và reportId + itemId, lưu mã ban đầu, mã sau phân loại, verdict và snapshot chính sách. caseDecisions lưu lịch sử bất biến, actor, mốc và lý do. Unique (incidentId,decisionVersion). Admin phải kiểm tra version khi ghi để tránh hai người xử lý đè nhau. Cùng đối tượng và sự việc chỉ có một hiệu ứng phạt đang áp dụng. Đảo quyết định tính lại theo các mục còn hiệu lực.
+5. **Tổng hợp khi đọc nhiều** — thêm criteriaSummary vào tutorStats. Mỗi mã có sum, count và avg nullable. Giữ S,N,G,Q,P và D như UC10. Thêm parentStats theo parentId cho C và nextRecalcAt. Khóa job v2 theo (subjectRole, accountId) để hai vai trò không ghi đè nhau. Với job cũ, coi khóa tutorId thuộc vai trò tutor. Đồng bộ job sau thay đổi nguồn theo quy trình transaction của v1. Khi nhận quyết định khóa hoặc hạn chế, UC8 và UC7 phải kiểm tra quyền hiệu lực trước thao tác, tránh chờ bản tổng hợp bất đồng bộ.
+6. **Hiển thị** — thẻ danh sách đọc ratingAvg, ratingCount. Hồ sơ chi tiết đọc thêm criteriaSummary. Admin lọc theo subjectRole, primaryGroup, state, updatedAt và _id. Dùng cùng bộ lọc cho danh sách và số đếm, group theo incidentId trước khi đếm nếu có join. Chỉ truy vấn chi tiết chứng cứ khi mở vụ việc. Chỉ mục đề xuất (subjectRole, state, primaryGroup, updatedAt giảm, _id), (incidentId, reportId, itemId) duy nhất và (subjectRole, code, version) duy nhất cho từng lý do. Đo bằng explain trên truy vấn thật.
+7. **Sau thay đổi** — vô hiệu hóa dữ liệu liên quan sau commit. Phiếu cập nhật thẻ, hồ sơ và ranking. Quyết định làm mới các cụm admin, chi tiết vụ, dashboard đúng vai trò và những danh sách bị ảnh hưởng. Từ chối phiên bản cũ bằng 409, giữ bản nháp để người dùng đối chiếu.
+
+### Ví dụ document reviews rút gọn
+
+~~~json
+{
+  "schemaVersion": 2,
+  "formVersion": "criteria-v2",
+  "teachingId": "class-01",
+  "parentId": "parent-01",
+  "tutorId": "tutor-01",
+  "periodKey": "FINAL",
+  "answers": {"clarity": 4, "preparation": 4, "commitment": 3, "support": null, "progress": null},
+  "scoreUnits": 220,
+  "status": "SCORED",
+  "shareComment": false
+}
+~~~
+
+Ví dụ trên lưu 220/60 = 11/3. Phiếu FEEDBACK_ONLY có scoreUnits = null. Tái tạo bản tổng hợp từ phiếu gốc khi thay đổi thuật toán. Chạy song song so sánh với kết quả cũ trước khi chuyển đọc.

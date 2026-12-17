@@ -23,3 +23,9 @@ Thử hai lần báo thành công, sai mã, sai số tiền, lỗi sau đối so
 ## Tiến độ
 
 17/12/2026 · Đã đối chiếu mã nguồn và lập đặc tả. [Phiên khởi tạo](../sessions/2026-12-17-docs.md). Các trạng thái mục tiêu ở trên cần được kiểm chứng khi triển khai.
+
+## Xếp hạng v1 · thiết kế đề xuất
+
+T chỉ tăng khi UC5 ghi có thành công. Đảo giao dịch mua làm giảm T tương ứng. Test một đơn nhận thông báo hai lần chỉ tăng T một lần và gói thứ 11 không tăng điểm thêm.
+
+Áp dụng [UC10.1–10.5](../spec.md) và [kiến trúc tính điểm](../architecture.md). [Biên bản](../sessions/2026-12-17-ranking.md).
