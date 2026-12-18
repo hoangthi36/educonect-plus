@@ -17,18 +17,15 @@ function SiteFooter() {
           <Link to="/tutors">Tìm gia sư</Link>
           <Link to="/posts">Bảng tin</Link>
           <Link to="/#how-it-works">Cách hoạt động</Link>
-          <Link to="/demo">Mô phỏng nghiệp vụ</Link>
         </div>
 
         <div className="site-footer__links">
           <strong>Thông tin</strong>
           <Link to="/support">Trung tâm hỗ trợ</Link>
-          <span>Phiên bản tiến độ P2b</span>
         </div>
       </div>
       <div className="container site-footer__bottom">
         <span>© 2026 Educonect+</span>
-        <span>Trang giới thiệu — chưa mở tài khoản hoặc thanh toán</span>
       </div>
     </footer>
   )

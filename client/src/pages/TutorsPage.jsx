@@ -1,8 +1,7 @@
+import { subjectOptions } from '../subjects.js'
+import Resource from '../components/Resource.jsx'
 import { useSearchParams } from 'react-router-dom'
-import FixtureNotice from '../components/FixtureNotice.jsx'
 import TutorCard from '../components/TutorCard.jsx'
-import { locationOptions, subjectOptions, tutors } from '../fixtures/publicData.js'
-import { filterTutors } from '../utils/filterTutors.js'
 
 function TutorsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -11,7 +10,6 @@ function TutorsPage() {
     location: searchParams.get('location') ?? '',
     maxPrice: searchParams.get('maxPrice') ?? '',
   }
-  const results = filterTutors(tutors, filters)
   const hasFilters = Object.values(filters).some(Boolean)
 
   const updateFilter = (key, value) => {
@@ -29,15 +27,12 @@ function TutorsPage() {
         <div>
           <span className="eyebrow">Danh mục công khai</span>
           <h1>Tìm gia sư phù hợp với nhu cầu của bạn</h1>
-          <p>Lọc hồ sơ mẫu theo môn học, khu vực và mức phí dự kiến.</p>
+          <p>Lọc hồ sơ theo môn học, khu vực và mức phí dự kiến.</p>
         </div>
-        <span className="demo-label">Dữ liệu demo</span>
       </div>
 
       <div className="container">
-        <FixtureNotice>
-          Hồ sơ, lịch và mức phí chỉ để minh họa giao diện; không phải thông tin xác minh hoặc lời chào dịch vụ thật.
-        </FixtureNotice>
+
 
         <div className="directory-layout">
           <aside className="filter-panel" aria-label="Bộ lọc gia sư">
@@ -66,13 +61,7 @@ function TutorsPage() {
 
             <label className="form-field">
               <span>Khu vực</span>
-              <select
-                value={filters.location}
-                onChange={(event) => updateFilter('location', event.target.value)}
-              >
-                <option value="">Tất cả khu vực</option>
-                {locationOptions.map((location) => <option key={location}>{location}</option>)}
-              </select>
+              <input value={filters.location} onChange={event => updateFilter("location", event.target.value)} />
             </label>
 
             <label className="form-field">
@@ -80,9 +69,7 @@ function TutorsPage() {
               <input
                 type="number"
                 inputMode="numeric"
-                min="150000"
-                max="250000"
-                step="10000"
+                min="1"
                 value={filters.maxPrice}
                 onChange={(event) => updateFilter('maxPrice', event.target.value)}
                 placeholder="Ví dụ: 200000"
@@ -95,7 +82,7 @@ function TutorsPage() {
             </button>
           </aside>
 
-          <div className="directory-results">
+          <Resource path={"/api/tutors?" + searchParams} empty={null}>{({ items: results }) => <div className="directory-results">
             <div className="directory-results__heading">
               <div>
                 <span className="eyebrow">Kết quả</span>
@@ -118,7 +105,7 @@ function TutorsPage() {
                 </button>
               </div>
             )}
-          </div>
+          </div>}</Resource>
         </div>
       </div>
     </section>

@@ -35,3 +35,12 @@ Tính F bằng firstPublishedAt và P mới nhất của tác giả khi đọc. 
 Khi C của phụ huynh dưới 80, bài nhu cầu mới chờ admin xét. Không tính P của gia sư cho vai trò phụ huynh. Thử C = 79, 80 và khi hết hạn phạt.
 
 [Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)
+
+
+## [18/12/2026 · Yêu cầu triển khai UI thật](../sessions/2026-12-18-ui-realtime.md)
+
+Cần nguồn thật cho hai loại bài và chi tiết tác giả công khai tối thiểu. Phụ huynh tạo nhu cầu → gia sư lọc thấy → gửi yêu cầu từ bài. Gia sư đăng ưu đãi → phụ huynh mở hồ sơ và gửi yêu cầu. Kiểm tra chủ, trạng thái và quyền tại lúc ghi. Admin CRUD theo [Admin](admin.md). Thử ẩn bài khi tab khác đang mở. Không bỏ OCR bài công khai khi bỏ OCR chat.
+
+## [18/12 · Gỡ nguồn minh họa](../sessions/2026-12-18-uc1-go-demo.md)
+
+App bỏ /demo và DemoProvider. Bỏ features/demo (store, persona, reducer, test, panel, chat, kịch bản, Token), DemoPage, FixtureNotice, publicData, filterTutors và test. Giữ danh mục subjects, chuyển CSS chat sang pair-chat. Bản sao 14 file đã so hash ở thư mục tạm ngoài repo. Không đổi DB. Chờ API danh mục và bài thật.

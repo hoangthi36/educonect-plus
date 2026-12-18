@@ -1,0 +1,56 @@
+import { Router, raw } from 'express'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import { collection, ensure } from '../services/domain.js'
+import { checkFile } from '../services/verification.js'
+import { getConnection, participant, sendRequest, sendMessage, transition, hasContact } from '../services/connections.js'
+import User from '../models/User.js'
+
+export function connectionsRouter(protect) {
+  const router = Router()
+  router.use(requireAuth, requireRole('parent', 'tutor'))
+  router.get('/tutors', requireRole('parent'), async (_req, res) => {
+    const records = await collection('verification').find({ status: 'verified' }).toArray()
+    const users = await User.find({ _id: { $in: records.map(r => r._id) }, accountStatus: 'active',
+      'tutorIncidents.3': { $exists: false } }).select('_id')
+    const active = new Set(users.map(u => u.id))
+    const items = records.filter(r => active.has(r._id)).map(r => {
+      const { displayName, location, offers } = r.profile
+      const name = displayName || r.name
+      return { id: r._id, name: hasContact(name) ? 'Gia sư' : name, location: hasContact(location) ? '' : location,
+        offers: offers.filter(o => !hasContact(o.subject + ' ' + o.level)).map(({ subject, level, fee, minutes }) => ({ subject, level, fee, minutes })) }
+    })
+    res.json({ items })
+  })
+  router.get('/', async (req, res) => {
+    const items = await collection('connections').find(participant(req)).sort({ createdAt: -1 }).toArray()
+    res.json({ items })
+  })
+  router.post('/', protect, async (req, res) => res.status(201).json(await sendRequest(req)))
+  router.post('/:id/actions', protect, async (req, res) => res.json(await transition(req)))
+  router.get('/:id/messages', async (req, res) => {
+    const c = await getConnection(req)
+    ensure(['chat','confirmed','closed'].includes(c.status), 403, 'Chat đang khóa.')
+    const after = Number(req.query.after ?? 0)
+    ensure(Number.isSafeInteger(after) && after >= 0, 400)
+    const items = await collection('messages').find({ connectionId: c._id, sequence: { $gt: after } })
+      .sort({ sequence: 1 }).limit(100).toArray()
+    res.json({ items })
+  })
+  router.post('/:id/messages', protect, async (req, res) => res.json(await sendMessage(req)))
+  router.post('/:id/files', protect, async (req, res, next) => {
+    const c = await getConnection(req)
+    ensure(c.status === 'confirmed', 403, 'Chưa mở chia sẻ tệp.')
+    next()
+  }, raw({ type: 'application/octet-stream', limit: '3mb' }), async (req, res) => {
+    const message = await sendMessage(req, { mime: checkFile(req.body), bytes: req.body })
+    res.json({ id: message._id })
+  })
+  router.get('/:id/files/:file', async (req, res) => {
+    const c = await getConnection(req)
+    ensure(c.status === 'confirmed', 403)
+    const file = await collection('chatFiles').findOne({ _id: req.params.file, connectionId: c._id })
+    ensure(file, 404)
+    res.set('Content-Disposition', 'attachment').type(file.mime).send(Buffer.from(file.bytes.buffer))
+  })
+  return router
+}

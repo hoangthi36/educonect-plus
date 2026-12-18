@@ -64,26 +64,47 @@ export function validateLogin(body) {
 }
 
 export function validateProfilePatch(body, role) {
-  const allowed = ['name', 'phone', 'location', 'headline']
-  if (role === 'tutor') allowed.push('subjects', 'sessionFee', 'sessionDurationMinutes')
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw validationError({ form: 'Thiếu hồ sơ.' })
+  const textKeys = ['phone', 'location', 'headline', 'displayName', 'ward']
+  if (role === 'tutor') textKeys.push('address', 'occupation', 'institution', 'degree', 'major', 'experience', 'method', 'achievements')
+  const allowed = ['name', ...textKeys]
+  if (role === 'tutor') allowed.push('offers', 'birthYear', 'subjects', 'sessionFee', 'sessionDurationMinutes')
   rejectUnknownKeys(body, allowed)
   const fields = {}
   const patch = {}
 
   if ('name' in body) patch.name = validateName(body.name, fields)
 
-  for (const key of ['phone', 'location', 'headline']) {
+  for (const key of textKeys) {
     if (!(key in body)) continue
     if (typeof body[key] !== 'string') {
       fields[key] = 'Giá trị phải là chuỗi.'
       continue
     }
     const value = body[key].trim()
-    const maxLength = key === 'headline' ? 160 : 100
+    const maxLength = key === 'headline' ? 160 : ['experience', 'method', 'achievements'].includes(key) ? 1000 : 100
     if (value.length > maxLength) fields[key] = `Tối đa ${maxLength} ký tự.`
     else patch[`profile.${key}`] = value
   }
 
+  if ('birthYear' in body) {
+    if (body.birthYear !== null && (!Number.isInteger(body.birthYear) || body.birthYear < 1000 || body.birthYear > new Date().getFullYear())) fields.birthYear = 'Năm sinh không hợp lệ.'
+    else patch['profile.birthYear'] = body.birthYear
+  }
+  if ('offers' in body) {
+    if (!Array.isArray(body.offers)) fields.offers = 'Bảng giá không hợp lệ.'
+    else patch['profile.offers'] = body.offers.map((row, i) => {
+      const text = (key) => typeof row?.[key] === 'string' ? row[key].trim() : ''
+      const subject = text('subject')
+      const level = text('level')
+      const availability = text('availability')
+      if (!subject || !level || subject.length > 100 || level.length > 100 || availability.length > 200 ||
+        !Number.isSafeInteger(row?.fee) || row.fee <= 0 || !Number.isSafeInteger(row.minutes) || row.minutes <= 0) {
+        fields.offers = 'Dòng ' + (i + 1) + ' cần môn, trình độ, học phí và số phút nguyên dương.'
+      }
+      return { subject, level, fee: row?.fee, minutes: row?.minutes, availability }
+    })
+  }
   if ('subjects' in body) {
     if (!Array.isArray(body.subjects) || body.subjects.length > 10) {
       fields.subjects = 'Danh sách môn học tối đa 10 mục.'

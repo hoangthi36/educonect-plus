@@ -1,20 +1,24 @@
-export function toSafeUser(user) {
+export function rolesOf(user) {
+  if (user.role === 'admin' || !user.otherProfile) return [user.role]
+  return [user.role, user.role === 'parent' ? 'tutor' : 'parent']
+}
+
+export function profileOf(user, role) {
+  if (!rolesOf(user).includes(role)) return null
+  return role === user.role ? user.profile : user.otherProfile
+}
+
+export function toSafeUser(user, role = user.role) {
+  const profile = profileOf(user, role)
   return {
-    id: user.id,
-    name: user.name,
-    email: user.emailNormalized,
-    role: user.role,
-    accountStatus: user.accountStatus,
+    id: user.id, name: user.name, email: user.emailNormalized,
+    role, roles: rolesOf(user), accountStatus: user.accountStatus,
+    permissions: role === 'admin' ? user.adminPermissions : [],
+    tutorLocked: role === 'tutor' && user.tutorIncidents.length >= 4,
     profile: {
-      phone: user.profile?.phone ?? '',
-      location: user.profile?.location ?? '',
-      headline: user.profile?.headline ?? '',
-      subjects: user.profile?.subjects ?? [],
-      sessionFee: user.profile?.sessionFee ?? null,
-      sessionDurationMinutes: user.profile?.sessionDurationMinutes ?? null,
-      verificationStatus: user.profile?.verificationStatus ?? 'unverified',
+      subjects: [], sessionFee: null, sessionDurationMinutes: null, offers: [],
+      ...profile?.toObject(),
     },
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
+    createdAt: user.createdAt, updatedAt: user.updatedAt,
   }
 }

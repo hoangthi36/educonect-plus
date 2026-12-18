@@ -35,3 +35,12 @@ Mất GPS vẫn lọc theo vùng. Kiểm tra tên không dấu, nhiều môn, gi
 Dùng ratingAvg, ratingCount và positiveRate mới. Trường hợp chỉ có FEEDBACK_ONLY hiển thị chưa có đánh giá. Chỉ làm tròn khi hiển thị.
 
 [Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)
+
+
+## [18/12/2026 · Yêu cầu triển khai UI thật](../sessions/2026-12-18-ui-realtime.md)
+
+Khách và phụ huynh tìm gia sư từ hồ sơ đủ điều kiện. Gia sư lọc nhu cầu UC7. Không tải danh sách gợi ý gia sư ở màn hình gia sư. Kết quả rỗng giữ bộ lọc và cho xóa lọc. Khi chưa có điểm, hiện Chưa có đánh giá. Không chèn hồ sơ mẫu vào vị trí khám phá.
+
+## [18/12 · Gỡ nguồn minh họa](../sessions/2026-12-18-uc1-go-demo.md)
+
+App bỏ /demo và DemoProvider. Bỏ features/demo (store, persona, reducer, test, panel, chat, kịch bản, Token), DemoPage, FixtureNotice, publicData, filterTutors và test. Giữ danh mục subjects, chuyển CSS chat sang pair-chat. Bản sao 14 file đã so hash ở thư mục tạm ngoài repo. Không đổi DB. Chờ API danh mục và bài thật.

@@ -2,25 +2,26 @@
 
 [Đặc tả](spec.md) · [Quy tắc và prompt](agent.md) · [API và hàm](symbol-index.md) · [Module](modules/) · [Biên bản](sessions/)
 
-## Hiện trạng trong mã nguồn bàn giao ngày 17/12/2026
+## Kiến trúc mục tiêu 18/12/2026
 
-Một repository npm workspaces, Node 22.x, JavaScript ESM. React + Vite dùng React Router. Express 5 sử dụng MongoDB qua Mongoose, Argon2 và phiên máy chủ lưu bằng connect-mongo. Mã hiện có cho đăng ký, đăng nhập, đăng xuất, hồ sơ riêng, phân quyền, thống kê người dùng. Các trang danh mục đọc dữ liệu mẫu. Playground chạy reducer trong bộ nhớ và còn mô phỏng Buổi 0. Chuẩn nghiệp vụ mới nằm ở UC2.
+React + Vite và React Router có ba nhánh PublicLayout, ClientLayout theo vai trò và AdminLayout độc lập. Giữ npm workspaces, Node 22, Express, Mongoose, MongoDB và phiên máy chủ. Theo bàn giao, UC2 đang polling. Phải thay bằng [Socket.IO](modules/connections.md). Kiểm kê mã local trước khi triển khai.
 
 ~~~mermaid
 flowchart TD
-  U[Trình duyệt] -->|Trang và tài nguyên| V[Vercel]
-  V --> SPA[client/dist]
-  U -->|/api/*| F[api/index.js]
-  F --> H[server/src/vercelHandler.js]
-  H --> A[Express createApp]
-  L[Dev Vite proxy] --> N[server/src/server.js]
-  N --> A
-  A --> R[Auth, profile, admin]
-  R --> M[(MongoDB)]
-  A --> S[Session store]
-  S --> M
-  SPA -. /demo .-> D[Reducer cục bộ]
+  UI[React] -->|REST| API[Express]
+  UI -->|WebSocket| IO[Socket.IO]
+  IO --> S[Phiên và quyền]
+  API --> S
+  S --> B[Nghiệp vụ dùng chung]
+  B --> DB[(MongoDB)]
+  B -->|Sau commit| IO
 ~~~
+
+Gắn Socket.IO vào cùng HTTP server chạy lâu dài trong server/src/server.js. Dùng chung session middleware và kho phiên với Express. Dev cấu hình Vite proxy /socket.io với ws=true trước SPA fallback. Giữ /api. Nếu chuyển tiếp cùng origin, không làm sai Origin thực của trình duyệt. Production ưu tiên một Node phục vụ cả client/dist, API và wss qua HTTPS. Nếu tách hosting frontend, định tuyến /socket.io tới dịch vụ hỗ trợ Upgrade, kiểm chứng cookie, Origin, TLS, timeout và phiên dùng chung. Không coi rewrite REST đã bảo đảm WebSocket. Nếu nhiều instance, cần adapter liên tiến trình và chuyển sự kiện từ mọi tiến trình ghi tới gateway. Khôi phục từ MongoDB khi mất sự kiện.
+
+Tách cache theo accountId và vai trò, dọn khi đổi phiên. Mỗi component nghiệp vụ phải truy được về API, quyền và dữ liệu lưu. Admin tổng hợp ở backend, phân trang, chiếu trường theo quyền. Không tải toàn bộ người dùng về trình duyệt để tính dashboard. Xem [Admin](modules/admin.md).
+
+## Chạy và xác minh môi trường
 
 - **Local** — từ root, dùng Node theo `.nvmrc`, chạy `npm ci --include=dev`. Chỉ khi thiếu .env mới sao chép .env.example. Đặt MONGODB_URI cho DB dev, SESSION_SECRET riêng ít nhất 32 ký tự, APP_ORIGIN khớp origin Vite, ví dụ http://127.0.0.1:5173. Chạy `npm run dev`. Vite chuyển /api đến 127.0.0.1:3000.
 - **Kiểm tra** — `npm run lint`, `npm test`, `npm run build`. Đọc điều kiện DB của test trước khi chạy. Dùng DB kiểm thử tách biệt. `npm run test:auth` gọi bộ test server. Xem server/scripts/smokeProduction.mjs trước khi chạy `npm run test:production`. Lệnh `npm run seed:admin` dùng ADMIN_EMAIL, ADMIN_PASSWORD và ADMIN_NAME tùy chọn, chỉ chạy khi có yêu cầu cấp tài khoản.
@@ -40,9 +41,11 @@ Giữ một ứng dụng Express chia module. Bổ sung theo từng UC khi cần
 
 ### Ranh giới cần giữ khi viết code
 
-1. **Chuyển đổi dữ liệu** — User hiện có một role và giá chung sessionFee. Thiết kế hồ sơ vai trò riêng, đọc tương thích dữ liệu cũ. Không tự gán lớp hoặc giá suy diễn cho từng môn. Tài khoản admin tách riêng. Mọi thay đổi quyền phải kiểm tra phía server.
+1. **Tương thích** — kiểm tra mô hình đa vai trò hiện hành. Không tự gán giá, quyền hoặc trạng thái duyệt cho hồ sơ cũ.
+
 2. **Đồng thời** — ghi nhận xác nhận học, tiêu thụ khoản giữ và tạo lớp trong cùng giao dịch MongoDB khi dùng nhiều collection. Kiểm tra môi trường hỗ trợ transaction trước. Ràng buộc duy nhất theo sự kiện và giao dịch gốc, kiểm tra trạng thái cũ khi cập nhật. Thông báo phát sau commit, có khóa chống gửi lại. Không dựa vào bộ nhớ của một instance.
-3. **Chat và nhắc việc** — đề xuất API lưu tin trước, đồng bộ theo con trỏ khi kết nối lại. Chọn transport realtime phù hợp môi trường trước khi triển khai. Nếu cần socket dài hạn, bố trí tiến trình Node phù hợp. Nhắc đánh giá bằng tác vụ theo lịch có thể chạy lại, kiểm tra trạng thái lớp tại lúc gửi. Các phần này chưa có trong ZIP.
+3. **Chat** — Socket.IO chỉ WebSocket, ACK sau lưu, phát sau commit. Nhắc đánh giá kiểm tra trạng thái lớp lúc gửi. Tham khảo [transport](https://socket.io/docs/v4/client-options/#transports) và [giao nhận](https://socket.io/docs/v4/delivery-guarantees/).
+
 4. **Tệp** — Express giới hạn JSON 16 KB. Thiết kế tải tệp riêng, kiểm tra quyền trước upload và download, dùng kho riêng cho CCCD và bằng chứng. OCR chỉ thuộc ảnh bài công khai. Không đưa tệp thật vào fixture.
 5. **Thanh toán** — nguồn đối soát cần chốt theo spec. Chỉ backend ghi nhận sự kiện thành công đã xác thực. Phân biệt tiền bán Token với học phí do hai bên tự trả.
 6. **Kiểm thử tích hợp** — chạy luồng tạo hồ sơ → xét duyệt → tìm đúng giá → gửi yêu cầu từ hai phía → giữ → xác nhận hoặc đóng → nghỉ → đánh giá → xét hoàn. Kiểm tra thêm sự kiện lặp, hai yêu cầu đồng thời, phiên hết hạn, truy cập chéo và lỗi giữa chừng.

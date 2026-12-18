@@ -22,6 +22,6 @@ export async function apiRequest(path, options = {}) {
 
   const contentType = response.headers.get('content-type') || ''
   const payload = contentType.includes('application/json') ? await response.json() : null
-  if (!response.ok) throw new ApiError(response.status, payload)
+  if (!response.ok || (response.status !== 204 && payload === null)) throw new ApiError(response.status, payload)
   return payload
 }

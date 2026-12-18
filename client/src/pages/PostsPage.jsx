@@ -1,6 +1,5 @@
+import Resource from '../components/Resource.jsx'
 import { Link } from 'react-router-dom'
-import FixtureNotice from '../components/FixtureNotice.jsx'
-import { posts } from '../fixtures/publicData.js'
 
 function PostsPage() {
   return (
@@ -9,24 +8,20 @@ function PostsPage() {
         <div>
           <span className="eyebrow">Bảng tin công khai</span>
           <h1>Nhu cầu học và giới thiệu gia sư</h1>
-          <p>Nội dung mẫu giúp hình dung cách hai bên mô tả nhu cầu trước khi kết nối.</p>
         </div>
-        <Link className="button button--primary" to="/login">Đăng bài khi đăng nhập mở</Link>
+        <Link className="button button--primary" to="/login">Đăng nhập để đăng bài</Link>
       </div>
 
       <div className="container">
-        <FixtureNotice>
-          Bài đăng là dữ liệu hư cấu và không chứa số điện thoại, email hoặc địa chỉ cụ thể.
-        </FixtureNotice>
 
-        <div className="post-grid">
+
+        <Resource path="/api/posts" empty="Chưa có bài đăng công khai.">{({ items: posts }) => <div className="post-grid">
           {posts.map((post) => (
             <article className="post-card" key={post.id}>
               <div className="post-card__topline">
                 <span className={`post-type ${post.type === 'Nhu cầu phụ huynh' ? 'post-type--parent' : ''}`}>
                   {post.type}
                 </span>
-                <span>Dữ liệu minh họa</span>
               </div>
               <h2>{post.title}</h2>
               <p className="post-card__author">{post.author}</p>
@@ -42,7 +37,7 @@ function PostsPage() {
               </Link>
             </article>
           ))}
-        </div>
+        </div>}</Resource>
       </div>
     </section>
   )

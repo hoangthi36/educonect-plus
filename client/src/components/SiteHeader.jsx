@@ -84,9 +84,6 @@ function SiteHeader() {
           </nav>
 
           <div className="auth-actions" aria-label={auth.user ? 'Tài khoản đã đăng nhập' : 'Tài khoản khách'}>
-            <Link className="button button--outline button--small" to="/demo" onClick={closeMenu}>
-              Xem demo
-            </Link>
             {auth.status === 'loading' ? (
               <span className="header-auth-status" role="status">Đang kiểm tra phiên…</span>
             ) : auth.user ? (

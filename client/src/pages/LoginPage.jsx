@@ -58,6 +58,7 @@ function LoginPage() {
           <button className="button button--primary" type="submit" disabled={submitting || auth.status === 'loading'}>
             {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
+          <Link to="/recovery" className="text-link">Quên mật khẩu?</Link>
           <p className="auth-card__footnote">Chưa có tài khoản? <Link to="/register">Đăng ký phụ huynh hoặc gia sư</Link>.</p>
         </form>
       </div>

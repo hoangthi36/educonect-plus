@@ -1,0 +1,8 @@
+# 2026-12-18 · UC2 · connections
+
+- Thi · LIÊN TỤC. Hai bên gửi, chỉ người nhận đồng ý hoặc từ chối. Cặp có một kết nối mở. Chat lưu MongoDB, đồng bộ theo sequence 2,5 giây. Trước xác nhận chỉ text và regex, lọc cả đề xuất. Xác nhận đúng phiên bản dùng hold, tạo teachingRecords, báo UC10 trong transaction. Sau đó mở liên hệ tự nguyện, JPG, PNG, PDF riêng theo cặp. Demo chuyển sang hai chiều và bỏ báo hỏng lần hai.
+- File và lý do: app, App, ConnectionsPage và connections.css, AuthContext.upload, RealDashboardPage, TutorProfilePage, publicData, workflow.test.js. DemoPanels, DemoChatPanel, demoPersonas, ScenarioTools, demoReducer và test thay TUTOR_SEND_CONNECT, PARENT_ACCEPT_CONNECT, PARENT_DECLINE_CONNECT, TUTOR_PROPOSE_TRIAL, PARENT_ACCEPT_TRIAL, PARENT_REJECT_TRIAL_CONTINUE, CLOSE_BEFORE_TRIAL và bỏ TUTOR_REPORT_FAILURE, SCENARIO_* cũ.
+- Hợp đồng: routes/connections.js và services/connections.js tại /api/connections. GET danh sách của vai trò, GET /tutors cho parent, POST {targetId,requestId} → sendRequest. POST /:id/actions {action,version,proposalId?,content?,schedule?,fee?} → transition. GET /:id/messages?after=, POST {text,requestId} → sendMessage. POST /:id/files binary với x-request-id, GET /:id/files/:file. 400 dữ liệu/hasContact, 403 sai quyền, 404 ngoài cặp, 409 phiên bản/hold.
+- Kiểm tra: node --test server/test/workflow.test.js 4/4, npm run test --workspace @educonect/client 13/13, lint, build, diff check đạt. Chrome 390/1440 mở chat, chặn và gửi tin đạt.
+- Đồng bộ modules/connections.md và symbol-index.md. Nợ: Chưa có nguồn bài UC7, dùng mã phụ huynh và danh sách đã duyệt. Chờ chính sách pending/học lại. Tạm giới hạn đường mở mới ở quyền đã xác minh. Polling, chưa có push tức thời. Chưa quét tệp.
+- Tiếp theo: UC6. Không chờ ACCEPT.

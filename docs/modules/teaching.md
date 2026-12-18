@@ -35,3 +35,14 @@ Xác nhận mới cung cấp cặp và tháng cho H, M. Nghỉ bình thường k
 Dùng biểu mẫu UC10.6 khi phụ huynh kết thúc. Chưa có buổi học vẫn gửi được phản hồi định tính, không tạo sao ảo hoặc chặn kết thúc.
 
 [Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)
+
+## 18/12/2026 · [Phiên UC6](../sessions/2026-12-18-uc6-ket-thuc.md)
+
+UC2 tạo một teachingRecords active theo connectionId. Một bên kết thúc chuyển ended, lưu người và thời điểm, bỏ nhắc kỳ, không hoàn Token. Phụ huynh nộp đủ 5 mục hoặc null cùng phản hồi. Gia sư phải nêu lý do riêng và tạo yêu cầu cuối. Ghi finalReviewInputs chờ UC10, không tự tính điểm.
+
+Còn mở — Chờ Duy Anh tích hợp UI UC6, worker chấm phiếu và gửi nhắc UC10. Thông báo được lưu trong MongoDB. Chính sách học lại còn mở.
+
+
+## [18/12/2026 · Yêu cầu triển khai UI thật](../sessions/2026-12-18-ui-realtime.md)
+
+Nhận teaching:changed sau commit và đọc lại bản ghi UC6. Trạng thái đang dạy/đã nghỉ tách khỏi trạng thái giữ Token. Mỗi bên có thể kết thúc độc lập. Hai tab kết thúc đồng thời chỉ ghi một lần. Dừng nhắc định kỳ. Không có lịch buổi giả.

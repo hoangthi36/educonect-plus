@@ -6,13 +6,13 @@ function TutorCard({ tutor, layout = 'grid' }) {
   return (
     <article className={`tutor-card tutor-card--${layout}`}>
       <div className="tutor-card__top">
-        <div className={`tutor-card__avatar tutor-card__avatar--${tutor.accent}`} aria-hidden="true">
-          {tutor.initials}
+        <div className={`tutor-card__avatar tutor-card__avatar--1`} aria-hidden="true">
+          {tutor.avatar ? <img src={tutor.avatar} alt="" width="64" height="64" /> : tutor.name.slice(0, 1)}
         </div>
         <div className="tutor-card__body">
-          <span className="tutor-card__caption">Hồ sơ minh họa</span>
+          <span className="tutor-card__caption">Đã xác minh · {tutor.ratingCount ? `${tutor.ratingAvg.toFixed(1)} ★ (${tutor.ratingCount} phụ huynh)` : 'Chưa có đánh giá'}</span>
           <h3>{tutor.name}</h3>
-          <p>{tutor.headline} · {tutor.area}, {tutor.city}</p>
+          <p>{tutor.headline} · {tutor.location}</p>
         </div>
       </div>
 

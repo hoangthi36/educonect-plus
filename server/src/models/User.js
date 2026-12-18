@@ -1,7 +1,15 @@
 import mongoose from 'mongoose'
 
+const offer = new mongoose.Schema({
+  subject: String, level: String, fee: Number, minutes: Number, availability: String,
+}, { _id: false })
+
 const profileSchema = new mongoose.Schema(
   {
+    displayName: String, ward: String, birthYear: Number, address: String,
+    occupation: String, institution: String, degree: String, major: String,
+    experience: String, method: String, achievements: String,
+    offers: { type: [offer], default: undefined },
     phone: { type: String, default: '', maxlength: 100 },
     location: { type: String, default: '', maxlength: 100 },
     headline: { type: String, default: '', maxlength: 160 },
@@ -37,6 +45,13 @@ const userSchema = new mongoose.Schema(
       default: 'active',
     },
     profile: { type: profileSchema, default: () => ({}) },
+    // Original role keeps its existing profile. Only the second Client role needs another slot.
+    otherProfile: profileSchema,
+    adminPermissions: { type: [String], default: [] },
+    tutorIncidents: { type: [String], default: [] },
+    resetDigest: { type: String, select: false },
+    resetExpires: { type: Date, select: false },
+    sessionVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,

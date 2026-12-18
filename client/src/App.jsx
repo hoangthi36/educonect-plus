@@ -1,9 +1,10 @@
+import RecoveryPage from './pages/RecoveryPage.jsx'
+import ConnectionsPage from './pages/ConnectionsPage.jsx'
+import './styles/connections.css'
 import { Route, Routes } from 'react-router-dom'
 import { RequireAuth } from './features/auth/RequireAuth.jsx'
-import { DemoProvider } from './features/demo/DemoStore.jsx'
 import PublicLayout from './layouts/PublicLayout.jsx'
 import AccountProfilePage from './pages/AccountProfilePage.jsx'
-import DemoPage from './pages/DemoPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
@@ -26,17 +27,17 @@ const pendingPages = {
 
 function App() {
   return (
-    <DemoProvider>
       <Routes>
         <Route element={<PublicLayout />}>
           <Route index element={<HomePage />} />
           <Route path="tutors" element={<TutorsPage />} />
           <Route path="tutors/:tutorId" element={<TutorProfilePage />} />
           <Route path="posts" element={<PostsPage />} />
-          <Route path="demo" element={<DemoPage />} />
+          <Route path="recovery" element={<RecoveryPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
           <Route path="support" element={<StatusPage {...pendingPages.support} />} />
+          <Route path="connections" element={<RequireAuth roles={['parent', 'tutor']}><ConnectionsPage /></RequireAuth>} />
           <Route path="account/profile" element={<RequireAuth><AccountProfilePage /></RequireAuth>} />
           <Route path="parent/dashboard" element={<RequireAuth roles={['parent']}><RealDashboardPage role="parent" /></RequireAuth>} />
           <Route path="tutor/dashboard" element={<RequireAuth roles={['tutor']}><RealDashboardPage role="tutor" /></RequireAuth>} />
@@ -45,7 +46,6 @@ function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
-    </DemoProvider>
   )
 }
 

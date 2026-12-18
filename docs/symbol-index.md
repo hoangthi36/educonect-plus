@@ -1,6 +1,26 @@
+# Hợp đồng mục tiêu 18/12/2026
+
+Phần kiểm kê 17/12 bên dưới là lịch sử. Các mục đã triển khai ngày 18/12 tại máy cần giữ nguyên và kiểm chứng trước khi sửa. Bảng dưới đề xuất giao diện tích hợp. Ưu tiên tái sử dụng route, service và kiểu ID đã có. Đối chiếu và thay tên đề xuất bằng tên thực khi triển khai.
+
+| Caller → hợp đồng | Dữ liệu, quyền và tác động |
+|---|---|
+| Chat → connection:join | connectionId, afterSequence → quyền thành viên, mốc sequence hoặc lỗi |
+| Chat → message:send | requestId, connectionId, text → ACK sau lưu gồm messageId, sequence, createdAt hoặc lỗi có mã |
+| Server → message:created | Tin đã ghi, chỉ đúng cặp. Client hợp nhất theo ID |
+| Server → connection:changed, proposal:changed, teaching:changed | ID, phiên bản, trạng thái cho đúng cặp. Nạp lại khi có khoảng trống |
+| Server → token:changed | Chỉ chủ ví, báo phiên bản cần tải lại |
+| Form UC8 → submitVerification | Tham chiếu bộ ảnh, CCCD, CV thuộc người nộp, version → mã hồ sơ, trạng thái |
+| Admin → reviewVerification | ID hồ sơ, version, kết quả từng mục, lý do → trạng thái, thông báo, quyền |
+| Bảng tin → listPosts | Loại bài, bộ lọc, cursor → bài được phép xem, cursor tiếp |
+| Dashboard → GET /api/admin/dashboard | Quyền thống kê, from/to → mốc chụp, đếm theo vai trò, hàng chờ và doanh thu theo tháng nếu có quyền tài chính |
+| Admin → /api/admin/parents, /tutors, /posts dưới cùng tiền tố | GET danh sách hoặc chi tiết, POST tạo, PATCH theo ID và version, DELETE mềm, POST khôi phục theo ID. Kiểm tra phạm vi, lý do và ghi audit |
+| Admin → decideCase, publishPolicy, executeRefund | Quyền tách biệt, mã vụ hoặc chính sách, phiên bản, lý do, khóa lặp → kết luận, phiên bản có hiệu lực hoặc tham chiếu sổ UC5 |
+
+Phân biệt lỗi chưa đăng nhập, sai quyền, dữ liệu không hợp lệ, xung đột phiên bản, quá hạn mức và dịch vụ tạm ngừng. Khi sửa code bổ sung vị trí file, tên hàm, caller, đường dẫn thực, guard, kiểu lỗi. Xóa các mục demo khỏi danh sách đang dùng sau khi gỡ mã.
+
 # Chỉ mục API và luồng dữ liệu
 
-Mốc kiểm kê 17/12/2026. Đối chiếu trực tiếp server/src/app.js và server/src/routes. Các đường dẫn dưới đây là đường dẫn từ root repo. Chưa có API thật cho chat, thanh toán, Token, lớp, bài đăng, tìm kiếm, đánh giá, tải giấy tờ hoặc khôi phục mật khẩu.
+Mốc kiểm kê 17/12/2026. Đối chiếu trực tiếp server/src/app.js và server/src/routes. Các đường dẫn dưới đây là đường dẫn từ root repo. Các mục triển khai ngày 18/12 ở cuối file thay thế thông tin kiểm kê cũ.
 
 ## HTTP hiện có
 
@@ -28,11 +48,9 @@ Các đường ghi hiện tại dùng createMutationProtection và header x-csrf
 | Cùng file | getCsrfToken, mutate, register, login, logout, updateProfile | Lấy CSRF, gửi yêu cầu ghi, cập nhật state sau login, logout và PATCH. Các helper nội bộ chỉ dùng trong provider |
 | Cùng file và RequireAuth.jsx | dashboardPathForRole, RequireAuth | Chọn trang đích và giới hạn route UI |
 | client/src/pages/RealDashboardPage.jsx | RealDashboardPage | Đọc /api/admin/summary cho admin |
-| client/src/fixtures/publicData.js và client/src/utils/filterTutors.js | tutors, posts, subjectOptions, locationOptions, filterTutors, normalize | Nguồn mẫu. Lọc subject, location, maxPrice tại client |
-| client/src/features/demo/DemoStore.jsx | DemoProvider, useDemo, send, setPersona, resetDemo | Gửi action trong demo, đổi góc nhìn và đặt lại dữ liệu |
-| client/src/features/demo/demoReducer.js | createInitialDemoState, demoReducer, hasProcessed, ledgerEntry | Tạo state, xử lý action, nhận diện lặp và mô phỏng sổ Token |
 
 ## Server
+
 
 Các đường dẫn sau tính từ server/src/.
 
@@ -47,7 +65,7 @@ Các đường dẫn sau tính từ server/src/.
 | models/User.js, utils/safeUser.js | User → toSafeUser. Có email và điện thoại riêng, không dùng làm hồ sơ công khai |
 | middleware/asyncHandler.js, errorHandler.js | asyncHandler chuyển lỗi về middleware, notFoundApi và errorHandler trả lỗi |
 
-Các route UI tại client/src/App.jsx gồm /, /tutors, /tutors/:tutorId, /posts, /demo, /login, /register, /support, /account/profile, /parent/dashboard, /tutor/dashboard, /tutor/credits và /admin. /support dùng StatusPage. /admin hiện dùng RealDashboardPage trong PublicLayout.
+Các route UI tại client/src/App.jsx gồm /, /tutors, /tutors/:tutorId, /posts, /login, /register, /support, /account/profile, /parent/dashboard, /tutor/dashboard, /tutor/credits và /admin. /support dùng StatusPage. /admin hiện dùng RealDashboardPage trong PublicLayout.
 
 Khi thêm hoặc sửa API, cập nhật phương thức, path, quyền, dữ liệu vào/ra, lỗi, nơi gọi và file định nghĩa. Khi bỏ symbol, loại khỏi bảng hiện hành và ghi tên cũ trong session.
 
@@ -97,3 +115,61 @@ Các thao tác ghi dùng phiên và CSRF. Sai dữ liệu trả lỗi theo trư�
 - validateEvidence(items, context) → xác minh quyền sở hữu, ngữ cảnh và điều kiện từng mã.
 - resolveIncident(caseItems, policy, asOf) → mức phạt tối đa của một sự việc, điều kiện K, thời điểm hết hạn và vai trò chịu tác động. UC10 ghi kết luận và gọi scheduleRankRefresh với khóa theo vai trò.
 - computeParentCompliance → C và cờ cần duyệt bài. UC7 đọc quyền trước khi cho đăng.
+
+## UC1 · accounts · 18/12/2026
+
+Đã tách hồ sơ theo phiên. User.role và profile gốc giữ nguyên. otherProfile chỉ dành cho Client còn lại. Hồ sơ cũ giữ giá đơn, bảng offers mới không tự suy diễn. Thêm hồ sơ cần khu vực, gia sư thêm dòng giá. Chặn tự cấp Admin, hai lệnh tạo cùng lúc chỉ một thành công.
+
+profileRoutes.js POST /api/me/profile/roles {role,profile} và /switch {role} → user. AuthContext.changeRole gọi từ AccountProfilePage. CSRF, 400 trường sai, 403 thiếu quyền, 409 trùng hoặc tab cũ. middleware/auth.requireAuth dùng session.activeRole và version. safeUser.rolesOf/profileOf/toSafeUser lọc theo vai trò. PATCH /api/me/profile hỗ trợ offers[{subject,level,fee,minutes,availability}] và thông tin nghề nghiệp. Admin summary tính cả hai hồ sơ, tổng theo tài khoản.
+
+## UC8 · security · 18/12/2026
+
+Hồ sơ nộp theo phiên bản, ảnh chụp thông tin, trạng thái từng tệp và kết luận riêng, lịch sử và thông báo trong transaction. Tệp MongoDB riêng, kiểm tra chủ sở hữu và quyền verification khi tải. Bốn incident riêng khóa vai trò gia sư, đảo kết luận theo revision.
+
+routes/verification.js verificationRouter tại /api/verification: GET hồ sơ, POST {files,version}, POST /files/:kind dạng binary ≤3 MB, GET /files/:id bản gốc hiện hành. GET /queue và POST /:id/decision {version,documents,status,reason} cần adminPermissions verification. 400 thiếu CCCD/lý do, 403 sai quyền, 404 tệp cũ, 409 bản cũ. services/verification.js applyTutorIncident nhận sự kiện nội bộ UC10, verifiedTutor lọc quyền. services/domain.js transaction, notify, scheduleRankRefresh dùng chung.
+
+## UC5 · tokens · 18/12/2026
+
+Số dư mặc định 0, tokenBalances, tokenHolds và tokenLedger ghi cùng transaction. ID theo loại và mã gốc, khoản giữ chỉ trả hoặc dùng một lần. Bồi hoàn giữ nguyên số đã dùng và đánh dấu tính lại điểm.
+
+services/tokens.js postTokens({type,reference,tutorId,parentId,caseId},session), readWallet, refundApprovedCase(caseId,session) nội bộ. routes/tokens.js GET /api/tokens?reference= cho gia sư → wallet, items. GET /api/tokens/audit?code= cho admin quyền tokens → items. 403 sai quyền, 409 xung đột/thiếu số dư.
+
+## UC4 · payments · 18/12/2026
+
+Đã có lõi tạo đơn 300.000 VND/2 Token và ghi có một lần, chỉ gọi trong test. Tham chiếu hoặc tiền sai chuyển review. Payment và UC5 commit cùng nhau. Giao diện thật chỉ tra cứu, không nhận chuyển tiền.
+
+services/payments.js createOrder(tutorId,requestId) → order, reconcileTransfer({transferId,code,amount,currency,confirmed}) nội bộ → trạng thái, 409 khi trùng khác dữ liệu. routes/tokens.js GET /api/tokens/package và /orders/:code cho gia sư, 404 nếu khác chủ. TutorCreditsPage.Package/Order gọi qua useResource.
+
+## UC2 · connections · 18/12/2026
+
+Hai bên gửi, chỉ người nhận đồng ý hoặc từ chối. Cặp có một kết nối mở. Chat lưu MongoDB, đồng bộ theo sequence 2,5 giây. Trước xác nhận chỉ text và regex, lọc cả đề xuất. Xác nhận đúng phiên bản dùng hold, tạo teachingRecords, báo UC10 trong transaction. Sau đó mở liên hệ tự nguyện, JPG, PNG, PDF riêng theo cặp. Demo chuyển sang hai chiều và bỏ báo hỏng lần hai.
+
+routes/connections.js và services/connections.js tại /api/connections. GET danh sách của vai trò, GET /tutors cho parent, POST {targetId,requestId} → sendRequest. POST /:id/actions {action,version,proposalId?,content?,schedule?,fee?} → transition. GET /:id/messages?after=, POST {text,requestId} → sendMessage. POST /:id/files binary với x-request-id, GET /:id/files/:file. 400 dữ liệu/hasContact, 403 sai quyền, 404 ngoài cặp, 409 phiên bản/hold.
+
+## UC6 · teaching · 18/12/2026
+
+UC2 tạo một teachingRecords active theo connectionId. Một bên kết thúc chuyển ended, lưu người và thời điểm, bỏ nhắc kỳ, không hoàn Token. Phụ huynh nộp đủ 5 mục hoặc null cùng phản hồi. Gia sư phải nêu lý do riêng và tạo yêu cầu cuối. Ghi finalReviewInputs chờ UC10, không tự tính điểm.
+
+routes/teaching.js và services/teaching.js GET /api/teaching và /notifications theo vai trò chủ cặp. POST /:id/end với reason hoặc review → endTeaching trả status, endedBy, endedAt. POST /:id/final phụ huynh → submitFinal 204. finalResponse kiểm tra criteria-v2. mayRemind kiểm tra lớp đang dạy. 400 thiếu dữ liệu, 403 sai quyền, 404 ngoài cặp, 409 phiên bản/kỳ.
+
+## UC1 · accounts · 18/12/2026
+
+Thêm luồng khôi phục có điều kiện, mã ngẫu nhiên dùng một lần, lưu digest và hạn 15 phút, thu hồi phiên cũ bằng sessionVersion. Dashboard ưu tiên bảng giá. UC2 sửa regex tránh chặn câu kế tiếp.
+
+authRoutes.js POST /api/auth/recovery {email} → 202 hoặc 503 khi chưa có deliverReset trong createApp. POST /api/auth/reset {token,password} → 204, 400 nếu hết hạn/lặp. CSRF và rate limit. RecoveryPage tại /recovery kết nối từ LoginPage.
+
+## UC8 · security · 18/12/2026
+
+Admin có quyền accounts tra cứu chính xác theo mã, tên hoặc email. Khóa/mở Client có lý do và version. Ghi accountDecisions, tăng sessionVersion, giữ lý do khóa gia sư do incident. Không thể xử lý Admin.
+
+adminRoutes.createAdminRouter(protect) GET /api/admin/accounts?q= trả items với trạng thái và lịch sử. POST /api/admin/accounts/:id/status {status,version,reason} trả phiên bản mới. 400 thiếu lý do, 403 thiếu quyền, 409 bản cũ. AccountControl và AccountResults gọi từ dashboard.
+
+## UC2 · connections · 18/12/2026
+
+Mã chống gửi lặp nằm trong connectionRequests và messageRequests. Mã kết nối và tin nhắn công khai trong cặp dùng UUID máy chủ. Trả lại kết quả cũ khi retry. Phân biệt lớp đã nghỉ và khoản giữ trong phòng chat.
+
+services/connections.js sendRequest và sendMessage giữ nguyên HTTP, tách requestId khỏi _id, chống rò liên hệ qua khóa do Client chọn. ConnectionsPage.Room hiển thị mã tham chiếu và trạng thái.
+
+## [Gỡ nguồn minh họa](sessions/2026-12-18-uc1-go-demo.md)
+
+SiteHeader, SiteFooter và NotFoundPage bỏ đường dẫn cũ. HomePage / → GET /api/tutors/featured, TutorsPage /tutors → /api/tutors, TutorProfilePage /tutors/:tutorId → /api/tutors/:id, PostsPage /posts → /api/posts qua components/Resource.Result và useResource. apiRequest từ chối HTML, hiện 401/403 và lỗi, không tạo bản ghi thay thế. TutorCard dùng kết quả API.

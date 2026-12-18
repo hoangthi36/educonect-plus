@@ -11,6 +11,9 @@ export function errorHandler(error, _req, res, _next) {
     return res.status(error.status).json({ error: payload })
   }
 
+  if (error?.type === 'entity.too.large') {
+    return res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Dữ liệu vượt giới hạn cho phép.' } })
+  }
   if (error?.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { code: 'INVALID_JSON', message: 'JSON không hợp lệ.' } })
   }

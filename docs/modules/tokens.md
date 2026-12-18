@@ -29,3 +29,14 @@ Cho hai kết nối tranh Token cuối, gửi lại yêu cầu sau timeout, gử
 Sau ghi mua, đảo mua hoặc bồi hoàn, đồng bộ yêu cầu tính lại trong transaction nguồn. Hoàn khoản dùng ảnh hưởng H nếu cặp mất giao dịch hợp lệ cuối. Không cộng thêm T khi trả khoản giữ hoặc bồi hoàn.
 
 Áp dụng [UC10.1–10.5](../spec.md) và [kiến trúc tính điểm](../architecture.md). [Biên bản](../sessions/2026-12-17-ranking.md).
+
+## 18/12/2026 · [Phiên UC5](../sessions/2026-12-18-uc5-so-token.md)
+
+Số dư mặc định 0, tokenBalances, tokenHolds và tokenLedger ghi cùng transaction. ID theo loại và mã gốc, khoản giữ chỉ trả hoặc dùng một lần. Bồi hoàn giữ nguyên số đã dùng và đánh dấu tính lại điểm.
+
+Còn mở — UC10 cần xác nhận hợp đồng moderationCases. Chưa có nguồn mua bị đảo và phân trang sổ.
+
+
+## [18/12/2026 · Yêu cầu triển khai UI thật](../sessions/2026-12-18-ui-realtime.md)
+
+Giao dịch của tôi lấy từ sổ UC5 theo gia sư đăng nhập, phân biệt khả dụng, đang giữ, đã dùng, trả giữ và hoàn. Có mã, thời gian, biến động, tham chiếu và phân trang. Nhận token:changed sau commit rồi nạp lại số dư. Thử tải lại, đổi vai trò, hai tab và truy vấn chéo. Không dùng nút cộng thử.

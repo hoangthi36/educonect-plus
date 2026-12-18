@@ -674,19 +674,6 @@ select:focus-visible {
   color: var(--teal-deep);
 }
 
-.demo-label {
-  flex: 0 0 auto;
-  padding: 7px 11px;
-  border: 1px solid #d9be54;
-  border-radius: 999px;
-  background: #fff8dc;
-  color: #725700;
-  font-size: 0.76rem;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .tutor-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

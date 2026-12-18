@@ -1,148 +1,102 @@
-import { useEffect, useState } from 'react'
-import { roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { dashboardPathForRole, roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
 
-const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)} VNĐ`
+const basic = { displayName: 'Tên hiển thị', phone: 'Điện thoại riêng tư', location: 'Tỉnh / thành', ward: 'Phường / xã', headline: 'Giới thiệu ngắn' }
+const tutor = { birthYear: 'Năm sinh', address: 'Địa chỉ riêng tư', occupation: 'Nghề nghiệp', institution: 'Trường / cơ quan', degree: 'Trình độ', major: 'Chuyên ngành', experience: 'Kinh nghiệm', method: 'Phương pháp dạy', achievements: 'Thành tích' }
+const columns = { subject: 'Môn', level: 'Lớp / chương trình', fee: 'Học phí (VNĐ/buổi)', minutes: 'Thời lượng (phút)', availability: 'Khung giờ rảnh' }
+const newOffer = () => ({ subject: '', level: '', fee: '', minutes: '', availability: '' })
 
-function formFromUser(user) {
-  return {
-    name: user.name,
-    phone: user.profile?.phone || '',
-    location: user.profile?.location || '',
-    headline: user.profile?.headline || '',
-    subjects: (user.profile?.subjects || []).join(', '),
-    sessionFee: user.profile?.sessionFee ? String(user.profile.sessionFee) : '',
-    sessionDurationMinutes: user.profile?.sessionDurationMinutes
-      ? String(user.profile.sessionDurationMinutes)
-      : '',
-  }
-}
+function ProfileForm({ user, role, adding, cancel }) {
+  const { changeRole, updateProfile } = useAuth()
+  const navigate = useNavigate()
+  const fields = role === 'tutor' ? { ...basic, ...tutor } : basic
+  const original = adding ? {} : user.profile
+  const [form, setForm] = useState(() => Object.fromEntries(Object.keys(fields).map(k => [k, original[k] ?? ''])))
+  const [offers, setOffers] = useState(original.offers ?? (adding ? [newOffer()] : []))
+  const [error, setError] = useState(null)
+  const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-function AccountProfilePage() {
-  const { user, updateProfile } = useAuth()
-  const [form, setForm] = useState(() => formFromUser(user))
-  const [message, setMessage] = useState(null)
-  const [submitting, setSubmitting] = useState(false)
-
-  useEffect(() => setForm(formFromUser(user)), [user])
-
-  const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
-
-  const submit = async (event) => {
+  async function submit(event) {
     event.preventDefault()
-    setSubmitting(true)
-    setMessage(null)
-    const patch = {
-      name: form.name,
-      phone: form.phone,
-      location: form.location,
-      headline: form.headline,
+    const input = { ...form }
+    if (!adding) input.name = event.currentTarget.elements.namedItem('name').value
+    if (role === 'tutor') {
+      input.birthYear = form.birthYear ? Number(form.birthYear) : null
+      input.offers = offers.map(row => ({ ...row, fee: Number(row.fee), minutes: Number(row.minutes) }))
     }
-    if (user.role === 'tutor') {
-      patch.subjects = form.subjects.split(',').map((item) => item.trim()).filter(Boolean)
-      patch.sessionFee = Number(form.sessionFee)
-      patch.sessionDurationMinutes = Number(form.sessionDurationMinutes)
-    }
+    setError(null)
+    setSaved(false)
+    setBusy(true)
     try {
-      await updateProfile(patch)
-      setMessage({ kind: 'success', text: 'Đã lưu hồ sơ vào tài khoản thật.' })
-    } catch (error) {
-      setMessage({ kind: 'error', text: error.message })
-    } finally {
-      setSubmitting(false)
-    }
+      if (adding) {
+        await changeRole(role, input)
+        navigate(dashboardPathForRole(role))
+      } else {
+        await updateProfile(input)
+        setSaved(true)
+      }
+    } catch (err) { setError(err) } finally { setBusy(false) }
   }
 
-  return (
-    <section className="account-page">
-      <div className="container account-page__inner">
-        <div className="account-page__heading">
-          <div><span className="eyebrow">Hồ sơ riêng tư</span><h1>Thông tin tài khoản</h1></div>
-          <span className="account-role-badge">{roleLabels[user.role]}</span>
-        </div>
-
-        <form className="account-form" onSubmit={submit}>
-          {message && <div className={`form-message form-message--${message.kind}`} role="status">{message.text}</div>}
-          <div className="account-form__grid">
-            <label className="form-field">
-              <span>Họ và tên</span>
-              <input name="name" required minLength="2" maxLength="80" value={form.name} onChange={update} />
-            </label>
-            <label className="form-field">
-              <span>Email</span>
-              <input value={user.email} disabled />
-              <small>Email và vai trò không thể đổi từ hồ sơ.</small>
-            </label>
-            <label className="form-field">
-              <span>Số điện thoại riêng tư</span>
-              <input name="phone" maxLength="100" value={form.phone} onChange={update} placeholder="Không bắt buộc" />
-            </label>
-            <label className="form-field">
-              <span>Khu vực</span>
-              <input name="location" maxLength="100" value={form.location} onChange={update} placeholder="Không bắt buộc" />
-            </label>
-          </div>
-          <label className="form-field">
-            <span>Giới thiệu ngắn</span>
-            <textarea name="headline" maxLength="160" value={form.headline} onChange={update} />
-          </label>
-          {user.role === 'tutor' && (
-            <>
-              <label className="form-field">
-                <span>Môn dạy</span>
-                <input name="subjects" maxLength="300" value={form.subjects} onChange={update} placeholder="Ví dụ: Toán, Vật lý" />
-                <small>Phân tách các môn bằng dấu phẩy; tối đa 10 mục.</small>
-              </label>
-              <div className="account-form__grid">
-                <label className="form-field">
-                  <span>Học phí mỗi buổi (VNĐ/buổi)</span>
-                  <input
-                    name="sessionFee"
-                    type="number"
-                    inputMode="numeric"
-                    required
-                    min="150000"
-                    max="250000"
-                    step="10000"
-                    value={form.sessionFee}
-                    onChange={update}
-                    placeholder="Ví dụ: 150000"
-                  />
-                  <small>Nhập từ 150.000 đến 250.000 VNĐ cho mỗi buổi.</small>
-                </label>
-                <label className="form-field">
-                  <span>Thời lượng mỗi buổi (phút)</span>
-                  <input
-                    name="sessionDurationMinutes"
-                    type="number"
-                    inputMode="numeric"
-                    required
-                    min="30"
-                    max="240"
-                    step="15"
-                    value={form.sessionDurationMinutes}
-                    onChange={update}
-                    placeholder="Ví dụ: 90"
-                  />
-                  <small>Giúp phụ huynh hiểu rõ mức phí áp dụng cho bao nhiêu phút.</small>
-                </label>
-              </div>
-              {form.sessionFee && form.sessionDurationMinutes && (
-                <div className="profile-fee-preview" aria-live="polite">
-                  <span>Xem trước mức phí trên hồ sơ</span>
-                  <strong>{formatVnd(Number(form.sessionFee))}/buổi · {form.sessionDurationMinutes} phút</strong>
-                </div>
-              )}
-            </>
-          )}
-          <div className="account-form__actions">
-            <button className="button button--primary" type="submit" disabled={submitting}>
-              {submitting ? 'Đang lưu…' : 'Lưu hồ sơ'}
-            </button>
-          </div>
-        </form>
+  return <form className="account-form" onSubmit={submit} onChange={() => setSaved(false)}>
+    <h2>{adding ? 'Thêm hồ sơ ' : 'Hồ sơ '}{roleLabels[role]}</h2>
+    <div className="account-form__grid">
+      {!adding && <label className="form-field">Họ và tên tài khoản<input name="name" required minLength="2" maxLength="80" defaultValue={user.name} /></label>}
+      <label className="form-field">Email<input value={user.email} disabled /></label>
+      {Object.entries(fields).map(([k, label]) => <label className="form-field" key={k}>{label}
+        <input type={k === 'birthYear' ? 'number' : 'text'} required={adding && k === 'location'} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} />
+        {error?.fields?.[k] && <small className="field-error">{error.fields[k]}</small>}
+      </label>)}
+    </div>
+    {role === 'tutor' && <>
+      <h3>Bảng giá theo môn</h3>
+      {original.sessionFee && <p>Giá chung trước đây: {original.sessionFee.toLocaleString('vi-VN')} VNĐ/buổi · {original.sessionDurationMinutes} phút. Hãy nhập từng dòng giá theo lớp.</p>}
+      {original.subjects?.length > 0 && <p>Môn đã lưu: {original.subjects.join(', ')}</p>}
+      {offers.map((row, i) => <div key={i} className="account-form__grid">
+        {Object.entries(columns).map(([k, label]) => <label key={k} className="form-field">{label}
+          <input type={['fee','minutes'].includes(k) ? 'number' : 'text'} min="1" required={k !== 'availability'} value={row[k] ?? ''}
+            onChange={e => setOffers(offers.map((r, j) => j === i ? { ...r, [k]: e.target.value } : r))} />
+        </label>)}
+        <button type="button" className="button button--outline" onClick={() => setOffers(offers.filter((_, j) => j !== i))}>Bỏ dòng {i + 1}</button>
+      </div>)}
+      <button type="button" className="button button--outline" onClick={() => setOffers([...offers, newOffer()])}>Thêm môn và mức phí</button>
+      <div className="profile-fee-preview">
+        <strong>Xem trước · {form.displayName || user.name} · {form.location}</strong>
+        {offers.map((o, i) => <p key={i}>{o.subject} · {o.level} · {Number(o.fee).toLocaleString('vi-VN')} VNĐ/buổi · {o.minutes} phút · {o.availability}</p>)}
       </div>
-    </section>
-  )
+    </>}
+    {error && <p role="alert" className="form-message form-message--error">{Object.values(error.fields ?? {}).join(' ') || error.message}</p>}
+    {saved && <p role="status">Đã lưu hồ sơ.</p>}
+    <div className="account-form__actions">
+      {adding && <button className="button button--outline" type="button" onClick={cancel} disabled={busy}>Hủy</button>}
+      <button className="button button--primary" disabled={busy}>{busy ? 'Đang lưu…' : adding ? 'Thêm và chuyển vai trò' : 'Lưu hồ sơ'}</button>
+    </div>
+  </form>
 }
 
-export default AccountProfilePage
+export default function AccountProfilePage() {
+  const { user, changeRole } = useAuth()
+  const navigate = useNavigate()
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+  const other = user.role === 'parent' ? 'tutor' : 'parent'
+  async function switchProfile() {
+    if (!user.roles.includes(other)) return setAdding(true)
+    try {
+      await changeRole(other)
+      navigate(dashboardPathForRole(other))
+    } catch (err) { setError(err.message) }
+  }
+  return <section className="account-page"><div className="container account-page__inner">
+    <div className="account-page__heading">
+      <div><span className="eyebrow">Hồ sơ riêng tư</span><h1>Thông tin tài khoản</h1></div>
+      {user.role !== 'admin' && !adding && <button className="button button--outline" onClick={switchProfile}>
+        {user.roles.includes(other) ? 'Chuyển sang ' : 'Thêm hồ sơ '}{roleLabels[other]}
+      </button>}
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <ProfileForm key={adding ? other : user.role} user={user} role={adding ? other : user.role} adding={adding} cancel={() => setAdding(false)} />
+  </div></section>
+}

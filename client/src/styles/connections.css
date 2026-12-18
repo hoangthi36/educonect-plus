@@ -1,0 +1,9 @@
+.connection-page { overflow-wrap: anywhere; }
+.connection-page .pair-chat__contacts { display: flex; flex-direction: column; gap: 10px; }
+.connection-page .pair-chat__room, .connection-page .pair-chat__contacts, .connection-page input { min-width: 0; max-width: 100%; }
+.connection-page dialog { max-width: min(480px, 92vw); margin: auto; color: inherit; }
+.connection-page dialog::backdrop { background: #132b5870; }
+@media (max-width: 760px) {
+  .connection-page .pair-chat { display: block; }
+  .connection-page .has-room .pair-chat__contacts { display: none; }
+}

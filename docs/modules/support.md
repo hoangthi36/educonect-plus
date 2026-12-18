@@ -29,3 +29,8 @@ Kiểm tra FAQ trống, gửi lặp, xem chéo tài khoản và chuyển vụ vi
 Chuyển hỗ trợ sang UC10 với đúng vai trò, mã tham chiếu và quyền bằng chứng. Gợi ý Khác không tự tạo vi phạm.
 
 [Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)
+
+
+## [18/12/2026 · Yêu cầu triển khai UI thật](../sessions/2026-12-18-ui-realtime.md)
+
+FAQ đã duyệt có thể là nội dung tĩnh. Ticket cần mã máy chủ, người gửi, trạng thái và phản hồi lấy từ API. Chưa có kênh thì nêu rõ, bỏ hotline, hội thoại và thông báo thành công giả.

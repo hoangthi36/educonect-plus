@@ -272,3 +272,50 @@ test('giới hạn thử đăng nhập theo IP và email', async () => {
   const limited = await attempt().expect(429)
   assert.equal(limited.body.error.code, 'RATE_LIMITED')
 })
+
+test('legacy role, concurrent addition, separate profiles, session role and no Admin escalation', async () => {
+  const agent = request.agent(app)
+  const email = 'dual@example.test'
+  await User.collection.insertOne({ role: 'parent', name: 'Dual', emailNormalized: email,
+    passwordHash: await hashPassword(PASSWORD), accountStatus: 'active', profile: { location: 'A' } })
+  await login(agent, email)
+  const token = await csrf(agent)
+  const call = (path, data) => agent.post('/api/me/profile/' + path).set('Origin', ORIGIN).set('x-csrf-token', token).send(data)
+  await call('switch', { role: 'admin' }).expect(403)
+  await call('switch', { role: 'tutor' }).expect(403)
+  const add = { role: 'tutor', profile: { location: 'B', offers: [{ subject: 'Toán', level: '12', fee: 350000, minutes: 90 }] } }
+  await call('roles', { ...add, profile: { ...add.profile, verificationStatus: 'verified' } }).expect(400)
+  const results = await Promise.all([call('roles', add), call('roles', add)])
+  assert.deepEqual(results.map(r => r.status).sort(), [201, 409])
+  await call('switch', { role: 'tutor' }).expect(200)
+  const current = (await agent.get('/api/auth/me').expect(200)).body.user
+  assert.equal(current.role, 'tutor')
+  assert.equal(current.profile.offers[0].fee, 350000)
+  await agent.patch('/api/me/profile').set('Origin', ORIGIN).set('x-csrf-token', token).send({ location: 'C' }).expect(200)
+  await agent.get('/api/admin/summary').expect(403)
+  assert.equal((await call('switch', { role: 'parent' })).body.user.profile.location, 'A')
+  assert.equal((await call('switch', { role: 'tutor' })).body.user.profile.location, 'C')
+  await agent.get('/api/me/profile').set('x-active-role', 'parent').expect(409)
+})
+
+test('UC1: recovery is unavailable without delivery, single use with delivery invalidates prior sessions', async () => {
+  const email = 'recovery@example.test'
+  const agent = request.agent(app)
+  await register(agent, { email, password: PASSWORD, name: 'Recovery', role: 'parent' })
+  await login(agent, email)
+  const call = async (client, path, data) => {
+    const token = await csrf(client)
+    return client.post('/api/auth/' + path).set('Origin', ORIGIN).set('x-csrf-token', token).send(data)
+  }
+  assert.equal((await call(agent, 'recovery', { email })).status, 503)
+  let reset
+  const delivery = request.agent(createApp({ config, deliverReset: async (_email, link) => { reset = link.split('#')[1] } }))
+  const response = await call(delivery, 'recovery', { email })
+  assert.equal(response.status, 202)
+  assert.deepEqual(response.body, { accepted: true })
+  const payload = { password: PASSWORD + '2', token: reset }
+  assert.equal((await call(delivery, 'reset', payload)).status, 204)
+  assert.equal((await call(delivery, 'reset', payload)).status, 400)
+  await agent.get('/api/auth/me').expect(401)
+  await login(delivery, email, payload.password)
+})

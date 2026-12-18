@@ -5,7 +5,7 @@ import { dashboardPathForRole, useAuth } from '../features/auth/AuthContext.jsx'
 function RegisterPage() {
   const auth = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'parent' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: new URLSearchParams(window.location.search).get('role') === 'tutor' ? 'tutor' : 'parent' })
   const [error, setError] = useState('')
   const [fields, setFields] = useState({})
   const [submitting, setSubmitting] = useState(false)

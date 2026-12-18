@@ -50,10 +50,19 @@ export function AuthProvider({ children }) {
     const csrfToken = await getCsrfToken()
     return apiRequest(path, {
       method,
-      headers: { 'x-csrf-token': csrfToken },
+      headers: { 'x-csrf-token': csrfToken, ...(state.user ? { 'x-active-role': state.user.role } : {}) },
       body,
     })
-  }, [getCsrfToken])
+  }, [getCsrfToken, state.user])
+
+  const upload = useCallback(async (path, file) => {
+    const token = await getCsrfToken()
+    const response = await fetch(path, { method: 'POST', body: file, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/octet-stream', 'x-request-id': crypto.randomUUID(), 'x-csrf-token': token, 'x-active-role': state.user.role } })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error?.message || 'Không tải được tệp.')
+    return data.id
+  }, [getCsrfToken, state.user])
 
   const register = useCallback(async (input) => {
     return mutate('/api/auth/register', input)
@@ -79,14 +88,21 @@ export function AuthProvider({ children }) {
     return payload.user
   }, [mutate])
 
+  const changeRole = useCallback(async (role, profile) => {
+    if (profile) await mutate('/api/me/profile/roles', { role, profile })
+    const { user } = await mutate('/api/me/profile/switch', { role })
+    setState({ status: 'authenticated', user, error: null })
+    return user
+  }, [mutate])
+
   const value = useMemo(() => ({
     ...state,
     register,
     login,
     logout,
     refresh,
-    updateProfile,
-  }), [state, register, login, logout, refresh, updateProfile])
+    updateProfile, changeRole, mutate, upload,
+  }), [state, changeRole, mutate, upload, register, login, logout, refresh, updateProfile])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

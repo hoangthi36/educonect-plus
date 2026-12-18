@@ -41,16 +41,22 @@
 - Bước tiếp theo, tiêu chí tiếp tục và trạng thái ACCEPT
 ~~~
 
+## Phạm vi UI thật và realtime ngày 18/12
+
+1. Kiểm kê route → component → nguồn dữ liệu → API → DB. Gỡ /demo, liên kết, persona, mock store, nút kịch bản và mọi fallback giả, kể cả khi API lỗi. Gỡ mã chết và import, giữ template. Thay test phụ thuộc demo bằng test hành vi thật. Không xóa dữ liệu DB hay reset Git.
+2. Tách điều hướng Client theo vai trò, AdminLayout riêng. Làm form UC1/8 và hàng chờ duyệt thật. Kiểm tra bằng tài khoản giới hạn, đã duyệt, đa vai trò và admin.
+3. Nối UC3/7 với dữ liệu thật, UC2 từ bài và hồ sơ. Thay polling bằng Socket.IO chỉ WebSocket theo modules/connections.md. Kiểm tra UC5/6 và tích hợp UC10. Nối giao dịch, hỗ trợ, trạng thái lỗi. Không thay đổi chính sách chưa chốt.
+4. Hoàn thiện modules/admin.md theo từng màn, nối dữ liệu và phân quyền. Không dừng ở dựng giao diện. Nếu dịch vụ ngoài bị chặn, ghi rõ từng luồng còn thiếu.
+5. Chạy lint, test, build, smoke phù hợp. E2E dùng DB dev/test cô lập, API thật, không intercept để báo thành công. Kiểm tra desktop 1440px và mobile 390px. Xác minh DB trống, API mất kết nối và reload. Tạo nhu cầu bằng phụ huynh, duyệt gia sư ở phiên admin, mở chat trên hai trình duyệt có đủ Token kiểm thử, xem frame WS, xác nhận, xem lịch sử rồi kết thúc. Thử cả nhánh đóng trả giữ. Không giao dịch tiền thật. Ghi URL, vai trò, thao tác, kết quả mong đợi/thực tế, lỗi và bằng chứng đã ẩn dữ liệu riêng. Không lấy 35 test cũ thay cho kiểm chứng mới.
+
 ## Prompt 1 · TUẦN TỰ
 
 ~~~text
-Làm việc ở root Educonect+. Đọc và áp dụng docs/agent.md, docs/spec.md, docs/architecture.md rồi nạp module, symbol-index và session liên quan. Chế độ TUẦN TỰ. Nhiệm vụ của Thi là UC1, hỗ trợ một tài khoản có hồ sơ phụ huynh và gia sư với chuyển vai trò Client. Bắt đầu từ tác vụ nhỏ nhất còn thiếu về mô hình dữ liệu và đọc tương thích User cũ. Bảo vệ quyền Admin, giữ template hiện tại. Báo kế hoạch trước khi sửa, thực hiện một tác vụ, kiểm thử, đồng bộ tài liệu, ghi session và báo kết quả. Dừng chờ ACCEPT trước tác vụ kế.
+Đọc docs/agent.md, docs/spec.md, docs/architecture.md và các module, index, session liên quan. Chạy TUẦN TỰ phạm vi UI thật và realtime ngày 18/12. Báo kế hoạch rồi triển khai tác vụ đầu tiên còn thiếu, kiểm thử, cập nhật docs và session. Chờ ACCEPT trước tác vụ tiếp theo. Giữ mọi thay đổi local chưa commit.
 ~~~
 
 ## Prompt 2 · LIÊN TỤC
 
 ~~~text
-Làm việc ở root Educonect+. Đọc và tuân thủ docs/agent.md, docs/spec.md và docs/architecture.md. Chế độ LIÊN TỤC. Phạm vi phiên là UC1 và phần phân quyền UC8 phục vụ chuyển vai trò Client. Đối chiếu code và session để tiếp tục từ việc chưa xong. Lần lượt làm mô hình tương thích User cũ, kiểm tra quyền ở server, API chuyển vai trò, giao diện chọn vai trò theo template hiện có, kiểm thử chuyển vai trò và ngăn tự cấp Admin. Trước từng tác vụ báo kế hoạch, sau từng tác vụ cập nhật module, symbol-index nếu có thay đổi và ghi session riêng. Báo kết quả rồi tự tiếp tục không chờ ACCEPT cho đến hết phạm vi. Ghi rõ quyết định chưa chốt, làm tiếp phần độc lập và tổng kết cuối phiên. Không tự push hoặc deploy.
+Đọc docs/agent.md, docs/spec.md, docs/architecture.md, docs/modules/admin.md, docs/modules/connections.md cùng module, symbol-index và session liên quan. Chạy LIÊN TỤC toàn bộ 5 bước UI thật và realtime ngày 18/12 trong docs/agent.md. Sửa source frontend và backend, giữ công việc local, báo kế hoạch và kết quả từng bước, tự tiếp tục không chờ ACCEPT. Kiểm thử thực tế, cập nhật module, symbol-index và session sau mỗi tác vụ. Cuối phiên bàn giao cách test từng vai trò và phần bị chặn. Không tự commit, push hoặc deploy.
 ~~~
-
-Có thể thay phần nhiệm vụ trong hai prompt bằng UC và tiêu chí nghiệm thu khác. Với Duy Anh, điểm bắt đầu độc lập là UC3, kiểm tra lọc đúng môn – lớp – giá bằng dữ liệu mẫu và giữ giao diện tìm kiếm.

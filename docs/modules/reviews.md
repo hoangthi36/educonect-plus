@@ -35,3 +35,8 @@ Sở hữu công thức, phiên bản và xử lý khiếu nại. Một cặp m�
 Đọc UC10.6–10.8 trước khi triển khai. Lưu phiếu có cấu trúc, xử lý FEEDBACK_ONLY, chọn phiếu đại diện và tổng hợp từng tiêu chí. Tách tiếp nhận tố cáo, phân loại, giải trình, quyết định và thực thi. Thử thiếu chứng cứ từng mục, vụ trùng, đảo một phần và mục Khác.
 
 [Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)
+
+
+## [18/12/2026 · Yêu cầu triển khai UI thật](../sessions/2026-12-18-ui-realtime.md)
+
+Nối biểu mẫu và bằng chứng thật với [hàng chờ Admin](admin.md). Cấu hình theo phiên bản và vai trò, xử lý mục Khác theo UC10.8. Chỉ cập nhật điểm sau quyết định hợp lệ. Khi đảo quyết định, tính lại từ dữ liệu gốc. Tránh xử phạt hoặc hoàn hai lần. Không kích hoạt hệ số chưa duyệt.

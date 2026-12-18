@@ -1,15 +1,14 @@
+import Resource from '../components/Resource.jsx'
 import { Link, useParams } from 'react-router-dom'
-import FixtureNotice from '../components/FixtureNotice.jsx'
-import { tutors } from '../fixtures/publicData.js'
-import NotFoundPage from './NotFoundPage.jsx'
 
 const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)} VNĐ`
 
 function TutorProfilePage() {
   const { tutorId } = useParams()
-  const tutor = tutors.find((item) => item.id === tutorId)
+  return <Resource path={'/api/tutors/' + encodeURIComponent(tutorId)}>{tutor => <Profile tutor={tutor} />}</Resource>
+}
 
-  if (!tutor) return <NotFoundPage />
+function Profile({ tutor }) {
 
   return (
     <section className="profile-page">
@@ -20,23 +19,21 @@ function TutorProfilePage() {
           <span>{tutor.name}</span>
         </nav>
 
-        <FixtureNotice>
-          Đây là hồ sơ hư cấu. Trang không hiển thị số điện thoại, email, địa chỉ cụ thể hoặc giấy tờ cá nhân.
-        </FixtureNotice>
+
 
         <div className="profile-layout">
           <div className="profile-main">
             <article className="profile-card profile-card--summary">
-              <div className={`profile-avatar tutor-card__avatar--${tutor.accent}`} aria-hidden="true">
-                {tutor.initials}
+              <div className={`profile-avatar tutor-card__avatar--1`} aria-hidden="true">
+                {tutor.avatar ? <img src={tutor.avatar} alt="" width="64" height="64" /> : tutor.name.slice(0, 1)}
               </div>
               <div>
-                <span className="tutor-card__caption">Hồ sơ minh họa</span>
+                <span className="tutor-card__caption">Đã xác minh · {tutor.ratingCount ? `${tutor.ratingAvg.toFixed(1)} ★ (${tutor.ratingCount} phụ huynh)` : 'Chưa có đánh giá'}</span>
                 <h1>{tutor.name}</h1>
                 <p className="profile-headline">{tutor.headline}</p>
                 <p className="profile-meta">{tutor.education}</p>
-                <p className="profile-meta">Khu vực tương đối: {tutor.area}, {tutor.city}</p>
-                <span className="neutral-status">Chưa xác minh trong bản báo cáo</span>
+                <p className="profile-meta">Khu vực tương đối: {tutor.location}</p>
+
               </div>
             </article>
 
@@ -65,7 +62,7 @@ function TutorProfilePage() {
               <span>Mức phí tham khảo</span>
               <strong>{formatVnd(tutor.rate)} <small>/buổi</small></strong>
               <p className="profile-session-duration">Thời lượng mỗi buổi: <strong>{tutor.durationMinutes} phút</strong></p>
-              <p>Học phí dạy thử và các buổi sau do hai bên tự thỏa thuận. Phụ huynh không đặt cọc qua nền tảng.</p>
+              <p>Học phí mỗi buổi do hai bên tự thỏa thuận. Phụ huynh không đặt cọc qua nền tảng.</p>
               <Link className="button button--primary" to="/login">
                 Đăng nhập phụ huynh để kết nối
               </Link>

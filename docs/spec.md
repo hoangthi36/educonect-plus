@@ -4,7 +4,7 @@
 
 Educonect+ kết nối phụ huynh với gia sư dạy trực tiếp 1–1 cho học sinh lớp 1–12, người học ngoại ngữ và các chương trình chứng chỉ. Gia sư mua quyền kết nối bằng Token. Phụ huynh trả học phí trực tiếp cho gia sư theo thỏa thuận.
 
-Tài liệu mô tả sản phẩm mục tiêu để nhóm phát triển và nghiệm thu. [Bản Vercel P2b](https://educonect-plus.vercel.app/) là mẫu bố cục và nhận diện. [Playground](https://educonect-plus.vercel.app/demo) dùng dữ liệu mô phỏng. Khi nội dung demo còn nhắc đến Buổi 0, nhóm áp dụng luồng **Xác nhận học** tại UC2.
+Bản 18/12/2026. Giữ nhận diện Educonect+. Mọi màn hình nghiệp vụ dùng dữ liệu từ hệ thống thật theo mục 3.1. Nhật ký phiên chỉ mô tả thời điểm bàn giao.
 
 [Kiến trúc](architecture.md) · [Chi tiết module](modules/) · [Quy tắc agent](agent.md)
 
@@ -27,21 +27,21 @@ Người dùng đăng ký, đăng nhập, đăng xuất, khôi phục mật kh�
 
 #### Biểu mẫu đăng ký và hồ sơ
 
-Bốn trường tạo tài khoản kế thừa [form đăng ký P2b](https://educonect-plus.vercel.app/register). Các mức bắt buộc ở bước hoàn thiện hồ sơ dưới đây là đề xuất triển khai, trừ yêu cầu CCCD của gia sư đã có trong UC8.
+Đăng ký hoặc thêm vai trò gia sư đều phải qua cùng quy trình. Email và mật khẩu cho phép quay lại hồ sơ đang làm. Quyền hành nghề trên nền tảng do UC8 kiểm tra riêng. Người đã được duyệt không phải tải lại hồ sơ mỗi lần đăng nhập.
 
 | Bước | Trường dữ liệu | Yêu cầu và cách hiển thị |
 |---|---|---|
 | Tạo tài khoản chung | Họ và tên, email, mật khẩu 12–128 ký tự, vai trò ban đầu | Bắt buộc. Email dùng đăng nhập, mỗi email gắn với một tài khoản |
 | Hồ sơ phụ huynh | Tên hiển thị, số điện thoại, tỉnh/thành, phường/xã, ảnh đại diện | Ảnh tùy chọn. Công khai tên hiển thị và khu vực tương đối |
 | Nhu cầu học | Môn, lớp hoặc trình độ, mục tiêu, khu vực, lịch mong muốn, ngân sách mỗi buổi, ghi chú | Nhập khi đăng nhu cầu. Có thể đăng nhiều nhu cầu. Ghi chú tùy chọn |
-| Cá nhân gia sư | Họ tên, ảnh chân dung, năm sinh, số điện thoại, địa chỉ, khu vực nhận dạy | Phục vụ nhận diện và tìm kiếm. Ẩn địa chỉ chi tiết và số điện thoại trên hồ sơ công khai |
-| Chuyên môn gia sư | Nghề nghiệp, trường hoặc cơ quan công tác, trình độ, chuyên ngành, kinh nghiệm, giới thiệu, phương pháp dạy, thành tích | Nhập theo tình trạng học tập hoặc công việc. Thành tích tùy chọn |
-| Môn và giá | Môn, lớp hoặc chương trình, học phí VND/buổi, thời lượng, khung giờ rảnh | Ít nhất một dòng môn – trình độ – giá. Khung giờ chỉ để tham khảo |
-| Giấy tờ gia sư | CCCD, thẻ sinh viên, bằng cấp, chứng chỉ | CCCD bắt buộc khi nộp duyệt. Giấy tờ còn lại theo hồ sơ. Chỉ chủ hồ sơ và admin có quyền được xem bản gốc |
+| Nhận diện gia sư | Họ tên, ảnh chân dung chụp trực tiếp hoặc tải lên, CCCD, CV | Bắt buộc đủ ảnh, CCCD và CV để nộp duyệt. Cho xem trước, chụp lại, thay tệp và lưu nháp. Từ chối camera vẫn tải ảnh được |
+| Hồ sơ chi tiết | Năm sinh, số điện thoại, địa chỉ, nghề, trường hoặc cơ quan, trình độ, chuyên ngành, kinh nghiệm, giới thiệu, phương pháp, thành tích | Cập nhật ở Sửa hồ sơ. Ẩn địa chỉ cụ thể và số điện thoại khỏi phần công khai |
+| Khu vực và bảng giá | Khu vực nhận dạy, môn, lớp hoặc chương trình, VND/buổi, thời lượng, giờ rảnh | Nhập sau đăng ký. Đề xuất yêu cầu khu vực và ít nhất một dòng môn – trình độ – giá hợp lệ trước khi đưa vào danh sách nhận lớp. Không gán giá mặc định |
+| Minh chứng bổ sung | Thẻ sinh viên, bằng cấp, chứng chỉ | Tùy chọn. Nộp riêng trong Sửa hồ sơ. Chỉ hiển thị nhãn xác minh cho từng minh chứng đã được duyệt |
 
-Người dùng có thể lưu nháp hồ sơ gia sư và xem trước phần công khai. Cả hai vai trò nhập khu vực để tìm kiếm. Khi cho phép dùng vị trí thiết bị, người dùng có thể tìm theo khoảng cách.
+Cả hai vai trò có thể nhập khu vực và cho phép dùng vị trí để lọc theo khoảng cách. Chỉ công khai khu vực tương đối. Gia sư xem trước hồ sơ của mình.
 
-Trang chủ dùng danh sách nổi bật và vị trí khám phá từ UC10.4. Thẻ gia sư hiển thị sao cùng số phụ huynh. Hồ sơ cá nhân có mục “Điểm ưu tiên của tôi” giải thích từng khoản cộng và trừ. Chuyển vai trò không chuyển điểm.
+Trang chủ khách và phụ huynh dùng danh sách nổi bật và vị trí khám phá từ UC10.4. Thẻ gia sư hiển thị sao cùng số phụ huynh. Hồ sơ cá nhân có mục “Điểm ưu tiên của tôi” giải thích từng khoản cộng và trừ. Chuyển vai trò không chuyển điểm.
 
 ### UC2. Trao đổi, kết nối
 
@@ -51,6 +51,8 @@ Trang chủ dùng danh sách nổi bật và vị trí khám phá từ UC10.4. T
 4. Sau khi thống nhất nội dung, lịch và học phí, một bên gửi đề xuất học. Bên kia xem popup **Xác nhận học**. Nếu cần sửa, hai bên tiếp tục trao đổi với cùng Token đang giữ. Chỉ đề xuất mới nhất còn hiệu lực được xác nhận.
 5. Nếu đóng kết nối trước xác nhận học, hệ thống trả Token đang giữ về số dư khả dụng. Đóng popup hoặc đề nghị sửa nội dung chỉ đưa người dùng về chat.
 6. Khi người nhận xác nhận học, hệ thống dùng 1 Token đang giữ, ghi nhận lớp **Đang dạy** và mở quyền chia sẻ liên hệ, ảnh, file, tài liệu trong đúng cuộc chat đó. Bộ lọc liên hệ được gỡ cho cặp đã xác nhận. Mỗi lần xác nhận hợp lệ chỉ được ghi nhận một lần dù người dùng bấm lại hoặc mạng gửi lại yêu cầu.
+
+**Kênh chat bắt buộc** — Socket.IO qua WebSocket cho gửi, nhận tin và đồng bộ thay đổi sau khi ghi thành công. Bỏ vòng gọi 2,5 giây và tắt fallback long-polling ở hai đầu. REST lấy lịch sử, phân trang, khôi phục phần thiếu và tải tệp theo quyền. Chuẩn hóa và lọc cả đề xuất trước xác nhận. Không OCR chat. Xem [quy tắc truyền và thử lại](modules/connections.md).
 
 ### UC3. Tìm kiếm
 
@@ -97,9 +99,14 @@ Bảng tin công khai chặn thông tin liên hệ trong văn bản và dùng OC
 
 Bài giới thiệu gia sư áp dụng F trong UC10.4 và hiển thị sao của tác giả. Chỉ bài thuộc chính tài khoản đủ quyền mới được đề xuất.
 
+Bảng tin lấy bài thực từ UC7. Từ bài còn mở, người đã đủ quyền gửi yêu cầu tới đúng chủ bài qua UC2. Không bắt nhập mã phụ huynh. Nếu bài đã đóng trong lúc xem, từ chối tạo yêu cầu mới và cập nhật thẻ bài.
+
 ### UC8. Quản lý bảo mật và xác minh
 
-- Gia sư gửi hồ sơ cùng CCCD và giấy tờ bổ sung. Mức 1 ghi nhận đã nộp, hiển thị **Chờ duyệt**. Mức 2 chỉ được cấp sau khi admin duyệt, hiển thị **Đã xác minh**.
+- Nháp → Chờ duyệt → Đã xác minh, Cần bổ sung hoặc Từ chối. Mức 1 chỉ xác nhận đã nộp đủ bộ bắt buộc. Mức 2 cần admin duyệt từng mục và kết luận toàn bộ phiên bản hiện hành. Nộp lại tạo phiên bản mới. Chứng chỉ bổ sung chờ duyệt độc lập.
+- Trước khi duyệt, gia sư chỉ xem nội dung công khai, sửa hồ sơ, xem lý do và liên hệ hỗ trợ. Không xuất hiện trong tìm kiếm, đăng quảng cáo, mua Token hoặc tạo/nhận kết nối mới. API và socket kiểm tra cùng quyền. Vai trò phụ huynh hợp lệ trên cùng tài khoản vẫn hoạt động nếu tài khoản không bị khóa. Hướng xử lý hồ sơ cũ xem [UC8](modules/security.md).
+
+
 - Admin kiểm tra từng tài liệu, ghi rõ lý do khi yêu cầu bổ sung hoặc từ chối. Gia sư xem mục cần sửa, nộp lại và theo dõi kết quả. Trạng thái từng tài liệu và quyết định duyệt toàn hồ sơ được lưu riêng.
 - Hệ thống kiểm tra quyền phía máy chủ với hồ sơ, tài liệu, chat, giao dịch và khiếu nại. Chỉ người tham gia được xem cuộc trò chuyện của mình. Admin xem bằng chứng theo phạm vi vụ việc và quyền được cấp.
 - Thông tin liên hệ và địa chỉ chi tiết chỉ được chia sẻ trong kết nối đã xác nhận theo lựa chọn của chủ dữ liệu. Giấy tờ gốc luôn nằm trong khu vực xác minh riêng.
@@ -254,7 +261,13 @@ Kế thừa logo EC+, tên Educonect+, slogan và bố cục của [trang chủ]
 
 Trang công khai có header, khối giới thiệu hai cột, ô tìm môn và khu vực, danh mục môn, hồ sơ nổi bật, quy trình ba bước và hai lối đăng ký. Nội dung ba bước là **Tìm người phù hợp → Đồng ý trao đổi → Xác nhận học**. Hai nút đăng ký chọn sẵn vai trò tương ứng.
 
+**Loại bỏ demo trên mọi đường chạy của người dùng.** Bỏ /demo, Playground, lối tắt đăng nhập, đổi nhân vật giả, nút dựng tình huống, cộng Token hoặc giả lập duyệt, dữ liệu mẫu ở hero, thẻ người dùng, tin nhắn, đánh giá, danh sách, biểu đồ và số đếm. Bỏ import, store, reducer và nguồn dự phòng giả khỏi ứng dụng. URL cũ trả trang không tìm thấy. Giữ nội dung hướng dẫn, logo và danh mục cấu hình hợp lệ. Không tự xóa bản ghi MongoDB. Tách fixture vào kiểm thử cô lập.
+
+Mỗi khối có trạng thái tải, thành công, trống có hướng dẫn, mất quyền và lỗi có thử lại. Không có API thì thông báo chưa khả dụng. Chỉ báo lưu thành công sau phản hồi máy chủ. Tải lại và mở từ thiết bị khác phải thấy cùng dữ liệu theo quyền.
+
 ### 3.2. Client
+
+Sau đăng nhập, trang chủ theo vai trò hiện hành. Phụ huynh vào Tìm gia sư. Gia sư vào Nhu cầu học, lọc theo môn, lớp, khu vực và ngân sách, có lối vào Giao dịch của tôi. Gia sư chưa duyệt thấy tiến độ hồ sơ và nút hoàn thiện. Loại bỏ ô tìm gia sư, carousel gia sư, CTA thuê gia sư và đăng nhu cầu khỏi mọi menu gia sư, kể cả mobile. Truy cập thẳng trang tìm gia sư ở vai trò này đưa về Nhu cầu học. Vẫn xem được hồ sơ của chính mình. Khi đổi vai trò, xóa trạng thái riêng, rời phòng cũ, tải lại menu, dữ liệu và quyền.
 
 | Màn hình | Phụ huynh | Gia sư |
 |---|---|---|
@@ -272,15 +285,15 @@ Desktop dùng sidebar cho không gian cá nhân. Chat chia hai cột danh sách 
 
 ### 3.3. Admin
 
-Admin dùng điều hướng riêng, sidebar cố định trên desktop, thanh tìm kiếm theo mã và bộ lọc thời gian. Các chỉ số trên dashboard mở danh sách đã lọc tương ứng. Menu chỉ hiển thị chức năng được cấp quyền.
+Xem [đặc tả Admin](modules/admin.md) cho CRUD hai nhóm người dùng, hai loại bài, biểu đồ tháng, cấu hình tố cáo và bồi hoàn. Tách /admin/* khỏi toàn bộ layout Client. Admin dùng điều hướng riêng, sidebar cố định trên desktop, thanh tìm kiếm theo mã và bộ lọc thời gian. Các chỉ số trên dashboard mở danh sách đã lọc tương ứng. Menu chỉ hiển thị chức năng được cấp quyền.
 
 | Màn hình | Dữ liệu và thao tác chính |
 |---|---|
 | Dashboard | Tài khoản mới theo vai trò, hồ sơ chờ duyệt, khiếu nại đang mở, giao dịch chờ đối soát, kết nối thành công, lớp đang dạy và đã nghỉ, doanh thu bán Token, Token đã bồi hoàn |
-| Tài khoản | Tìm theo mã, tên, email, vai trò, trạng thái. Xem lịch sử vi phạm, hạn chế quyền, khóa hoặc mở theo quyền và ghi lý do |
+| Tài khoản | Thêm, sửa, xóa theo vai trò, khôi phục. Tìm theo mã, tên, email, vai trò, trạng thái. Xem lịch sử vi phạm, hạn chế quyền, khóa hoặc mở theo quyền và ghi lý do |
 | Duyệt hồ sơ gia sư | Hàng chờ theo thời điểm nộp. Mở thông tin khai báo bên cạnh giấy tờ. Đánh dấu từng tài liệu đạt, cần bổ sung hoặc từ chối. Ghi kết luận toàn hồ sơ |
 | Kết nối | Tra theo cặp, bài đăng, thời điểm, trạng thái chat, giao dịch lớp và lịch sử Token liên quan |
-| Bài đăng | Lọc bài bị báo cáo hoặc nghi có liên hệ, xem nội dung, ẩn hoặc khôi phục kèm lý do |
+| Bài đăng | Thêm, sửa, xóa và duyệt cả hai loại bài. Lọc bài bị báo cáo hoặc nghi có liên hệ, xem nội dung, ẩn hoặc khôi phục kèm lý do |
 | Thanh toán và Token | Đối soát mã thanh toán, số tiền, trạng thái và lịch sử cộng, giữ, trả, dùng, bồi hoàn. Mở vụ việc gốc khi có điều chỉnh |
 | Khiếu nại | Mã vụ việc, người gửi, tài khoản bị phản ánh, bằng chứng, giải trình, xác nhận hai phía, người phụ trách, quyết định và trạng thái thực thi |
 | Đánh giá và uy tín | Xem R, G/N, P, thành phần, phiên bản công thức, lịch sử và lý do giảm đề xuất, số vi phạm đã xác nhận và tài khoản bị ảnh hưởng |
@@ -296,14 +309,13 @@ Admin dùng điều hướng riêng, sidebar cố định trên desktop, thanh t
 | Vấn đề | Phương án để nhóm duyệt |
 |---|---|
 | Một cặp đã nghỉ muốn học lại | Đề xuất dùng lại quyền liên hệ đã mua theo cặp. Cần chốt riêng trường hợp từng được hoàn Token |
-| Quyền khi chờ xác minh | Đề xuất cho sửa hồ sơ và xem bảng tin, chỉ công khai hồ sơ và mở kết nối mới khi admin duyệt |
 | Token bị giữ khi chat bỏ dở | Hiện trả khi đóng kết nối. Chưa quy định tự đóng theo thời gian |
 | Xếp hạng v2 | Duyệt 5 trọng số, ngưỡng tối thiểu 3 mục, bảng phạt, C < 80 cho phụ huynh và hệ số, thời hạn phạt, trọng số Token, ngưỡng và chu kỳ nêu tại UC10 trước khi bật trên dữ liệu thật |
 | Xác nhận chuyển khoản | Cần chốt nguồn đối soát tự động hoặc quy trình admin kiểm tra giao dịch |
 
 ## 5. Tham chiếu
 
-- [Giao diện Educonect+](https://educonect-plus.vercel.app/) · [Bảng tin](https://educonect-plus.vercel.app/posts) · [Hồ sơ minh họa](https://educonect-plus.vercel.app/tutors/nguyen-thu-ha)
+- [Giao diện Educonect+](https://educonect-plus.vercel.app/) · [Bảng tin](https://educonect-plus.vercel.app/posts)
 - [Preply – các bước tạo và xét duyệt hồ sơ gia sư](https://help.preply.com/en/articles/4175138-register-to-teach-on-preply)
 - [TeacherOn – kết nối và sử dụng credit](https://www.teacheron.com/guide/how-it-works-teachers)
 - [Gia Sư Việt – biểu mẫu nhu cầu phụ huynh](https://giasuviet.net.vn/dang-ky-tim-gia-su/)
