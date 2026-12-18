@@ -8,8 +8,47 @@ import { Router } from 'express'
 import User from '../models/User.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
+import { listAdminAudit } from '../services/adminAudit.js'
+import { getAdminDashboard } from '../services/adminDashboard.js'
+import {
+  createAdminPost,
+  getAdminPost,
+  listAdminPosts,
+  restoreAdminPost,
+  retryAdminPostImageOcr,
+  reviewAdminPostImage,
+  softDeleteAdminPost,
+  updateAdminPost,
+} from '../services/adminPosts.js'
+import {
+  createDraftPolicy,
+  getReportPolicy,
+  listReportPolicies,
+  publishReportPolicy,
+  retireReportPolicy,
+  updateDraftPolicy,
+} from '../services/reportPolicies.js'
+import {
+  assignAdminCase,
+  createAdminCase,
+  decideAdminCase,
+  getAdminCase,
+  listAdminCases,
+  mergeDuplicateCase,
+  previewCaseImpact,
+  requestCaseSupplement,
+  reverseAdminCase,
+} from '../services/adminCases.js'
+import {
+  approveRefundRequest,
+  createRefundRequest,
+  executeRefundRequest,
+  getAdminRefund,
+  listAdminRefunds,
+  rejectRefundRequest,
+} from '../services/adminRefunds.js'
 
-export function createAdminRouter(protect) {
+export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
   const router = Router()
 
   router.use(requireAuth, requireRole('admin'))
@@ -27,6 +66,10 @@ export function createAdminRouter(protect) {
         admin: byRole.admin ?? 0,
       },
     })
+  }))
+
+  router.get('/dashboard', asyncHandler(async (req, res) => {
+    res.json(await getAdminDashboard(req.query, req.authUser))
   }))
 
   const accounts = requirePermission('accounts')
@@ -62,5 +105,106 @@ export function createAdminRouter(protect) {
     })
     res.json(result)
   })
+
+  const posts = requirePermission('posts')
+  router.get('/posts', posts, asyncHandler(async (req, res) => {
+    res.json(await listAdminPosts(req.query))
+  }))
+  router.get('/posts/:id', posts, asyncHandler(async (req, res) => {
+    res.json({ post: await getAdminPost(req.params.id) })
+  }))
+  router.post('/posts', posts, protect, asyncHandler(async (req, res) => {
+    res.status(201).json({ post: await createAdminPost(req.body, req.authUser) })
+  }))
+  router.patch('/posts/:id', posts, protect, asyncHandler(async (req, res) => {
+    res.json({ post: await updateAdminPost(req.params.id, req.body, req.authUser) })
+  }))
+  router.delete('/posts/:id', posts, protect, asyncHandler(async (req, res) => {
+    res.json({ post: await softDeleteAdminPost(req.params.id, req.body, req.authUser) })
+  }))
+  router.post('/posts/:id/restore', posts, protect, asyncHandler(async (req, res) => {
+    res.json({ post: await restoreAdminPost(req.params.id, req.body, req.authUser) })
+  }))
+  router.post('/posts/:id/images/:imageId/review', posts, protect, asyncHandler(async (req, res) => {
+    res.json(await reviewAdminPostImage(req.params.id, req.params.imageId, req.body, req.authUser))
+  }))
+  router.post('/posts/:id/images/:imageId/retry-ocr', posts, protect, asyncHandler(async (req, res) => {
+    res.json(await retryAdminPostImageOcr(req.params.id, req.params.imageId, req.authUser, postOcrAdapter))
+  }))
+
+  const policies = requirePermission('policies')
+  router.get('/report-policies', policies, asyncHandler(async (req, res) => {
+    res.json(await listReportPolicies(req.query))
+  }))
+  router.get('/report-policies/:id', policies, asyncHandler(async (req, res) => {
+    res.json({ policy: await getReportPolicy(req.params.id) })
+  }))
+  router.post('/report-policies', policies, protect, asyncHandler(async (req, res) => {
+    res.status(201).json({ policy: await createDraftPolicy(req.body, req.authUser) })
+  }))
+  router.patch('/report-policies/:id', policies, protect, asyncHandler(async (req, res) => {
+    res.json({ policy: await updateDraftPolicy(req.params.id, req.body, req.authUser) })
+  }))
+  router.post('/report-policies/:id/publish', policies, protect, asyncHandler(async (req, res) => {
+    res.json({ policy: await publishReportPolicy(req.params.id, req.body, req.authUser) })
+  }))
+  router.post('/report-policies/:id/retire', policies, protect, asyncHandler(async (req, res) => {
+    res.json({ policy: await retireReportPolicy(req.params.id, req.body, req.authUser) })
+  }))
+
+  const cases = requirePermission('cases')
+  router.get('/cases', cases, asyncHandler(async (req, res) => {
+    res.json(await listAdminCases(req.query))
+  }))
+  router.get('/cases/:id', cases, asyncHandler(async (req, res) => {
+    res.json(await getAdminCase(req.params.id))
+  }))
+  router.post('/cases', cases, protect, asyncHandler(async (req, res) => {
+    res.status(201).json({ case: await createAdminCase(req.body, req.authUser) })
+  }))
+  router.post('/cases/:id/assign', cases, protect, asyncHandler(async (req, res) => {
+    res.json({ case: await assignAdminCase(req.params.id, req.body, req.authUser) })
+  }))
+  router.post('/cases/:id/supplement', cases, protect, asyncHandler(async (req, res) => {
+    res.json({ case: await requestCaseSupplement(req.params.id, req.body, req.authUser) })
+  }))
+  router.post('/cases/:id/preview', cases, protect, asyncHandler(async (req, res) => {
+    res.json(await previewCaseImpact(req.params.id, req.body))
+  }))
+  router.post('/cases/:id/decide', cases, protect, asyncHandler(async (req, res) => {
+    res.json(await decideAdminCase(req.params.id, req.body, req.authUser))
+  }))
+  router.post('/cases/:id/reverse', cases, protect, asyncHandler(async (req, res) => {
+    res.json({ case: await reverseAdminCase(req.params.id, req.body, req.authUser) })
+  }))
+  router.post('/cases/:id/merge', cases, protect, asyncHandler(async (req, res) => {
+    res.json(await mergeDuplicateCase(req.params.id, req.body, req.authUser))
+  }))
+
+  const refunds = requirePermission('refunds')
+  router.get('/refunds', refunds, asyncHandler(async (req, res) => {
+    res.json(await listAdminRefunds(req.query))
+  }))
+  router.get('/refunds/:id', refunds, asyncHandler(async (req, res) => {
+    res.json(await getAdminRefund(req.params.id))
+  }))
+  router.post('/refunds', refunds, protect, asyncHandler(async (req, res) => {
+    res.status(201).json({ refund: await createRefundRequest(req.body, req.authUser) })
+  }))
+  router.post('/refunds/:id/approve', refunds, protect, asyncHandler(async (req, res) => {
+    res.json({ refund: await approveRefundRequest(req.params.id, req.body, req.authUser) })
+  }))
+  router.post('/refunds/:id/execute', refunds, protect, asyncHandler(async (req, res) => {
+    res.json(await executeRefundRequest(req.params.id, req.body, req.authUser))
+  }))
+  router.post('/refunds/:id/reject', refunds, protect, asyncHandler(async (req, res) => {
+    res.json({ refund: await rejectRefundRequest(req.params.id, req.body, req.authUser) })
+  }))
+
+  const audit = requirePermission('audit')
+  router.get('/audit', audit, asyncHandler(async (req, res) => {
+    res.json(await listAdminAudit(req.query))
+  }))
+
   return router
 }

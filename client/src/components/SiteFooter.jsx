@@ -1,7 +1,12 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '../features/auth/AuthContext.jsx'
+import { getFooterExploreLinks } from '../utils/navigation.js'
 import Brand from './Brand.jsx'
 
 function SiteFooter() {
+  const auth = useAuth()
+  const exploreLinks = getFooterExploreLinks(auth.user?.role)
+
   return (
     <footer className="site-footer">
       <div className="container site-footer__grid">
@@ -14,9 +19,9 @@ function SiteFooter() {
 
         <div className="site-footer__links">
           <strong>Khám phá</strong>
-          <Link to="/tutors">Tìm gia sư</Link>
-          <Link to="/posts">Bảng tin</Link>
-          <Link to="/#how-it-works">Cách hoạt động</Link>
+          {exploreLinks.map((item) => (
+            <Link key={item.to} to={item.to}>{item.label}</Link>
+          ))}
         </div>
 
         <div className="site-footer__links">

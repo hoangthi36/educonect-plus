@@ -1,6 +1,8 @@
 import { teachingRouter } from './routes/teaching.js'
 import { connectionsRouter } from './routes/connections.js'
+import { postsRouter } from './routes/posts.js'
 import { tokenRouter } from './routes/tokens.js'
+import { tutorsRouter } from './routes/tutors.js'
 import { verificationRouter } from './routes/verification.js'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -19,7 +21,7 @@ import { createProfileRouter } from './routes/profileRoutes.js'
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const defaultClientDirectory = path.resolve(currentDirectory, '../../client/dist')
 
-export function createApp({ config, deliverReset, sessionStore, serveClient = config.production, clientDirectory = defaultClientDirectory }) {
+export function createApp({ config, deliverReset, sessionStore, postOcrAdapter = null, serveClient = config.production, clientDirectory = defaultClientDirectory }) {
   const app = express()
   const ttlSeconds = config.sessionTtlHours * 60 * 60
   const store = sessionStore ?? MongoStore.create({
@@ -80,7 +82,9 @@ export function createApp({ config, deliverReset, sessionStore, serveClient = co
   app.use('/api/tokens', tokenRouter())
   app.use('/api/connections', connectionsRouter(mutationProtection))
   app.use('/api/teaching', teachingRouter(mutationProtection))
-  app.use('/api/admin', createAdminRouter(mutationProtection))
+  app.use('/api/tutors', tutorsRouter())
+  app.use('/api/posts', postsRouter(mutationProtection, { postOcrAdapter }))
+  app.use('/api/admin', createAdminRouter(mutationProtection, { postOcrAdapter }))
   app.use('/api', notFoundApi)
 
   if (serveClient) {
