@@ -10,6 +10,14 @@ import User from '../models/User.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
 import { listAdminAudit } from '../services/adminAudit.js'
+import {
+  createAdminAccount,
+  getAdminAccount,
+  listAdminAccounts,
+  restoreAdminAccountRole,
+  softDeleteAdminAccountRole,
+  updateAdminAccount,
+} from '../services/adminAccounts.js'
 import { getAdminDashboard, getAdminQueueBadges } from '../services/adminDashboard.js'
 import {
   createAdminPost,
@@ -48,7 +56,16 @@ import {
   listAdminRefunds,
   rejectRefundRequest,
 } from '../services/adminRefunds.js'
+import {
+  claimAdminVerification,
+  decideAdminVerification,
+  getAdminVerification,
+  listAdminVerifications,
+  unclaimAdminVerification,
+} from '../services/adminVerifications.js'
 import { getAdminConnection, listAdminConnections } from '../services/adminConnections.js'
+import { listAdminLedger, listAdminPayments } from '../services/adminTokens.js'
+import { confirmManualPayment } from '../services/payments.js'
 import { getTutorRankingView, recalculateTutorStats } from '../services/ranking.js'
 import { listAdminReviews, moderateAdminReview } from '../services/reviews.js'
 import {
@@ -121,6 +138,27 @@ export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
     })
     res.json(result)
   })
+
+  for (const [segment, accountRole] of [['parents', 'parent'], ['tutors', 'tutor']]) {
+    router.get(`/${segment}`, accounts, asyncHandler(async (req, res) => {
+      res.json(await listAdminAccounts(accountRole, req.query, req.authUser))
+    }))
+    router.get(`/${segment}/:id`, accounts, asyncHandler(async (req, res) => {
+      res.json({ account: await getAdminAccount(accountRole, req.params.id, req.authUser) })
+    }))
+    router.post(`/${segment}`, accounts, protect, asyncHandler(async (req, res) => {
+      res.status(201).json(await createAdminAccount(accountRole, req.body, req.authUser))
+    }))
+    router.patch(`/${segment}/:id`, accounts, protect, asyncHandler(async (req, res) => {
+      res.json(await updateAdminAccount(accountRole, req.params.id, req.body, req.authUser))
+    }))
+    router.delete(`/${segment}/:id`, accounts, protect, asyncHandler(async (req, res) => {
+      res.json(await softDeleteAdminAccountRole(accountRole, req.params.id, req.body, req.authUser))
+    }))
+    router.post(`/${segment}/:id/restore`, accounts, protect, asyncHandler(async (req, res) => {
+      res.json(await restoreAdminAccountRole(accountRole, req.params.id, req.body, req.authUser))
+    }))
+  }
 
   router.get('/tutors/:id/ranking', accounts, asyncHandler(async (req, res) => {
     res.json(await getTutorRankingView(req.params.id, { includeHistory: true, requireUser: true }))
@@ -239,12 +277,41 @@ export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
     res.json(await listAdminAudit(req.query))
   }))
 
+  const verifications = requirePermission('verification')
+  router.get('/verifications', verifications, asyncHandler(async (req, res) => {
+    res.json(await listAdminVerifications(req.query, req.authUser))
+  }))
+  router.get('/verifications/:id', verifications, asyncHandler(async (req, res) => {
+    res.json(await getAdminVerification(req.params.id))
+  }))
+  router.post('/verifications/:id/claim', verifications, protect, asyncHandler(async (req, res) => {
+    res.json(await claimAdminVerification(req.params.id, req.body, req.authUser))
+  }))
+  router.post('/verifications/:id/unclaim', verifications, protect, asyncHandler(async (req, res) => {
+    res.json(await unclaimAdminVerification(req.params.id, req.body, req.authUser))
+  }))
+  router.post('/verifications/:id/decision', verifications, protect, asyncHandler(async (req, res) => {
+    res.json(await decideAdminVerification(req.params.id, req.body, req.authUser))
+  }))
+
   const connections = requirePermission('connections')
   router.get('/connections', connections, asyncHandler(async (req, res) => {
     res.json(await listAdminConnections(req.query))
   }))
   router.get('/connections/:id', connections, asyncHandler(async (req, res) => {
     res.json(await getAdminConnection(req.params.id, req.authUser))
+  }))
+
+  const tokens = requirePermission('tokens')
+  router.post('/tokens/payments/:code/confirm', tokens, protect, asyncHandler(async (req, res) => {
+    const order = await confirmManualPayment(req.params.code, req.body, req.authUser.id)
+    res.json({ status: order.status, code: order._id })
+  }))
+  router.get('/tokens/payments', tokens, asyncHandler(async (req, res) => {
+    res.json(await listAdminPayments(req.query))
+  }))
+  router.get('/tokens/ledger', tokens, asyncHandler(async (req, res) => {
+    res.json(await listAdminLedger(req.query))
   }))
 
   const support = requirePermission('support')

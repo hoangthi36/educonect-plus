@@ -134,13 +134,24 @@ export function sendMessage(req, attachment) {
     const c = await getConnection(req, session)
     const confirmed = c.status === 'confirmed'
     ensure(confirmed || c.status === 'chat', 403, 'Chat đang khóa.')
+    await checkPair(c, session)
     const senderId = req.authUser.id
     const key = requiredText(attachment ? req.get('x-request-id') : req.body?.requestId, 'requestId', 100)
     ensure(/^[a-zA-Z0-9_-]+$/.test(key), 400)
     const receipts = collection('messageRequests')
     const keyId = c._id + ':' + senderId + ':' + key
     const prior = await receipts.findOne({ _id: keyId }, { session })
-    if (prior) return collection('messages').findOne({ _id: prior.messageId }, { session })
+    if (!attachment) ensure(Object.keys(req.body).every(k => ['text','requestId'].includes(k)), 400, 'Chỉ gửi văn bản.')
+    if (prior) {
+      const saved = await collection('messages').findOne({ _id: prior.messageId }, { session })
+      if (attachment) {
+        const original = await collection('chatFiles').findOne({ _id: prior.messageId }, { session })
+        ensure(original && attachment.bytes.equals(Buffer.from(original.bytes.buffer)))
+      } else {
+        ensure(typeof req.body.text === 'string' && saved?.text === req.body.text.trim(), 409, 'Mã gửi đã dùng cho nội dung khác.')
+      }
+      return saved
+    }
     const id = randomUUID()
     await receipts.insertOne({ _id: keyId, messageId: id }, { session })
     const message = { _id: id, connectionId: c._id, senderId, sentAt: new Date() }
@@ -149,7 +160,6 @@ export function sendMessage(req, attachment) {
       await collection('chatFiles').insertOne({ _id: id, connectionId: c._id, ...attachment }, { session })
       message.mime = attachment.mime
     } else {
-      ensure(Object.keys(req.body).every(k => ['text','requestId'].includes(k)), 400, 'Chỉ gửi văn bản.')
       message.text = confirmed ? requiredText(req.body.text, 'text') : filtered(req.body.text, 'text')
     }
     const updated = await collection('connections').findOneAndUpdate({ _id: c._id, status: c.status },
@@ -157,6 +167,7 @@ export function sendMessage(req, attachment) {
     ensure(updated)
     message.sequence = updated.messageCount
     await collection('messages').insertOne(message, { session })
+    afterCommit(session, 'message:created', message)
     return message
   })
 }

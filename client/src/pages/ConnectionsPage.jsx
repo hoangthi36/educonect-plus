@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import ReportModal from '../components/ReportModal.jsx'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import TeachingPanel from '../features/TeachingPanel.jsx'
 import { useResource } from '../features/auth/useResource.js'
 import { Link } from 'react-router-dom'
 import { useTutorAccess } from '../features/auth/useTutorAccess.js'
-import { apiRequest } from '../features/auth/api.js'
+import ChatMessages from '../features/ChatMessages.jsx'
 
 const base = '/api/connections'
 const labels = { pending: 'Chờ phản hồi', chat: 'Đang trao đổi', declined: 'Đã từ chối', closed: 'Đã đóng', confirmed: 'Đã xác nhận học' }
@@ -24,44 +24,6 @@ function Directory({ send, busy }) {
   </div>
 }
 
-
-function Messages({ path, user }) {
-  const [items, setItems] = useState([])
-  const [error, setError] = useState('')
-  useEffect(() => {
-    const control = new AbortController()
-    let cursor = 0
-    let timer
-    async function poll() {
-      let delay = 2500
-      try {
-        const page = await apiRequest(path + '/messages?after=' + cursor, {
-          signal: control.signal, headers: { 'x-active-role': user.role },
-        })
-        if (control.signal.aborted) return
-        setError('')
-        if (page.items.length) {
-          cursor = page.items.at(-1).sequence
-          setItems(old => [...old, ...page.items])
-          if (page.items.length === 100) delay = 0
-        }
-      } catch (err) {
-        if (!control.signal.aborted) setError(err.message)
-      }
-      if (!control.signal.aborted) timer = setTimeout(poll, delay)
-    }
-    poll()
-    return () => { control.abort(); clearTimeout(timer) }
-  }, [path, user.role])
-  return <div className="pair-chat__messages" aria-live="polite">
-    {error && <p role="alert">{error}</p>}
-    {!items.length && !error && <p>Chưa có tin nhắn.</p>}
-    {items.map(m => <div key={m._id} className="chat-message">
-      <strong>{m.senderId === user.id ? 'Bạn' : 'Đối phương'}</strong>
-      {m.mime ? <a className="text-link" download href={path + '/files/' + m._id}>Tải tệp · {m.mime}</a> : <p>{m.text}</p>}
-    </div>)}
-  </div>
-}
 
 function Room({ record, back, run, busy }) {
   const { user, mutate, upload } = useAuth()
@@ -105,7 +67,7 @@ function Room({ record, back, run, busy }) {
         <button className="button button--outline" disabled={busy} onClick={() => action('decline')}>Từ chối</button>
       </div>)}
     {['chat','confirmed','closed'].includes(record.status) &&
-      <Messages path={path} user={user} />}
+      <ChatMessages key={user.id + user.role + record._id} record={record} path={path} />}
     {['chat','confirmed'].includes(record.status) && <>
       {record.status === 'confirmed' && <form className="form-field" onSubmit={e => formAction(e, input => upload(path + '/files', input.file))}>
         <label>Ảnh hoặc PDF (tối đa 3 MB)<input type="file" name="file" required accept="image/jpeg,image/png,application/pdf" /></label>

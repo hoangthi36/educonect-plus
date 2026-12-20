@@ -111,7 +111,7 @@ export function createApp({ config, deliverReset, sessionStore, postOcrAdapter =
     res.json(await getTutorRankingView(req.authUser.id, { includeHistory: true }))
   }))
   app.use('/api/verification', verificationRouter(mutationProtection))
-  app.use('/api/tokens', tokenRouter())
+  app.use('/api/tokens', tokenRouter(mutationProtection, config.vietQR))
   app.use('/api/connections', connectionsRouter(mutationProtection))
   app.use('/api/teaching', teachingRouter(mutationProtection))
   app.use('/api/teaching', teachingReviewsRouter(mutationProtection))

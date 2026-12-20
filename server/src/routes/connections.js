@@ -31,9 +31,13 @@ export function connectionsRouter(protect) {
     const c = await getConnection(req)
     ensure(['chat','confirmed','closed'].includes(c.status), 403, 'Chat đang khóa.')
     const after = Number(req.query.after ?? 0)
-    ensure(Number.isSafeInteger(after) && after >= 0, 400)
-    const items = await collection('messages').find({ connectionId: c._id, sequence: { $gt: after } })
-      .sort({ sequence: 1 }).limit(100).toArray()
+    const before = req.query.before === undefined ? null : Number(req.query.before)
+    ensure(Number.isSafeInteger(after) && after >= 0 &&
+      (before === null || (Number.isSafeInteger(before) && before > 0 && !req.query.after)), 400)
+    const sequence = before ? { $lt: before } : { $gt: after }
+    const items = await collection('messages').find({ connectionId: c._id, sequence })
+      .sort({ sequence: before ? -1 : 1 }).limit(100).toArray()
+    if (before) items.reverse()
     res.json({ items })
   })
   router.post('/:id/messages', protect, async (req, res) => res.json(await sendMessage(req)))

@@ -2,35 +2,6 @@ import { useState } from 'react'
 import { useAuth, roleLabels } from './auth/AuthContext.jsx'
 import { useResource } from './auth/useResource.js'
 
-function AdminRanking({ id }) {
-  const { mutate } = useAuth()
-  const path = '/api/admin/tutors/' + encodeURIComponent(id)
-  const { data, error, reload } = useResource(path + '/ranking')
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function refresh() {
-    setBusy(true)
-    try {
-      await mutate(path + '/recalculate-ranking', {})
-      reload()
-      setMessage('Đã tính lại điểm.')
-    } catch (err) { setMessage(err.message) }
-    finally { setBusy(false) }
-  }
-  return <section className="admin-impact-box">
-    <h3>Điểm ưu tiên gia sư</h3>
-    {data?.stats && <>
-      <p>Hạng {data.stats.tier} · {Number(data.stats.priorityScore).toFixed(2)} điểm · {data.stats.ratingCount} đánh giá</p>
-      <details><summary>Lịch sử cập nhật</summary>
-        {!data.history.length && <p>Chưa có thay đổi.</p>}
-        {data.history.map(h => <p key={h.revision}>{new Date(h.changedAt).toLocaleString('vi-VN')} · {h.oldScore} → {h.newScore}</p>)}
-      </details>
-    </>}
-    {(error || message) && <p role="status">{error || message}</p>}
-    <button type="button" className="button button--outline button--small" disabled={busy} onClick={refresh}>Tính lại điểm</button>
-  </section>
-}
-
 function AccountResults({ query }) {
   const { data, error, reload } = useResource('/api/admin/accounts?q=' + encodeURIComponent(query))
   const { mutate } = useAuth()
@@ -58,7 +29,6 @@ function AccountResults({ query }) {
     {data.items.map(item => <form key={item.id} className="account-form" onSubmit={e => decide(e, item)}>
       <h3>{item.name} · {item.roles.map(r => roleLabels[r]).join(', ')}</h3>
       <p>{item.id} · {item.status === 'active' ? 'Đang hoạt động' : 'Đã khóa'} · {item.incidents} vụ gia sư có căn cứ</p>
-      {item.roles.includes('tutor') && <AdminRanking id={item.id} />}
       <details><summary>Lịch sử xử lý</summary>
         {item.history.map(row => <p key={row._id}>{new Date(row.createdAt).toLocaleString('vi-VN')} · {row.status === 'active' ? 'Mở' : 'Khóa'} · {row.reason}</p>)}
       </details>

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
+import { Banks } from 'vietnam-qr-pay'
 
 const configDirectory = path.dirname(fileURLToPath(import.meta.url))
 
@@ -32,6 +33,15 @@ function positiveInteger(value, fallback, { min = 1, max = Number.MAX_SAFE_INTEG
     throw new Error(`Giá trị cấu hình số không hợp lệ: ${value}`)
   }
   return parsed
+}
+
+export function readVietQR(env) {
+  const bankBin = env.VIETQR_BANK_BIN?.trim()
+  const bankNumber = env.VIETQR_ACCOUNT_NUMBER?.trim()
+  const accountName = env.VIETQR_ACCOUNT_NAME?.trim()
+  const bank = Banks.find(b => b.bin === bankBin && !b.deprecated && b.vietQRStatus >= 0)
+  if (!bank || !/^\d{1,19}$/.test(bankNumber ?? '') || !accountName || accountName.length > 100) return null
+  return { bankBin, bankNumber, accountName, bankName: bank.shortName }
 }
 
 export function readConfig(env = process.env) {
@@ -70,10 +80,11 @@ export function readConfig(env = process.env) {
     mongoMaxPoolSize: positiveInteger(env.MONGODB_MAX_POOL_SIZE, 10, { min: 1, max: 100 }),
     sessionSecret,
     appOrigin,
-    supportPhone: /^\+?\d{8,15}$/.test(env.SUPPORT_PHONE?.trim()) ? env.SUPPORT_PHONE.trim() : '',
     sessionTtlHours,
     loginRateLimitMax: positiveInteger(env.LOGIN_RATE_LIMIT_MAX, 10, { min: 1, max: 1000 }),
     registerRateLimitMax: positiveInteger(env.REGISTER_RATE_LIMIT_MAX, 5, { min: 1, max: 1000 }),
     sessionCookieName: 'educonect.sid',
+    vietQR: readVietQR(env),
+    supportPhone: /^\+?\d{8,15}$/.test(env.SUPPORT_PHONE?.trim()) ? env.SUPPORT_PHONE.trim() : '',
   }
 }
