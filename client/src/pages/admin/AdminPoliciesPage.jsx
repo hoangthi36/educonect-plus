@@ -787,7 +787,7 @@ function AdminPoliciesPage() {
             <p className="muted">Ghi chú gần nhất: {viewer.lastReason}</p>
           ) : null}
           <div className="offers-table-wrap">
-            <table className="offers-table">
+            <table className="offers-table mobile-cards">
               <thead>
                 <tr>
                   <th>Mã</th>
@@ -801,16 +801,16 @@ function AdminPoliciesPage() {
               <tbody>
                 {(viewer.reasons || []).map((row) => (
                   <tr key={row.code}>
-                    <td>
+                    <td data-label="Mã">
                       <strong>{row.code}</strong>
                       {row.countsTowardK ? <div><small className="muted">Tính ngưỡng K</small></div> : null}
                       {!row.active ? <div><small className="muted">Đang tắt</small></div> : null}
                     </td>
-                    <td>{row.groupLabel}</td>
-                    <td>{row.label}</td>
-                    <td>{row.evidenceRules || '—'}</td>
-                    <td>{row.isOther ? 'Admin tự quyết (0)' : `-${row.penaltyPoints} điểm`}</td>
-                    <td>{row.isOther ? '—' : `${row.durationDays} ngày`}</td>
+                    <td data-label="Nhóm">{row.groupLabel}</td>
+                    <td data-label="Nội dung lý do">{row.label}</td>
+                    <td data-label="Bằng chứng gợi ý">{row.evidenceRules || '—'}</td>
+                    <td data-label="Mức phạt">{row.isOther ? 'Admin tự quyết (0)' : `-${row.penaltyPoints} điểm`}</td>
+                    <td data-label="Hiệu lực">{row.isOther ? '—' : `${row.durationDays} ngày`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -872,7 +872,7 @@ function AdminPoliciesPage() {
           </div>
         ) : (
           <div className="offers-table-wrap">
-            <table className="offers-table">
+            <table className="offers-table mobile-cards">
               <thead>
                 <tr>
                   <th>Phiên bản</th>
@@ -886,7 +886,7 @@ function AdminPoliciesPage() {
               <tbody>
                 {state.items.map((policy) => (
                   <tr key={policy._id}>
-                    <td>
+                    <td data-label="Phiên bản">
                       <strong>v{policy.version}</strong>
                       <div>
                         <small className="muted">Sửa #{policy.editVersion}</small>
@@ -897,19 +897,19 @@ function AdminPoliciesPage() {
                         </div>
                       ) : null}
                     </td>
-                    <td>
+                    <td data-label="Tiêu đề &amp; Ghi chú">
                       <strong>{policy.title}</strong>
                       {policy.summary ? <div><small className="muted">{policy.summary}</small></div> : null}
                       {policy.lastReason ? <div><small className="muted">{policy.lastReason}</small></div> : null}
                     </td>
-                    <td>{policy.reasons?.length ?? 0}</td>
-                    <td>{formatVnDateOnly(policy.effectiveFrom)}</td>
-                    <td>
+                    <td data-label="Số lý do">{policy.reasons?.length ?? 0}</td>
+                    <td data-label="Hiệu lực từ">{formatVnDateOnly(policy.effectiveFrom)}</td>
+                    <td data-label="Trạng thái">
                       <span className={`admin-badge admin-badge--${policy.status}`}>
                         {STATUS_LABELS[policy.status] || policy.status}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Thao tác">
                       <div className="admin-actions-row">
                         {policy.status === 'draft' ? (
                           <>

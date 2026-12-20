@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { apiRequest } from '../features/auth/api.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
-import { findAdminSection, getVisibleAdminGroups } from '../utils/adminNav.js'
+import { findAdminSection, formatBadgeCount, getVisibleAdminGroups } from '../utils/adminNav.js'
 
 function AdminLayout() {
   const { user, logout } = useAuth()
@@ -9,6 +10,7 @@ function AdminLayout() {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
+  const [badges, setBadges] = useState({})
   const toggleRef = useRef(null)
 
   const groups = getVisibleAdminGroups(user?.permissions)
@@ -17,6 +19,22 @@ function AdminLayout() {
   useEffect(() => {
     setMenuOpen(false)
   }, [location.pathname])
+
+  useEffect(() => {
+    if (user?.role !== 'admin') return undefined
+    const controller = new AbortController()
+    apiRequest('/api/admin/badges', {
+      signal: controller.signal,
+      headers: { 'x-active-role': user.role },
+    })
+      .then((payload) => {
+        if (!controller.signal.aborted && payload?.badges) {
+          setBadges(payload.badges)
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [location.pathname, user?.id, user?.role])
 
   useEffect(() => {
     if (!menuOpen) return undefined
@@ -60,18 +78,22 @@ function AdminLayout() {
             <div className="admin-nav__group" key={group.id}>
               <span className="admin-nav__label">{group.label}</span>
               <ul>
-                {group.items.map((item) => (
-                  <li key={item.key}>
-                    <NavLink
-                      to={item.to}
-                      end={Boolean(item.end)}
-                      className={({ isActive }) => `admin-nav__link${isActive ? ' is-active' : ''}`}
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      {item.label}
-                    </NavLink>
-                  </li>
-                ))}
+                {group.items.map((item) => {
+                  const badgeText = formatBadgeCount(badges[item.key])
+                  return (
+                    <li key={item.key}>
+                      <NavLink
+                        to={item.to}
+                        end={Boolean(item.end)}
+                        className={({ isActive }) => `admin-nav__link${isActive ? ' is-active' : ''}`}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>{item.label}</span>
+                        {badgeText && <span className="admin-nav__badge">{badgeText}</span>}
+                      </NavLink>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           ))}

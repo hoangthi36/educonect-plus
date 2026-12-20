@@ -137,6 +137,12 @@ export async function createRefundRequest(body = {}, adminUser) {
     ensure(teaching, 404, 'Không tìm thấy hồ sơ lớp học liên kết.')
     ensure(teaching.connectionId, 409, 'Lớp học thiếu mã kết nối gốc.')
 
+    const subject = caseDoc.subjectRole === 'parent' ? teaching.parentId : teaching.tutorId
+    const reporter = caseDoc.subjectRole === 'parent' ? teaching.tutorId : teaching.parentId
+    ensure(subject === caseDoc.subjectAccountId && (!caseDoc.reporterId || caseDoc.reporterId === reporter)
+      && (!caseDoc.teachingId || caseDoc.teachingId === teachingId)
+      && (!caseDoc.connectionId || caseDoc.connectionId === teaching.connectionId),
+      409, 'Lớp học không khớp với các bên hoặc kết nối trong vụ việc.')
     const existingOpen = await collection('refundRequests').findOne({
       caseId,
       status: { $in: ['pending', 'pending_execution', 'completed'] },
@@ -152,8 +158,9 @@ export async function createRefundRequest(body = {}, adminUser) {
       tutorId: teaching.tutorId,
       parentId: teaching.parentId,
       status: 'pending',
-      parentConfirmed: Boolean(caseDoc.parentConfirmed),
-      tutorConfirmed: Boolean(caseDoc.tutorConfirmed),
+      requiresConsent: true,
+      parentConfirmed: false,
+      tutorConfirmed: false,
       evidenceVerified: Boolean(caseDoc.evidenceVerified),
       note,
       lastReason: '',
@@ -175,6 +182,9 @@ export async function createRefundRequest(body = {}, adminUser) {
     }
 
     await collection('refundRequests').insertOne(doc, { session })
+    for (const role of ['parent', 'tutor']) {
+      await notify('refund:' + doc._id + ':' + role, doc[role + 'Id'], 'refundConfirmation', doc._id, session, role)
+    }
     await recordAdminAudit({
       actorId: adminUser.id,
       targetType: 'refund_request',
@@ -197,9 +207,7 @@ export async function approveRefundRequest(id, body = {}, adminUser) {
 
   const version = parseVersion(body.version)
   const reason = requiredText(body.reason, 'reason', 500)
-  const parentConfirmed = Boolean(body.parentConfirmed)
-  const tutorConfirmed = Boolean(body.tutorConfirmed)
-  const evidenceVerified = Boolean(body.evidenceVerified)
+  const evidenceVerified = body.evidenceVerified === true
 
   return transaction(async (session) => {
     const refundsCol = collection('refundRequests')
@@ -212,6 +220,10 @@ export async function approveRefundRequest(id, body = {}, adminUser) {
     )
     ensure(prior.version === version, 409, 'Yêu cầu bồi hoàn đã thay đổi. Vui lòng tải lại.')
 
+    const parentConfirmed = Boolean(prior.parentConfirmedAt)
+    const tutorConfirmed = Boolean(prior.tutorConfirmedAt)
+    ensure(parentConfirmed && tutorConfirmed, 409, 'Cần chính phụ huynh và gia sư xác nhận trước khi duyệt.')
+    ensure(evidenceVerified, 409, 'Cần kiểm tra bằng chứng trước khi duyệt.')
     const caseRes = await collection('moderationCases').updateOne(
       { _id: prior.caseId },
       {
@@ -309,6 +321,9 @@ export async function executeRefundRequest(id, body = {}, adminUser) {
       }
       ensure(prior.status === 'pending_execution', 409, 'Yêu cầu không ở trạng thái Chờ thực thi.')
 
+      ensure(prior.parentConfirmedAt && prior.tutorConfirmedAt, 409, 'Cần hai bên xác nhận lại trước khi thực thi.')
+      ensure(prior.evidenceVerified && prior.approvedBy, 409, 'Chưa đối chiếu bằng chứng.')
+      if (body?.version !== undefined) ensure(prior.version === existing.version)
       const entry = await refundApprovedCase(prior.caseId, session)
       ensure(entry && entry._id, 500, 'Không xác minh được bút toán hoàn Token.')
 
@@ -344,6 +359,7 @@ export async function executeRefundRequest(id, body = {}, adminUser) {
         'tutor',
       )
 
+      await notify('refund:parent:' + prior._id, prior.parentId, 'refundCompleted', prior.connectionId, session, 'parent')
       await recordAdminAudit({
         actorId: adminUser.id,
         targetType: 'refund_request',
@@ -427,6 +443,9 @@ export async function rejectRefundRequest(id, body = {}, adminUser) {
       { session },
     )
 
+    for (const role of ['parent', 'tutor']) {
+      await notify('refund:rejected:' + prior._id + ':' + role, prior[role + 'Id'], 'refundRejected', prior.connectionId, session, role)
+    }
     await recordAdminAudit({
       actorId: adminUser.id,
       targetType: 'refund_request',

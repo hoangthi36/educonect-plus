@@ -107,7 +107,7 @@ function AdminOverviewPage() {
               </div>
               {data.queues.length > 0 ? (
                 <div className="offers-table-wrap">
-                  <table className="offers-table">
+                  <table className="offers-table mobile-cards">
                     <thead>
                       <tr>
                         <th>Loại</th>
@@ -121,12 +121,12 @@ function AdminOverviewPage() {
                     <tbody>
                       {data.queues.map((item) => (
                         <tr key={`${item.type}-${item.id}`}>
-                          <td>{item.typeLabel}</td>
-                          <td>{item.title}</td>
-                          <td>{item.status}</td>
-                          <td>{item.assignee || 'Chưa nhận'}</td>
-                          <td>{item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN') : '—'}</td>
-                          <td>
+                          <td data-label="Loại">{item.typeLabel}</td>
+                          <td data-label="Mã / Tiêu đề">{item.title}</td>
+                          <td data-label="Trạng thái">{item.status}</td>
+                          <td data-label="Người xử lý">{item.assignee || 'Chưa nhận'}</td>
+                          <td data-label="Thời gian">{item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN') : '—'}</td>
+                          <td data-label="Tác vụ">
                             <Link className="text-link" to={item.to}>{item.nextAction || 'Mở'}</Link>
                           </td>
                         </tr>
@@ -135,7 +135,7 @@ function AdminOverviewPage() {
                   </table>
                 </div>
               ) : (
-                <p>Không có mục chờ nào thuộc phạm vi quyền hiện tại.</p>
+                <p className="empty-state">Không có mục chờ nào thuộc phạm vi quyền hiện tại.</p>
               )}
             </article>
 

@@ -1,3 +1,5 @@
+import AdminSupportPage from './AdminSupportPage.jsx'
+import AdminConnectionsPage from './AdminConnectionsPage.jsx'
 import { Link, useSearchParams } from 'react-router-dom'
 import AccountControl from '../../features/AccountControl.jsx'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
@@ -12,11 +14,9 @@ import AdminRefundsPage from './AdminRefundsPage.jsx'
 
 const PENDING_DESCRIPTIONS = Object.freeze({
   posts: 'Quản lý bài đăng phụ huynh và gia sư (tab theo loại, duyệt, ẩn, xóa mềm và khôi phục) sẽ được triển khai ở Tác vụ 3.',
-  connections: 'Tra cứu kết nối, trạng thái chat, lớp học và mã Token liên quan đang chờ ghép từ giao diện quản trị.',
   refunds: 'Hàng chờ bồi hoàn Token và đối soát giao dịch 2 bên sẽ được triển khai cùng Tác vụ 5.',
   cases: 'Xử lý tố cáo, khiếu nại, bằng chứng và đảo quyết định theo UC10.7–10.8 sẽ được triển khai ở Tác vụ 5.',
   'report-policies': 'Danh mục lý do tố cáo có phiên bản (nháp, công bố, ngừng áp dụng) sẽ được triển khai ở Tác vụ 4.',
-  support: 'Hàng chờ hỗ trợ và quản lý FAQ sẽ được nối sau khi hoàn thiện UC9.',
   audit: 'Nhật ký thao tác quản trị tổng hợp (đã lọc dữ liệu nhạy cảm) sẽ được triển khai ở Tác vụ 6.',
 })
 
@@ -77,6 +77,8 @@ function AdminSectionPage({ section }) {
     return <Verification admin />
   }
 
+  if (section === 'support') return <AdminSupportPage />
+  if (section === 'connections') return <AdminConnectionsPage />
   if (section === 'posts') {
     return <AdminPostsPage />
   }

@@ -149,8 +149,8 @@ function AdminRefundsPage() {
     setDecisionPanel({
       mode: 'approve',
       refund,
-      parentConfirmed: Boolean(refund.parentConfirmed),
-      tutorConfirmed: Boolean(refund.tutorConfirmed),
+      parentConfirmed: Boolean(refund.parentConfirmedAt),
+      tutorConfirmed: Boolean(refund.tutorConfirmedAt),
       evidenceVerified: Boolean(refund.evidenceVerified),
       reason: '',
     })
@@ -178,8 +178,6 @@ function AdminRefundsPage() {
         const res = await mutate(`/api/admin/refunds/${encodeURIComponent(refund._id)}/approve`, {
           version: refund.version,
           reason: decisionPanel.reason.trim(),
-          parentConfirmed: Boolean(decisionPanel.parentConfirmed),
-          tutorConfirmed: Boolean(decisionPanel.tutorConfirmed),
           evidenceVerified: Boolean(decisionPanel.evidenceVerified),
         })
         setActionMessage({
@@ -354,13 +352,15 @@ function AdminRefundsPage() {
           <form className="admin-stack" onSubmit={submitDecisionPanel}>
             {decisionPanel.mode === 'approve' ? (
               <div className="admin-impact-box">
-                <strong>Xác nhận điều kiện bắt buộc trước khi thực thi UC5:</strong>
+                <strong>Điều kiện duyệt bồi hoàn</strong>
+                {(!decisionPanel.parentConfirmed || !decisionPanel.tutorConfirmed) &&
+                  <p>Chờ hai bên xác nhận tại mục Kết nối. Tải lại danh sách để xem trạng thái mới.</p>}
                 <div className="admin-actions-row">
                   <label className="admin-checkbox-inline">
                     <input
                       type="checkbox"
                       checked={decisionPanel.parentConfirmed}
-                      onChange={(e) => setDecisionPanel((c) => ({ ...c, parentConfirmed: e.target.checked }))}
+                      disabled
                     />
                     <span>Phụ huynh đã xác nhận</span>
                   </label>
@@ -368,7 +368,7 @@ function AdminRefundsPage() {
                     <input
                       type="checkbox"
                       checked={decisionPanel.tutorConfirmed}
-                      onChange={(e) => setDecisionPanel((c) => ({ ...c, tutorConfirmed: e.target.checked }))}
+                      disabled
                     />
                     <span>Gia sư đã xác nhận</span>
                   </label>
@@ -402,7 +402,7 @@ function AdminRefundsPage() {
               <button
                 type="submit"
                 className={`button ${decisionPanel.mode === 'reject' ? 'button--danger' : 'button--primary'}`}
-                disabled={busy}
+                disabled={busy || (decisionPanel.mode === 'approve' && (!decisionPanel.parentConfirmed || !decisionPanel.tutorConfirmed || !decisionPanel.evidenceVerified))}
               >
                 {busy ? 'Đang lưu...' : decisionPanel.mode === 'approve' ? 'Xác nhận duyệt' : 'Xác nhận bác yêu cầu'}
               </button>
@@ -434,8 +434,8 @@ function AdminRefundsPage() {
               <strong> Số lần thực thi:</strong> {detail.refund.attempts ?? 0}
             </p>
             <p>
-              <strong>Đối soát:</strong> PH: {detail.refund.parentConfirmed ? 'Đạt' : 'Chưa'} ·
-              GS: {detail.refund.tutorConfirmed ? 'Đạt' : 'Chưa'} ·
+              <strong>Đối soát:</strong> PH: {detail.refund.parentConfirmedAt ? 'Đạt' : 'Chưa'} ·
+              GS: {detail.refund.tutorConfirmedAt ? 'Đạt' : 'Chưa'} ·
               Bằng chứng: {detail.refund.evidenceVerified ? 'Đạt' : 'Chưa'}
             </p>
             {detail.refund.lastReason ? <p><strong>Lý do quyết định:</strong> {detail.refund.lastReason}</p> : null}
@@ -505,7 +505,7 @@ function AdminRefundsPage() {
           </div>
         ) : (
           <div className="offers-table-wrap">
-            <table className="offers-table">
+            <table className="offers-table mobile-cards">
               <thead>
                 <tr>
                   <th>Kết nối &amp; Vụ việc</th>
@@ -518,29 +518,29 @@ function AdminRefundsPage() {
               <tbody>
                 {state.items.map((refund) => (
                   <tr key={refund._id}>
-                    <td>
+                    <td data-label="Kết nối &amp; Vụ việc">
                       <strong>{refund.connectionId}</strong>
                       <div><small className="muted">Vụ: {refund.caseId.slice(0, 8)}... · Lớp: {refund.teachingId}</small></div>
                       <div><small className="muted">{formatVnTime(refund.createdAt)}</small></div>
                     </td>
-                    <td>
+                    <td data-label="Xác nhận 2 bên &amp; Chứng cứ">
                       <small>
-                        PH: {refund.parentConfirmed ? 'Đạt' : 'Chưa'} ·
-                        GS: {refund.tutorConfirmed ? 'Đạt' : 'Chưa'} ·
+                        PH: {refund.parentConfirmedAt ? 'Đạt' : 'Chưa'} ·
+                        GS: {refund.tutorConfirmedAt ? 'Đạt' : 'Chưa'} ·
                         Chứng cứ: {refund.evidenceVerified ? 'Đạt' : 'Chưa'}
                       </small>
                       {refund.lastError ? <div><small className="muted">Lỗi: {refund.lastError}</small></div> : null}
                     </td>
-                    <td>
+                    <td data-label="Bút toán UC5">
                       <strong>{refund.ledgerEntryId || '—'}</strong>
                       {refund.attempts > 0 ? <div><small className="muted">Lần thử: {refund.attempts}</small></div> : null}
                     </td>
-                    <td>
+                    <td data-label="Trạng thái">
                       <span className={`admin-badge admin-badge--${refund.status}`}>
                         {STATUS_LABELS[refund.status] || refund.status}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Thao tác">
                       <div className="admin-actions-row">
                         <button
                           type="button"

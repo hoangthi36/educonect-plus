@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import ReportModal from '../components/ReportModal.jsx'
 import { Result } from '../components/Resource.jsx'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { useResource } from '../features/auth/useResource.js'
@@ -19,11 +20,21 @@ function TutorProfilePage() {
   return <Result resource={resource}>{(tutor) => <Profile tutor={tutor} />}</Result>
 }
 
+function formatReviewDate(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+}
+
 function Profile({ tutor }) {
   const { user, mutate } = useAuth()
   const navigate = useNavigate()
+  const reviewsResource = useResource('/api/reviews/tutor/' + encodeURIComponent(tutor.id))
   const [sending, setSending] = useState(false)
   const [connectError, setConnectError] = useState('')
+  const [reporting, setReporting] = useState(false)
+  const [reportNotice, setReportNotice] = useState('')
 
   const name = tutor.name || 'Gia sư'
   const offers = Array.isArray(tutor.offers) ? tutor.offers : []
@@ -31,6 +42,8 @@ function Profile({ tutor }) {
   const availability = Array.isArray(tutor.availability) ? tutor.availability : []
   const verifiedDocs = (tutor.verifiedDocuments || []).filter((kind) => documentKindLabels[kind])
   const criteriaSummary = Array.isArray(tutor.criteriaSummary) ? tutor.criteriaSummary : []
+  const publicReviews = reviewsResource.data?.items ?? []
+  const hasRatingSummary = tutor.ratingCount > 0 && Number.isFinite(tutor.ratingAvg)
   const hasAbout = Boolean(tutor.introduction || tutor.approach || tutor.experience || tutor.achievements)
 
   const sendConnect = async () => {
@@ -161,7 +174,7 @@ function Profile({ tutor }) {
 
             <article className="profile-card">
               <h2>Đánh giá từ phụ huynh</h2>
-              {tutor.ratingCount > 0 && Number.isFinite(tutor.ratingAvg) ? (
+              {hasRatingSummary ? (
                 <>
                   <div className="rating-summary">
                     <strong>{tutor.ratingAvg.toFixed(1)}/5 ★</strong>
@@ -185,9 +198,26 @@ function Profile({ tutor }) {
                     </ul>
                   )}
                 </>
-              ) : (
+              ) : null}
+
+              {publicReviews.length > 0 ? (
+                <ul className="public-reviews-list">
+                  {publicReviews.map((review) => (
+                    <li className="public-review-item" key={review.id}>
+                      <div className="public-review-item__head">
+                        <strong>{review.parentName}</strong>
+                        <span className="muted">
+                          {Number.isFinite(review.rating) ? `${review.rating.toFixed(1)}/5 ★ · ` : ''}
+                          {formatReviewDate(review.submittedAt)}
+                        </span>
+                      </div>
+                      <p>{review.comment}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : !hasRatingSummary ? (
                 <p>Chưa có đánh giá.</p>
-              )}
+              ) : null}
             </article>
           </div>
 
@@ -236,6 +266,14 @@ function Profile({ tutor }) {
                   </button>
                   {connectError && <p className="form-message form-message--error" role="alert">{connectError}</p>}
                   <small>Gửi yêu cầu chưa giữ Token; liên hệ chỉ mở sau khi xác nhận học.</small>
+                  <button
+                    className="button button--ghost button--small"
+                    type="button"
+                    onClick={() => setReporting(true)}
+                  >
+                    Báo cáo hồ sơ
+                  </button>
+                  {reportNotice ? <p className="form-message form-message--success" role="status">{reportNotice}</p> : null}
                 </>
               ) : user.role === 'tutor' ? (
                 <>
@@ -256,6 +294,18 @@ function Profile({ tutor }) {
           </aside>
         </div>
       </div>
+      {reporting ? (
+        <ReportModal
+          contextType="tutor_profile"
+          contextId={tutor.id}
+          targetName={name}
+          onClose={() => setReporting(false)}
+          onSubmitted={() => {
+            setReporting(false)
+            setReportNotice('Đã gửi phản ánh tới Admin xem xét.')
+          }}
+        />
+      ) : null}
     </section>
   )
 }

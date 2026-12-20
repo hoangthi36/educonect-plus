@@ -65,3 +65,8 @@ export function findAdminSection(pathname = '/admin') {
   )
   return match ?? { key: 'not-found', label: 'Không tìm thấy', to: normalized, permission: null }
 }
+
+export function formatBadgeCount(value) {
+  if (!Number.isSafeInteger(value) || value <= 0) return ''
+  return value > 99 ? '99+' : String(value)
+}

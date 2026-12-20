@@ -70,6 +70,7 @@ export function readConfig(env = process.env) {
     mongoMaxPoolSize: positiveInteger(env.MONGODB_MAX_POOL_SIZE, 10, { min: 1, max: 100 }),
     sessionSecret,
     appOrigin,
+    supportPhone: /^\+?\d{8,15}$/.test(env.SUPPORT_PHONE?.trim()) ? env.SUPPORT_PHONE.trim() : '',
     sessionTtlHours,
     loginRateLimitMax: positiveInteger(env.LOGIN_RATE_LIMIT_MAX, 10, { min: 1, max: 1000 }),
     registerRateLimitMax: positiveInteger(env.REGISTER_RATE_LIMIT_MAX, 5, { min: 1, max: 1000 }),

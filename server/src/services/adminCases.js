@@ -1,10 +1,11 @@
+import { inviteSubject } from './caseActions.js'
 import { randomUUID } from 'node:crypto'
 import { isObjectIdOrHexString } from 'mongoose'
 import User from '../models/User.js'
 import { validationError } from '../utils/httpError.js'
 import { rolesOf } from '../utils/safeUser.js'
 import { recordAdminAudit } from './adminAudit.js'
-import { collection, ensure, notify, requiredText, transaction } from './domain.js'
+import { collection, ensure, notify, reportChanged, requiredText, transaction } from './domain.js'
 import { DEFAULT_POLICY_REASONS, SUBJECT_ROLES, getActiveReportPolicy } from './reportPolicies.js'
 import { normalizeText } from './tutors.js'
 import { applyTutorIncident } from './verification.js'
@@ -389,11 +390,12 @@ export async function getAdminCase(id) {
   const doc = await collection('moderationCases').findOne({ _id: caseId })
   ensure(doc, 404, 'Không tìm thấy vụ việc.')
 
-  const [decisions, appeals, impactPreview, catalog] = await Promise.all([
+  const [decisions, appeals, impactPreview, catalog, evidenceRows] = await Promise.all([
     collection('caseDecisions').find({ caseId }).sort({ decisionVersion: -1 }).toArray(),
     collection('moderationCases').find({ parentCaseId: caseId }).sort({ createdAt: -1 }).toArray(),
     computeCaseImpactPreview(doc, null),
     resolveReasonCatalog(doc.subjectRole),
+    collection('reportEvidence').find({ caseId }, { projection: { bytes: 0 } }).sort({ createdAt: 1 }).toArray(),
   ])
 
   return {
@@ -402,6 +404,14 @@ export async function getAdminCase(id) {
     appeals,
     impactPreview,
     reasonCatalog: catalog,
+    evidenceFiles: evidenceRows.map((file) => ({
+      id: String(file._id),
+      mime: file.mime,
+      size: file.size,
+      filename: file.filename || '',
+      caption: file.caption || '',
+      createdAt: file.createdAt ?? null,
+    })),
   }
 }
 
@@ -562,6 +572,8 @@ export async function createAdminCase(body = {}, adminUser) {
     }
 
     await collection('moderationCases').insertOne(doc, { session })
+    await inviteSubject(doc, session)
+    reportChanged(session, doc)
     await recordAdminAudit({
       actorId: adminUser.id,
       targetType: 'moderation_case',
@@ -636,6 +648,7 @@ export async function assignAdminCase(id, body = {}, adminUser) {
       after: auditSnapshot(nextDoc),
     }, session)
 
+    reportChanged(session, nextDoc)
     return nextDoc
   })
 }
@@ -690,6 +703,7 @@ export async function requestCaseSupplement(id, body = {}, adminUser) {
       after: auditSnapshot(nextDoc),
     }, session)
 
+    reportChanged(session, nextDoc)
     return nextDoc
   })
 }
@@ -857,6 +871,7 @@ export async function decideAdminCase(id, body = {}, adminUser) {
       after: auditSnapshot(nextDoc),
     }, session)
 
+    reportChanged(session, nextDoc)
     return { case: nextDoc, impact }
   })
 }
@@ -869,7 +884,7 @@ export async function reverseAdminCase(id, body = {}, adminUser) {
   const version = parseVersion(body.version)
   const reason = requiredText(body.reason, 'reason', 500)
   const fields = {}
-  const publicConclusion = readOptionalText(body.publicConclusion, 'publicConclusion', 1000, fields) || reason
+  const publicConclusion = readOptionalText(body.publicConclusion, 'publicConclusion', 1000, fields) || 'Quyết định trước đã được đảo lại.'
   const internalNote = readOptionalText(body.internalNote, 'internalNote', 1000, fields)
   if (Object.keys(fields).length) throw validationError(fields)
 
@@ -992,6 +1007,7 @@ export async function reverseAdminCase(id, body = {}, adminUser) {
       after: auditSnapshot(nextDoc),
     }, session)
 
+    reportChanged(session, nextDoc)
     return nextDoc
   })
 }
@@ -1032,7 +1048,7 @@ export async function mergeDuplicateCase(id, body = {}, adminUser) {
       decision: 'duplicate',
       decisionVersion: (source.decisionVersion ?? 0) + 1,
       mergedIntoCaseId: target._id,
-      publicConclusion: `Đã gộp vào vụ việc ${target._id}: ${reason}`,
+      publicConclusion: 'Vụ việc đã được gộp do trùng nội dung.',
       decidedAt: now,
       decidedBy: adminUser.id,
       version: source.version + 1,
@@ -1086,6 +1102,8 @@ export async function mergeDuplicateCase(id, body = {}, adminUser) {
     }, session)
 
     const updatedTarget = await casesCol.findOne({ _id: target._id }, { session })
+    reportChanged(session, sourceNext)
+    reportChanged(session, updatedTarget)
     return { source: sourceNext, target: updatedTarget }
   })
 }

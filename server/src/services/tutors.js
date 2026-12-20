@@ -417,7 +417,7 @@ export function toPublicTutorCard(record, stats, match, rank) {
   return {
     id: String(record._id),
     name,
-    avatar: null,
+    avatar: record.avatar ?? null,
     headline: cleanText(profile.headline),
     location: relativeLocation,
     ward,
@@ -472,6 +472,7 @@ async function loadEligibleTutors() {
   const activeUsers = await User.find({
     _id: { $in: validIds },
     accountStatus: 'active',
+    deletedRoles: { $ne: 'tutor' },
     'tutorIncidents.3': { $exists: false },
   }).select('_id')
   const activeSet = new Set(activeUsers.map((user) => user.id))
@@ -480,11 +481,15 @@ async function loadEligibleTutors() {
   if (!eligibleRecords.length) return []
 
   const eligibleIds = eligibleRecords.map((record) => String(record._id))
-  const statsDocs = await collection('tutorStats').find({ _id: { $in: eligibleIds } }).toArray()
+  const [statsDocs, discovery] = await Promise.all([
+    collection('tutorStats').find({ _id: { $in: eligibleIds } }).toArray(),
+    collection('tutorDiscovery').find({ _id: { $in: eligibleIds } }, { projection: { photo: 0 } }).toArray(),
+  ])
+  const settings = new Map(discovery.map(row => [row._id, row]))
   const statsMap = new Map(statsDocs.map((doc) => [String(doc._id), doc]))
 
   return eligibleRecords.map((record) => ({
-    record,
+    record: withDiscovery(record, settings.get(String(record._id))),
     stats: statsMap.get(String(record._id)) ?? null,
   }))
 }
@@ -632,6 +637,14 @@ export async function searchTutors(query = {}) {
   }
 }
 
+function withDiscovery(record, settings) {
+  if (!settings) return record
+  const profile = { ...record.profile }
+  if ('coordinates' in settings) profile.coordinates = settings.coordinates
+  const avatar = settings.photoVersion ? '/api/tutors/' + record._id + '/avatar?v=' + settings.photoVersion : null
+  return { ...record, profile, avatar }
+}
+
 export async function getPublicTutor(id) {
   const tutorId = typeof id === 'string' ? id.trim() : ''
   ensure(isObjectIdOrHexString(tutorId), 404, 'Không tìm thấy hồ sơ gia sư.')
@@ -641,11 +654,13 @@ export async function getPublicTutor(id) {
     User.findOne({
       _id: tutorId,
       accountStatus: 'active',
+      deletedRoles: { $ne: 'tutor' },
       'tutorIncidents.3': { $exists: false },
     }).select('_id'),
     collection('tutorStats').findOne({ _id: tutorId }),
   ])
 
   ensure(record && user, 404, 'Không tìm thấy hồ sơ gia sư.')
-  return toPublicTutorDetail(record, stats)
+  const settings = await collection('tutorDiscovery').findOne({ _id: tutorId }, { projection: { photo: 0 } })
+  return toPublicTutorDetail(withDiscovery(record, settings), stats)
 }

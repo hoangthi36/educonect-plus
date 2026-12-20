@@ -6,15 +6,29 @@ import { collection } from './domain.js'
 import { decodeCursor, encodeCursor, normalizeText } from './tutors.js'
 
 export const AUDIT_TARGET_TYPES = new Set([
+  'payment',
   'post',
   'report_policy',
   'moderation_case',
   'refund_request',
   'account',
   'verification',
+  'faq',
+  'support_ticket',
+  'review',
 ])
 
-const ADMIN_AUDIT_TYPES = new Set(['post', 'report_policy', 'moderation_case', 'refund_request'])
+const ADMIN_AUDIT_TYPES = new Set([
+  'payment',
+  'post',
+  'report_policy',
+  'moderation_case',
+  'refund_request',
+  'account',
+  'faq',
+  'support_ticket',
+  'review',
+])
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 const SENSITIVE_EXACT_KEYS = new Set([
   'cv',
@@ -210,7 +224,7 @@ export async function listAdminAudit(query = {}) {
   if (targetType === 'all' || targetType === 'account') {
     reads.push(
       collection('accountDecisions')
-        .find({})
+        .find({ action: { $exists: false } })
         .toArray()
         .then((docs) => docs.map((doc) => ({
           _id: `account:${String(doc._id)}`,

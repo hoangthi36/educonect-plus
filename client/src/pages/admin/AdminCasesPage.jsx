@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiRequest } from '../../features/auth/api.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
+import AdminReviewModerationPanel from './AdminReviewModerationPanel.jsx'
 
 const ROLE_TABS = [
   { key: 'tutor', label: 'Tố cáo gia sư' },
   { key: 'parent', label: 'Tố cáo phụ huynh' },
+  { key: 'reviews', label: 'Nhận xét công khai' },
 ]
 
 const STATUS_OPTIONS = [
@@ -85,6 +87,7 @@ function AdminCasesPage() {
     caseDoc: null,
     decisions: [],
     appeals: [],
+    evidenceFiles: [],
     impactPreview: null,
     reasonCatalog: null,
   })
@@ -101,8 +104,10 @@ function AdminCasesPage() {
   const [subTargetCaseId, setSubTargetCaseId] = useState('')
   const [subError, setSubError] = useState('')
 
+  const rawTab = searchParams.get('tab')
   const rawRole = searchParams.get('subjectRole')
   const subjectRole = rawRole === 'parent' ? 'parent' : 'tutor'
+  const activeTab = rawTab === 'reviews' ? 'reviews' : subjectRole
   const rawStatus = searchParams.get('status') || 'all'
   const statusFilter = STATUS_OPTIONS.some((o) => o.value === rawStatus) ? rawStatus : 'all'
   const primaryGroup = searchParams.get('primaryGroup') || 'all'
@@ -121,6 +126,7 @@ function AdminCasesPage() {
   })
 
   useEffect(() => {
+    if (activeTab === 'reviews') return undefined
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       setState((cur) => ({ ...cur, loading: true, error: '' }))
@@ -158,7 +164,7 @@ function AdminCasesPage() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [subjectRole, statusFilter, primaryGroup, reasonCodeFilter, queryText, reloadCount, user])
+  }, [activeTab, subjectRole, statusFilter, primaryGroup, reasonCodeFilter, queryText, reloadCount, user])
 
   const activeCatalogReasons = useMemo(
     () => (state.reasonCatalog?.[subjectRole]?.reasons || []).filter((r) => r.active !== false),
@@ -215,6 +221,7 @@ function AdminCasesPage() {
         caseDoc: doc,
         decisions: payload.decisions ?? [],
         appeals: payload.appeals ?? [],
+        evidenceFiles: payload.evidenceFiles ?? [],
         impactPreview: payload.impactPreview ?? null,
         reasonCatalog: payload.reasonCatalog ?? null,
       })
@@ -239,7 +246,11 @@ function AdminCasesPage() {
       impactPreview: null,
       reasonCatalog: null,
     })
-    updateParams({ subjectRole: nextRole, primaryGroup: 'all', reasonCode: '' })
+    if (nextRole === 'reviews') {
+      updateParams({ tab: 'reviews', primaryGroup: 'all', reasonCode: '' })
+      return
+    }
+    updateParams({ tab: '', subjectRole: nextRole, primaryGroup: 'all', reasonCode: '' })
   }
 
   const openCreateForm = (overrides = {}) => {
@@ -414,14 +425,14 @@ function AdminCasesPage() {
   return (
     <section className="admin-stack">
       <div className="admin-tabs-bar">
-        <div className="admin-tabs" role="tablist" aria-label="Vai trò bị phản ánh">
+        <div className="admin-tabs" role="tablist" aria-label="Quản lý vụ việc và nhận xét">
           {ROLE_TABS.map((tab) => (
             <button
               key={tab.key}
               type="button"
               role="tab"
-              aria-selected={subjectRole === tab.key}
-              className={`admin-tab${subjectRole === tab.key ? ' is-active' : ''}`}
+              aria-selected={activeTab === tab.key}
+              className={`admin-tab${activeTab === tab.key ? ' is-active' : ''}`}
               onClick={() => switchRoleTab(tab.key)}
             >
               {tab.label}
@@ -429,16 +440,20 @@ function AdminCasesPage() {
           ))}
         </div>
 
-        <button
-          type="button"
-          className="button button--primary"
-          disabled={busy}
-          onClick={() => openCreateForm()}
-        >
-          + Ghi nhận vụ việc
-        </button>
+        {activeTab !== 'reviews' ? (
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={busy}
+            onClick={() => openCreateForm()}
+          >
+            + Ghi nhận vụ việc
+          </button>
+        ) : null}
       </div>
 
+      {activeTab === 'reviews' ? <AdminReviewModerationPanel /> : (
+        <>
       {actionMessage ? (
         <p className={`form-message ${actionMessage.kind === 'error' ? 'form-message--error' : 'form-message--success'}`}>
           {actionMessage.text}
@@ -694,6 +709,29 @@ function AdminCasesPage() {
             <p>
               <strong>Bằng chứng tổng hợp:</strong> {detailCase.evidenceSummary || 'Chưa đính kèm'}
             </p>
+            {detailCase.replies?.map(reply => (
+              <p key={reply.requestId} style={{ overflowWrap: 'anywhere' }}>
+                <strong>Giải trình · {detailCase.items.find(item => item.itemId === reply.itemId)?.label}</strong>
+                {' · '}{new Date(reply.createdAt).toLocaleString('vi-VN')}<br />{reply.text}{' '}
+                {reply.fileId && <a className="text-link" href={'/api/reports/evidence/' + encodeURIComponent(reply.fileId)} target="_blank" rel="noreferrer">Chứng cứ đối chứng</a>}
+              </p>
+            ))}
+            {detailState.evidenceFiles?.length > 0 ? (
+              <div className="admin-actions-row">
+                <strong>Tệp chứng cứ:</strong>
+                {detailState.evidenceFiles.map((file, idx) => (
+                  <a
+                    key={file.id}
+                    className="button button--outline button--small"
+                    href={`/api/reports/evidence/${encodeURIComponent(file.id)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {file.filename || `Tệp #${idx + 1}`}
+                  </a>
+                ))}
+              </div>
+            ) : null}
             {detailCase.supplementNote ? (
               <p>
                 <strong>Yêu cầu bổ sung:</strong> {detailCase.supplementNote}
@@ -844,7 +882,7 @@ function AdminCasesPage() {
           ) : null}
 
           <div className="offers-table-wrap">
-            <table className="offers-table">
+            <table className="offers-table mobile-cards">
               <thead>
                 <tr>
                   <th>Mã mục</th>
@@ -858,25 +896,25 @@ function AdminCasesPage() {
                   const draft = itemDrafts[item.itemId] || { verdict: 'confirmed', reclassifiedCode: '' }
                   return (
                     <tr key={item.itemId}>
-                      <td>
+                      <td data-label="Mã mục">
                         <strong>{item.reasonCode}</strong>
                         <div><small className="muted">{item.groupLabel}</small></div>
                         {item.countsTowardK ? <div><small className="muted">Tính ngưỡng K</small></div> : null}
                         {item.mergedFromCaseId ? <div><small className="muted">Gộp từ {item.mergedFromCaseId}</small></div> : null}
                       </td>
-                      <td>
+                      <td data-label="Mô tả &amp; Bằng chứng">
                         <div><strong>{item.label}</strong></div>
                         <div>{item.description}</div>
                         <small className="muted">
                           Bằng chứng: {item.evidenceRef || 'Chưa đính kèm'} · Gợi ý: {item.evidenceRules || '—'}
                         </small>
                       </td>
-                      <td>
+                      <td data-label="Mức trừ / Hạn">
                         {item.isOther && !item.reclassifiedCode
                           ? '0đ (Khác)'
                           : `-${item.penaltyPoints}đ / ${item.durationDays} ngày`}
                       </td>
-                      <td>
+                      <td data-label="Kết luận mục">
                         {detailCase.status !== 'resolved' ? (
                           <div className="admin-policy-cell-stack">
                             <select
@@ -1073,7 +1111,7 @@ function AdminCasesPage() {
           </div>
         ) : (
           <div className="offers-table-wrap">
-            <table className="offers-table">
+            <table className="offers-table mobile-cards">
               <thead>
                 <tr>
                   <th>Mã vụ &amp; Thời điểm</th>
@@ -1086,21 +1124,21 @@ function AdminCasesPage() {
               <tbody>
                 {state.items.map((item) => (
                   <tr key={item._id}>
-                    <td>
+                    <td data-label="Mã vụ &amp; Thời điểm">
                       <strong>{item._id.slice(0, 8)}...</strong>
                       <div><small className="muted">{formatVnTime(item.createdAt)}</small></div>
                       {item.isAppeal ? <div><small className="muted">Khiếu nại vụ gốc</small></div> : null}
                       {item.mergedIntoCaseId ? <div><small className="muted">Gộp → {item.mergedIntoCaseId.slice(0, 8)}...</small></div> : null}
                     </td>
-                    <td>
+                    <td data-label="Đối tượng bị phản ánh">
                       <strong>{item.subjectName || item.subjectAccountId}</strong>
                       <div><small className="muted">{item.subjectAccountId}</small></div>
                     </td>
-                    <td>
+                    <td data-label="Lý do chính &amp; Nhóm">
                       <strong>{item.primaryReasonCode}</strong> · {item.primaryGroup}
                       <div><small className="muted">{item.summary}</small></div>
                     </td>
-                    <td>
+                    <td data-label="Trạng thái &amp; Kết luận">
                       <span className={`admin-badge admin-badge--${item.status}`}>
                         {STATUS_LABELS[item.status] || item.status}
                       </span>
@@ -1112,7 +1150,7 @@ function AdminCasesPage() {
                         </div>
                       ) : null}
                     </td>
-                    <td>
+                    <td data-label="Thao tác">
                       <button
                         type="button"
                         className="button button--outline button--small"
@@ -1128,6 +1166,8 @@ function AdminCasesPage() {
           </div>
         )}
       </article>
+        </>
+      )}
     </section>
   )
 }

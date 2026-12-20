@@ -487,7 +487,6 @@ function TutorsPage() {
                 <span className="empty-state__icon" aria-hidden="true">⌕</span>
                 <h2>Chưa có hồ sơ phù hợp</h2>
                 <p>Hãy bỏ bớt từng điều kiện hoặc mở rộng khu vực và mức học phí dự kiến.</p>
-                <ActiveFilterChips chips={chips} onRemove={removeChip} />
                 <button className="button button--primary" type="button" onClick={resetFilters}>
                   Đặt lại tất cả bộ lọc
                 </button>

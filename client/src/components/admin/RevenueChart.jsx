@@ -33,7 +33,7 @@ function RevenueChart({ revenue, rangeLabel, onSelectMonth }) {
       <div className="revenue-chart__scroll">
         <div
           className="revenue-bars"
-          style={{ gridTemplateColumns: `repeat(${Math.max(series.length, 1)}, minmax(42px, 1fr))` }}
+          style={{ '--months': Math.max(series.length, 1) }}
           role="list"
           aria-label="Biểu đồ doanh thu bán Token theo tháng"
         >
@@ -71,7 +71,7 @@ function RevenueChart({ revenue, rangeLabel, onSelectMonth }) {
       <details className="ranking-info revenue-table-details">
         <summary>Bảng số liệu thay thế</summary>
         <div className="offers-table-wrap">
-          <table className="offers-table">
+          <table className="offers-table mobile-cards">
             <thead>
               <tr>
                 <th>Tháng</th>
@@ -83,13 +83,13 @@ function RevenueChart({ revenue, rangeLabel, onSelectMonth }) {
             <tbody>
               {series.map((item) => (
                 <tr key={item.month}>
-                  <td>{item.label}</td>
-                  <td>{item.orderCount}</td>
-                  <td>{formatMoney(item.amount)}</td>
+                  <td data-label="Tháng">{item.label}</td>
+                  <td data-label="Số đơn thành công">{item.orderCount}</td>
+                  <td data-label="Doanh thu thuần (VNĐ)">{formatMoney(item.amount)}</td>
                   <td>
                     <button
                       type="button"
-                      className="text-link"
+                      className="button button--outline button--small"
                       onClick={() => onSelectMonth(item.month)}
                     >
                       Mở giao dịch

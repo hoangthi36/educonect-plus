@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import ReportModal from '../components/ReportModal.jsx'
 import { apiRequest } from '../features/auth/api.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
+import { useTutorAccess } from '../features/auth/useTutorAccess.js'
 import {
   POST_IMAGE_STATUS_LABELS,
   POST_STATUS_LABELS,
@@ -79,6 +81,7 @@ function formatError(error, fallback) {
 
 function PostsPage() {
   const { user, mutate, upload } = useAuth()
+  const restriction = useTutorAccess()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [reloadCount, setReloadCount] = useState(0)
@@ -87,6 +90,7 @@ function PostsPage() {
   const [editor, setEditor] = useState(null)
   const [editorError, setEditorError] = useState('')
   const [closingPost, setClosingPost] = useState(null)
+  const [reportPost, setReportPost] = useState(null)
   const loadMoreAbortRef = useRef(null)
 
   const canManageOwn = user?.role === 'parent' || user?.role === 'tutor'
@@ -459,6 +463,8 @@ function PostsPage() {
           <Link className="button button--primary" to="/admin/posts">
             Mở quản trị bài đăng
           </Link>
+        ) : restriction ? (
+          <Link className="button button--outline" to="/tutor/dashboard">{restriction}</Link>
         ) : (
           <button
             type="button"
@@ -857,7 +863,15 @@ function PostsPage() {
             <div className="post-grid">
               {state.items.map((post) => {
                 const isOwner = Boolean(user && String(user.id) === String(post.authorId))
-                const showConnect = canConnectFromPost(user, post)
+                const showConnect = !restriction && canConnectFromPost(user, post)
+                const canReport = Boolean(
+                  user
+                  && user.role !== 'admin'
+                  && !isOwner
+                  && post.status === 'published'
+                  && ((user.role === 'parent' && post.kind === 'tutor_promo')
+                    || (user.role === 'tutor' && post.kind === 'parent_need')),
+                )
                 const displayImages = tab === 'mine'
                   ? (post.images || [])
                   : (post.images || []).filter((img) => img.ocrStatus === 'clean')
@@ -959,6 +973,16 @@ function PostsPage() {
                           Gửi yêu cầu trao đổi
                         </button>
                       ) : null}
+                      {canReport ? (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          disabled={busy}
+                          onClick={() => setReportPost(post)}
+                        >
+                          Báo cáo
+                        </button>
+                      ) : null}
                     </div>
                   </article>
                 )
@@ -980,6 +1004,19 @@ function PostsPage() {
           </>
         )}
       </div>
+
+      {reportPost ? (
+        <ReportModal
+          contextType="post"
+          contextId={reportPost._id}
+          targetName={reportPost.authorName}
+          onClose={() => setReportPost(null)}
+          onSubmitted={() => {
+            setReportPost(null)
+            setActionMessage({ kind: 'success', text: 'Đã gửi phản ánh tới Admin xem xét.' })
+          }}
+        />
+      ) : null}
     </section>
   )
 }

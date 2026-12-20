@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import User from '../models/User.js'
 import { validationError } from '../utils/httpError.js'
-import { rolesOf } from '../utils/safeUser.js'
+import { activeRolesOf } from '../utils/safeUser.js'
 import { POST_KINDS, POST_STATUSES, assertAuthorEligible, validatePostFields } from './adminPosts.js'
 import { hasContact, sendRequest } from './connections.js'
 import { collection, ensure, transaction } from './domain.js'
@@ -177,7 +177,7 @@ async function loadEligibleAuthorIds(rows) {
 
   const [users, verifiedDocs, statsDocs] = await Promise.all([
     User.find({ _id: { $in: allIds }, accountStatus: 'active' })
-      .select('role otherProfile accountStatus tutorIncidents')
+      .select('role otherProfile accountStatus tutorIncidents deletedRoles')
       .lean(),
     tutorIds.length
       ? collection('verification').find({ _id: { $in: tutorIds }, status: 'verified' }, { projection: { _id: 1 } }).toArray()
@@ -193,7 +193,7 @@ async function loadEligibleAuthorIds(rows) {
 
   for (const user of users) {
     const uid = String(user._id)
-    const userRoles = rolesOf(user)
+    const userRoles = activeRolesOf(user)
     if (userRoles.includes('parent')) {
       eligibleParents.add(uid)
     }
@@ -564,6 +564,7 @@ export async function connectFromPost(req) {
   }
 
   return sendRequest({
+    sourcePostId: postId,
     authUser: req.authUser,
     activeRole: req.activeRole,
     body: {

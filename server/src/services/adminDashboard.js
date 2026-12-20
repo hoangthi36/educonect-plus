@@ -158,8 +158,11 @@ export function aggregateMonthlyRevenue(orders, rangeKeys) {
 
 async function aggregateClientUsers() {
   const hasOtherProfile = { $ne: [{ $ifNull: ['$otherProfile', null] }, null] }
-  const isParent = { $or: [{ $eq: ['$role', 'parent'] }, hasOtherProfile] }
-  const isTutor = { $or: [{ $eq: ['$role', 'tutor'] }, hasOtherProfile] }
+  const deletedRoles = { $ifNull: ['$deletedRoles', []] }
+  const parentNotDeleted = { $not: [{ $in: ['parent', deletedRoles] }] }
+  const tutorNotDeleted = { $not: [{ $in: ['tutor', deletedRoles] }] }
+  const isParent = { $and: [{ $or: [{ $eq: ['$role', 'parent'] }, hasOtherProfile] }, parentNotDeleted] }
+  const isTutor = { $and: [{ $or: [{ $eq: ['$role', 'tutor'] }, hasOtherProfile] }, tutorNotDeleted] }
   const isActive = { $eq: ['$accountStatus', 'active'] }
   const isLockedTutor = { $gte: [{ $size: { $ifNull: ['$tutorIncidents', []] } }, 4] }
 
@@ -168,7 +171,7 @@ async function aggregateClientUsers() {
     {
       $group: {
         _id: null,
-        uniqueClients: { $sum: 1 },
+        uniqueClients: { $sum: { $cond: [{ $or: [isParent, isTutor] }, 1, 0] } },
         parentTotal: { $sum: { $cond: [isParent, 1, 0] } },
         parentActive: { $sum: { $cond: [{ $and: [isParent, isActive] }, 1, 0] } },
         parentDisabled: { $sum: { $cond: [{ $and: [isParent, { $not: [isActive] }] }, 1, 0] } },
@@ -202,19 +205,79 @@ function toTimestamp(value) {
   return Number.isNaN(ms) ? Number.MAX_SAFE_INTEGER : ms
 }
 
+const OPEN_CASE_FILTER = {
+  $or: [
+    { status: { $in: ['open', 'pending', 'in_review', 'pending_supplement'] } },
+    { state: { $in: ['open', 'pending', 'in_review', 'pending_supplement'] } },
+  ],
+}
+const PENDING_POST_FILTER = {
+  deletedAt: null,
+  $or: [
+    { status: 'pending' },
+    { 'images.ocrStatus': { $in: ['pending_ocr', 'flagged', 'failed'] } },
+  ],
+}
+const PENDING_PAYMENT_FILTER = { status: { $in: ['review', 'reconciling'] } }
+const PENDING_REFUND_FILTER = { status: { $in: ['pending', 'pending_execution'] } }
+const OPEN_SUPPORT_FILTER = { status: { $in: ['open', 'in_progress'] } }
+
+export async function getAdminQueueBadges(user = {}) {
+  const perms = new Set(Array.isArray(user.adminPermissions) ? user.adminPermissions : [])
+  const tasks = []
+  const badges = {}
+
+  if (perms.has('verification')) {
+    tasks.push(
+      collection('verification')
+        .countDocuments({ status: 'pending' })
+        .then((n) => { badges.verifications = n }),
+    )
+  }
+  if (perms.has('posts')) {
+    tasks.push(
+      collection('posts')
+        .countDocuments(PENDING_POST_FILTER)
+        .then((n) => { badges.posts = n }),
+    )
+  }
+  if (perms.has('tokens')) {
+    tasks.push(
+      collection('payments')
+        .countDocuments(PENDING_PAYMENT_FILTER)
+        .then((n) => { badges.tokens = n }),
+    )
+  }
+  if (perms.has('refunds')) {
+    tasks.push(
+      collection('refundRequests')
+        .countDocuments(PENDING_REFUND_FILTER)
+        .then((n) => { badges.refunds = n }),
+    )
+  }
+  if (perms.has('cases')) {
+    tasks.push(
+      collection('moderationCases')
+        .countDocuments(OPEN_CASE_FILTER)
+        .then((n) => { badges.cases = n }),
+    )
+  }
+  if (perms.has('support')) {
+    tasks.push(
+      collection('supportTickets')
+        .countDocuments(OPEN_SUPPORT_FILTER)
+        .then((n) => { badges.support = n }),
+    )
+  }
+
+  await Promise.all(tasks)
+  return { badges }
+}
+
 export async function getAdminDashboard(query = {}, user = {}) {
   const range = buildMonthRange(query)
   const snapshotAt = new Date().toISOString()
   const perms = new Set(Array.isArray(user.adminPermissions) ? user.adminPermissions : [])
-
-  const openCaseFilter = {
-    $or: [
-      { status: { $in: ['open', 'pending', 'in_review', 'pending_supplement'] } },
-      { state: { $in: ['open', 'pending', 'in_review', 'pending_supplement'] } },
-    ],
-  }
-  const pendingPaymentFilter = { status: { $in: ['review', 'reconciling'] } }
-  const pendingRefundFilter = { status: { $in: ['pending', 'pending_execution'] } }
 
   const [
     users,
@@ -223,6 +286,7 @@ export async function getAdminDashboard(query = {}, user = {}) {
     pendingPosts,
     pendingPayments,
     pendingRefunds,
+    openSupportTickets,
     confirmedInPeriod,
     activeClasses,
     endedInPeriod,
@@ -231,10 +295,11 @@ export async function getAdminDashboard(query = {}, user = {}) {
   ] = await Promise.all([
     aggregateClientUsers(),
     collection('verification').countDocuments({ status: 'pending' }),
-    collection('moderationCases').countDocuments(openCaseFilter),
-    collection('posts').countDocuments({ status: 'pending' }),
-    collection('payments').countDocuments(pendingPaymentFilter),
-    collection('refundRequests').countDocuments(pendingRefundFilter),
+    collection('moderationCases').countDocuments(OPEN_CASE_FILTER),
+    collection('posts').countDocuments(PENDING_POST_FILTER),
+    collection('payments').countDocuments(PENDING_PAYMENT_FILTER),
+    collection('refundRequests').countDocuments(PENDING_REFUND_FILTER),
+    collection('supportTickets').countDocuments(OPEN_SUPPORT_FILTER),
     collection('teachingRecords').countDocuments({ confirmedAt: { $gte: range.start, $lt: range.end } }),
     collection('teachingRecords').countDocuments({ status: 'active' }),
     collection('teachingRecords').countDocuments({ status: 'ended', endedAt: { $gte: range.start, $lt: range.end } }),
@@ -261,8 +326,8 @@ export async function getAdminDashboard(query = {}, user = {}) {
           type: 'verification',
           typeLabel: 'Hồ sơ gia sư',
           title: doc.name || String(doc._id),
-          status: 'Chờ duyệt',
-          assignee: null,
+          status: doc.assigneeId ? 'Đang xử lý' : 'Chờ duyệt',
+          assignee: doc.assigneeId ?? null,
           nextAction: 'Xét duyệt',
           createdAt: doc.submittedAt ?? doc.createdAt ?? null,
           to: '/admin/verifications',
@@ -272,7 +337,7 @@ export async function getAdminDashboard(query = {}, user = {}) {
   if (perms.has('tokens')) {
     queueReads.push(
       collection('payments')
-        .find(pendingPaymentFilter)
+        .find(PENDING_PAYMENT_FILTER)
         .sort({ createdAt: 1 })
         .limit(5)
         .toArray()
@@ -292,7 +357,7 @@ export async function getAdminDashboard(query = {}, user = {}) {
   if (perms.has('cases')) {
     queueReads.push(
       collection('moderationCases')
-        .find(openCaseFilter)
+        .find(OPEN_CASE_FILTER)
         .sort({ createdAt: 1 })
         .limit(5)
         .toArray()
@@ -312,7 +377,7 @@ export async function getAdminDashboard(query = {}, user = {}) {
   if (perms.has('posts')) {
     queueReads.push(
       collection('posts')
-        .find({ status: 'pending' })
+        .find(PENDING_POST_FILTER)
         .sort({ createdAt: 1 })
         .limit(5)
         .toArray()
@@ -321,18 +386,18 @@ export async function getAdminDashboard(query = {}, user = {}) {
           type: 'post',
           typeLabel: 'Bài đăng',
           title: doc.title || String(doc._id),
-          status: 'Chờ duyệt',
+          status: doc.status === 'pending' ? 'Chờ duyệt' : 'Ảnh chờ OCR',
           assignee: null,
-          nextAction: 'Duyệt bài',
+          nextAction: doc.status === 'pending' ? 'Duyệt bài' : 'Duyệt ảnh',
           createdAt: doc.createdAt ?? null,
-          to: '/admin/posts',
+          to: doc.status === 'pending' ? '/admin/posts' : '/admin/posts?status=pending_images',
         }))),
     )
   }
   if (perms.has('refunds')) {
     queueReads.push(
       collection('refundRequests')
-        .find(pendingRefundFilter)
+        .find(PENDING_REFUND_FILTER)
         .sort({ createdAt: 1 })
         .limit(5)
         .toArray()
@@ -346,6 +411,26 @@ export async function getAdminDashboard(query = {}, user = {}) {
           nextAction: 'Xem xét hoàn',
           createdAt: doc.createdAt ?? null,
           to: '/admin/refunds',
+        }))),
+    )
+  }
+  if (perms.has('support')) {
+    queueReads.push(
+      collection('supportTickets')
+        .find(OPEN_SUPPORT_FILTER)
+        .sort({ createdAt: 1 })
+        .limit(5)
+        .toArray()
+        .then((docs) => docs.map((doc) => ({
+          id: String(doc._id),
+          type: 'support',
+          typeLabel: 'Hỗ trợ',
+          title: doc.subject || String(doc._id),
+          status: doc.status === 'in_progress' ? 'Đang xử lý' : 'Mới',
+          assignee: doc.assigneeId ?? null,
+          nextAction: 'Xử lý hỗ trợ',
+          createdAt: doc.createdAt ?? null,
+          to: '/admin/support',
         }))),
     )
   }
@@ -397,6 +482,7 @@ export async function getAdminDashboard(query = {}, user = {}) {
       pendingPosts,
       pendingPayments,
       pendingRefunds,
+      openSupportTickets,
     },
     revenue,
     queues,

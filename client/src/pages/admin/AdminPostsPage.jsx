@@ -390,7 +390,7 @@ function AdminPostsPage() {
         </div>
         <button
           type="button"
-          className="button button--primary button--small"
+          className="button button--primary"
           onClick={() => {
             setEditorError('')
             setEditor(emptyDraft(kind))
@@ -746,11 +746,11 @@ function AdminPostsPage() {
         ) : state.loading ? (
           <p role="status">Đang tải danh sách bài đăng…</p>
         ) : state.items.length === 0 ? (
-          <p>Chưa có bài đăng nào khớp bộ lọc.</p>
+          <p className="empty-state">Chưa có bài đăng nào khớp bộ lọc.</p>
         ) : (
           <>
             <div className="offers-table-wrap">
-              <table className="offers-table">
+              <table className="offers-table mobile-cards">
                 <thead>
                   <tr>
                     <th>Tiêu đề</th>
@@ -766,13 +766,13 @@ function AdminPostsPage() {
                 <tbody>
                   {state.items.map((post) => (
                     <tr key={post._id}>
-                      <td>
+                      <td data-label="Tiêu đề">
                         <strong>{post.title}</strong>
                       </td>
-                      <td>{post.subject} · {post.level}</td>
-                      <td>{post.location}</td>
-                      <td>{post.authorName}</td>
-                      <td>
+                      <td data-label="Môn / Lớp">{post.subject} · {post.level}</td>
+                      <td data-label="Khu vực">{post.location}</td>
+                      <td data-label="Tác giả">{post.authorName}</td>
+                      <td data-label="Trạng thái">
                         <span className="admin-badge">
                           {post.deletedAt ? 'Đã xóa mềm' : (STATUS_LABELS[post.status] || post.status)}
                         </span>
@@ -782,9 +782,9 @@ function AdminPostsPage() {
                           </div>
                         ) : null}
                       </td>
-                      <td>{post.firstPublishedAt ? new Date(post.firstPublishedAt).toLocaleDateString('vi-VN') : '—'}</td>
-                      <td>v{post.version}</td>
-                      <td>
+                      <td data-label="Công khai đầu">{post.firstPublishedAt ? new Date(post.firstPublishedAt).toLocaleDateString('vi-VN') : '—'}</td>
+                      <td data-label="Phiên bản">v{post.version}</td>
+                      <td data-label="Thao tác">
                         <div className="admin-actions-row">
                           {post.deletedAt ? (
                             <button

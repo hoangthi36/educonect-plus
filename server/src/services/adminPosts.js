@@ -128,7 +128,10 @@ export async function assertAuthorEligible(authorId, kind, session) {
 
   const user = await User.findById(id).session(session ?? null)
   ensure(
-    user && user.accountStatus === 'active' && rolesOf(user).includes('parent'),
+    user
+      && user.accountStatus === 'active'
+      && rolesOf(user).includes('parent')
+      && !user.deletedRoles?.includes('parent'),
     400,
     'Tác giả phải là tài khoản phụ huynh đang hoạt động.',
   )

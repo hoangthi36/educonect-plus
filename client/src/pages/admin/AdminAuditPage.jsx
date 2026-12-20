@@ -5,7 +5,11 @@ import { useAuth } from '../../features/auth/AuthContext.jsx'
 
 const TARGET_TYPE_OPTIONS = [
   { value: 'all', label: 'Tất cả đối tượng' },
+  { value: 'faq', label: 'Câu hỏi thường gặp' },
+  { value: 'support_ticket', label: 'Yêu cầu hỗ trợ' },
+  { value: 'payment', label: 'Thanh toán Token' },
   { value: 'post', label: 'Bài đăng' },
+  { value: 'review', label: 'Nhận xét công khai' },
   { value: 'report_policy', label: 'Cấu hình tố cáo' },
   { value: 'moderation_case', label: 'Vụ việc & khiếu nại' },
   { value: 'refund_request', label: 'Bồi hoàn Token' },
@@ -14,7 +18,11 @@ const TARGET_TYPE_OPTIONS = [
 ]
 
 const TARGET_TYPE_LABELS = Object.freeze({
+  faq: 'Câu hỏi thường gặp',
+  support_ticket: 'Yêu cầu hỗ trợ',
+  payment: 'Thanh toán Token',
   post: 'Bài đăng',
+  review: 'Nhận xét',
   report_policy: 'Cấu hình tố cáo',
   moderation_case: 'Vụ việc',
   refund_request: 'Bồi hoàn',
@@ -315,7 +323,7 @@ function AdminAuditPage() {
           </div>
         ) : (
           <div className="offers-table-wrap">
-            <table className="offers-table">
+            <table className="offers-table mobile-cards">
               <thead>
                 <tr>
                   <th>Thời điểm</th>
@@ -329,34 +337,34 @@ function AdminAuditPage() {
               <tbody>
                 {state.items.map((item) => (
                   <tr key={item._id}>
-                    <td>
+                    <td data-label="Thời điểm">
                       <small>{formatVnTime(item.createdAt)}</small>
                       <div><small className="muted">{item.source}</small></div>
                     </td>
-                    <td>
+                    <td data-label="Người thực hiện">
                       <strong>{item.actorName || 'Quản trị viên'}</strong>
                       <div><small className="muted">{item.actorId}</small></div>
                     </td>
-                    <td>
+                    <td data-label="Đối tượng">
                       <span className="admin-badge">
                         {TARGET_TYPE_LABELS[item.targetType] || item.targetType}
                       </span>
                       <div><small className="muted">{item.targetId}</small></div>
                     </td>
-                    <td>
+                    <td data-label="Thao tác &amp; Mã liên kết">
                       <code>{item.action}</code>
                       {item.referenceId ? (
                         <div><small className="muted">Liên kết: {item.referenceId}</small></div>
                       ) : null}
                     </td>
-                    <td>{item.reason || '—'}</td>
-                    <td>
+                    <td data-label="Lý do">{item.reason || '—'}</td>
+                    <td data-label="Chi tiết">
                       <button
                         type="button"
                         className="button button--outline button--small"
                         onClick={() => setSelected(item)}
                       >
-                        Xem before/after
+                        Xem thay đổi
                       </button>
                     </td>
                   </tr>

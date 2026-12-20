@@ -1,3 +1,4 @@
+import { saveQuestion } from '../services/helpdesk.js'
 import { randomUUID } from 'node:crypto'
 import { isObjectIdOrHexString } from 'mongoose'
 import { requirePermission } from '../middleware/auth.js'
@@ -9,7 +10,7 @@ import User from '../models/User.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
 import { listAdminAudit } from '../services/adminAudit.js'
-import { getAdminDashboard } from '../services/adminDashboard.js'
+import { getAdminDashboard, getAdminQueueBadges } from '../services/adminDashboard.js'
 import {
   createAdminPost,
   getAdminPost,
@@ -47,6 +48,17 @@ import {
   listAdminRefunds,
   rejectRefundRequest,
 } from '../services/adminRefunds.js'
+import { getAdminConnection, listAdminConnections } from '../services/adminConnections.js'
+import { getTutorRankingView, recalculateTutorStats } from '../services/ranking.js'
+import { listAdminReviews, moderateAdminReview } from '../services/reviews.js'
+import {
+  assignAdminSupportTicket,
+  createAdminSupportTicket,
+  escalateAdminSupportTicket,
+  getAdminSupportTicket,
+  listAdminSupportTickets,
+  replyAdminSupportTicket,
+} from '../services/adminSupport.js'
 
 export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
   const router = Router()
@@ -70,6 +82,10 @@ export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
 
   router.get('/dashboard', asyncHandler(async (req, res) => {
     res.json(await getAdminDashboard(req.query, req.authUser))
+  }))
+
+  router.get('/badges', asyncHandler(async (req, res) => {
+    res.json(await getAdminQueueBadges(req.authUser))
   }))
 
   const accounts = requirePermission('accounts')
@@ -105,6 +121,17 @@ export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
     })
     res.json(result)
   })
+
+  router.get('/tutors/:id/ranking', accounts, asyncHandler(async (req, res) => {
+    res.json(await getTutorRankingView(req.params.id, { includeHistory: true, requireUser: true }))
+  }))
+  router.post('/tutors/:id/recalculate-ranking', accounts, protect, asyncHandler(async (req, res) => {
+    const targetId = String(req.params.id || '').trim()
+    ensure(isObjectIdOrHexString(targetId), 404, 'Không tìm thấy gia sư.')
+    const target = await User.findById(targetId).select('_id role').lean()
+    ensure(target && target.role !== 'admin', 404, 'Không tìm thấy tài khoản gia sư.')
+    res.json(await recalculateTutorStats(targetId, { trigger: 'admin_manual' }))
+  }))
 
   const posts = requirePermission('posts')
   router.get('/posts', posts, asyncHandler(async (req, res) => {
@@ -180,6 +207,12 @@ export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
   router.post('/cases/:id/merge', cases, protect, asyncHandler(async (req, res) => {
     res.json(await mergeDuplicateCase(req.params.id, req.body, req.authUser))
   }))
+  router.get('/reviews', cases, asyncHandler(async (req, res) => {
+    res.json(await listAdminReviews(req.query))
+  }))
+  router.post('/reviews/:id/moderate', cases, protect, asyncHandler(async (req, res) => {
+    res.json(await moderateAdminReview(req.params.id, req.body, req.authUser))
+  }))
 
   const refunds = requirePermission('refunds')
   router.get('/refunds', refunds, asyncHandler(async (req, res) => {
@@ -204,6 +237,37 @@ export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
   const audit = requirePermission('audit')
   router.get('/audit', audit, asyncHandler(async (req, res) => {
     res.json(await listAdminAudit(req.query))
+  }))
+
+  const connections = requirePermission('connections')
+  router.get('/connections', connections, asyncHandler(async (req, res) => {
+    res.json(await listAdminConnections(req.query))
+  }))
+  router.get('/connections/:id', connections, asyncHandler(async (req, res) => {
+    res.json(await getAdminConnection(req.params.id, req.authUser))
+  }))
+
+  const support = requirePermission('support')
+  router.post('/faq', support, protect, asyncHandler(async (req, res) => {
+    res.json(await saveQuestion(req.body, req.authUser.id))
+  }))
+  router.get('/support', support, asyncHandler(async (req, res) => {
+    res.json(await listAdminSupportTickets(req.query, req.authUser))
+  }))
+  router.get('/support/:id', support, asyncHandler(async (req, res) => {
+    res.json(await getAdminSupportTicket(req.params.id))
+  }))
+  router.post('/support', support, protect, asyncHandler(async (req, res) => {
+    res.status(201).json(await createAdminSupportTicket(req.body, req.authUser))
+  }))
+  router.post('/support/:id/assign', support, protect, asyncHandler(async (req, res) => {
+    res.json(await assignAdminSupportTicket(req.params.id, req.body, req.authUser))
+  }))
+  router.post('/support/:id/reply', support, protect, asyncHandler(async (req, res) => {
+    res.json(await replyAdminSupportTicket(req.params.id, req.body, req.authUser))
+  }))
+  router.post('/support/:id/escalate', support, protect, asyncHandler(async (req, res) => {
+    res.json(await escalateAdminSupportTicket(req.params.id, req.body, req.authUser))
   }))
 
   return router

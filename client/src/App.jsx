@@ -14,21 +14,12 @@ import PostsPage from './pages/PostsPage.jsx'
 import RealDashboardPage from './pages/RealDashboardPage.jsx'
 import RecoveryPage from './pages/RecoveryPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
-import StatusPage from './pages/StatusPage.jsx'
+import SupportPage from './pages/SupportPage.jsx'
 import TutorCreditsPage from './pages/TutorCreditsPage.jsx'
 import TutorProfilePage from './pages/TutorProfilePage.jsx'
 import TutorsPage from './pages/TutorsPage.jsx'
 import './styles/admin.css'
 import './styles/connections.css'
-
-const pendingPages = {
-  support: {
-    eyebrow: 'Đang xây dựng',
-    title: 'Trung tâm hỗ trợ đang được chuẩn bị',
-    description:
-      'Các chính sách chưa chốt sẽ không được hiển thị như cam kết. Nội dung hỗ trợ sẽ được cập nhật ở mốc phù hợp.',
-  },
-}
 
 function App() {
   return (
@@ -65,7 +56,7 @@ function App() {
         <Route path="recovery" element={<RecoveryPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
-        <Route path="support" element={<StatusPage {...pendingPages.support} />} />
+        <Route path="support" element={<SupportPage />} />
         <Route path="connections" element={<RequireAuth roles={['parent', 'tutor']}><ConnectionsPage /></RequireAuth>} />
         <Route path="account/profile" element={<RequireAuth><AccountProfilePage /></RequireAuth>} />
         <Route path="parent/dashboard" element={<RequireAuth roles={['parent']}><RealDashboardPage role="parent" /></RequireAuth>} />

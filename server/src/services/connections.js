@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { isObjectIdOrHexString } from 'mongoose'
 import User from '../models/User.js'
-import { rolesOf } from '../utils/safeUser.js'
-import { collection, ensure, requiredText, transaction, scheduleRankRefresh, notify } from './domain.js'
+import { activeRolesOf } from '../utils/safeUser.js'
+import { afterCommit, collection, ensure, requiredText, transaction, scheduleRankRefresh, notify } from './domain.js'
 import { postTokens } from './tokens.js'
 import { verifiedTutor } from './verification.js'
 
@@ -30,9 +30,9 @@ export async function getConnection(req, session) {
   return record
 }
 
-async function checkPair(pair, session) {
+export async function checkPair(pair, session) {
   const parent = await User.findById(pair.parentId).session(session)
-  ensure(parent?.accountStatus === 'active' && rolesOf(parent).includes('parent'), 404, 'Hồ sơ không khả dụng.')
+  ensure(parent?.accountStatus === 'active' && activeRolesOf(parent).includes('parent'), 404, 'Hồ sơ không khả dụng.')
   ensure(await verifiedTutor(pair.tutorId, session), 403, 'Chưa đủ quyền mở kết nối. Kiểm tra xác minh gia sư.')
 }
 
@@ -50,15 +50,24 @@ export function sendRequest(req) {
     const receipts = collection('connectionRequests')
     const old = await receipts.findOne({ _id: keyId }, { session })
     if (old) {
-      ensure(old.pairKey === key)
+      ensure(old.pairKey === key && old.sourcePostId === req.sourcePostId)
       return requests.findOne({ _id: old.connectionId }, { session })
     }
     const id = randomUUID()
-    await receipts.insertOne({ _id: keyId, pairKey: key, connectionId: id }, { session })
+    // Only the post controller supplies this property, never the request body.
+    const source = req.sourcePostId ? { sourcePostId: req.sourcePostId } : {}
+    if (source.sourcePostId) {
+      const post = await collection('posts').findOne({
+        _id: source.sourcePostId, authorId: target, status: 'published', deletedAt: null,
+      }, { session, projection: { _id: 1 } })
+      ensure(post, 409, 'Bài đăng không còn công khai.')
+    }
+    await receipts.insertOne({ _id: keyId, pairKey: key, connectionId: id, ...source }, { session })
     await checkPair(pair, session)
-    const record = { _id: id, ...pair, pairKey: key, senderId, status: 'pending', version: 0, createdAt: new Date() }
+    const record = { _id: id, ...source, ...pair, pairKey: key, senderId, status: 'pending', version: 0, createdAt: new Date() }
     await collection('activePairs').insertOne({ _id: key, connectionId: id }, { session })
     await requests.insertOne(record, { session })
+    afterCommit(session, 'connection:changed', record)
     return record
   })
 }
@@ -82,6 +91,7 @@ export function transition(req) {
       } else next.status = 'declined'
     } else {
       ensure(c.status === 'chat')
+      if (action !== 'close') await checkPair(c, session)
       if (action === 'close') {
         await posting('release')
         next.status = 'closed'
@@ -112,6 +122,8 @@ export function transition(req) {
     const updated = await collection('connections').findOneAndUpdate({ _id: c._id, version },
       { $set: next }, { session, returnDocument: 'after' })
     ensure(updated)
+    afterCommit(session, ['propose', 'revise'].includes(action) ? 'proposal:changed' : 'connection:changed', updated)
+    if (action === 'confirm') afterCommit(session, 'teaching:changed', updated)
     await notify('connection:' + c._id + ':' + next.version, other, action, c._id, session, other === c.tutorId ? 'tutor' : 'parent')
     return updated
   })
