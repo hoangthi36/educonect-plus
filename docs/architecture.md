@@ -4,7 +4,7 @@
 
 ## Kiến trúc mục tiêu 18/12/2026
 
-React + Vite và React Router có ba nhánh PublicLayout, ClientLayout theo vai trò và AdminLayout độc lập. Giữ npm workspaces, Node 22, Express, Mongoose, MongoDB và phiên máy chủ. Theo bàn giao, UC2 đang polling. Phải thay bằng [Socket.IO](modules/connections.md). Kiểm kê mã local trước khi triển khai.
+React + Vite và React Router có ba nhánh PublicLayout, ClientLayout theo vai trò và AdminLayout độc lập. Giữ npm workspaces, Node 22, Express, Mongoose, MongoDB và phiên máy chủ. UC2 trên Node dùng [Socket.IO](modules/connections.md). Kiểm kê mã local trước khi triển khai.
 
 ~~~mermaid
 flowchart TD
@@ -17,7 +17,7 @@ flowchart TD
   B -->|Sau commit| IO
 ~~~
 
-Gắn Socket.IO vào cùng HTTP server chạy lâu dài trong server/src/server.js. Dùng chung session middleware và kho phiên với Express. Dev cấu hình Vite proxy /socket.io với ws=true trước SPA fallback. Giữ /api. Nếu chuyển tiếp cùng origin, không làm sai Origin thực của trình duyệt. Production ưu tiên một Node phục vụ cả client/dist, API và wss qua HTTPS. Nếu tách hosting frontend, định tuyến /socket.io tới dịch vụ hỗ trợ Upgrade, kiểm chứng cookie, Origin, TLS, timeout và phiên dùng chung. Không coi rewrite REST đã bảo đảm WebSocket. Nếu nhiều instance, cần adapter liên tiến trình và chuyển sự kiện từ mọi tiến trình ghi tới gateway. Khôi phục từ MongoDB khi mất sự kiện.
+server/src/realtime.js gắn Socket.IO vào cùng HTTP server chạy lâu dài trong server/src/server.js. Dùng chung session middleware và kho phiên với Express. Dev cấu hình Vite proxy /socket.io với ws=true trước SPA fallback. Giữ /api. Nếu chuyển tiếp cùng origin, không làm sai Origin thực của trình duyệt. Production ưu tiên một Node phục vụ cả client/dist, API và wss qua HTTPS. Nếu tách hosting frontend, định tuyến /socket.io tới dịch vụ hỗ trợ Upgrade, kiểm chứng cookie, Origin, TLS, timeout và phiên dùng chung. Không coi rewrite REST đã bảo đảm WebSocket. Nếu nhiều instance, cần adapter liên tiến trình và chuyển sự kiện từ mọi tiến trình ghi tới gateway. Khôi phục từ MongoDB khi mất sự kiện.
 
 Tách cache theo accountId và vai trò, dọn khi đổi phiên. Mỗi component nghiệp vụ phải truy được về API, quyền và dữ liệu lưu. Admin tổng hợp ở backend, phân trang, chiếu trường theo quyền. Không tải toàn bộ người dùng về trình duyệt để tính dashboard. Xem [Admin](modules/admin.md).
 

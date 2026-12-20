@@ -1,3 +1,6 @@
+import { Report } from '../features/Reports.jsx'
+import { useAuth } from '../features/auth/AuthContext.jsx'
+import { Connect } from './PostsPage.jsx'
 import Resource from '../components/Resource.jsx'
 import { Link, useParams } from 'react-router-dom'
 
@@ -9,12 +12,13 @@ function TutorProfilePage() {
 }
 
 function Profile({ tutor }) {
+  const {user}=useAuth()
 
   return (
     <section className="profile-page">
       <div className="container">
         <nav className="breadcrumbs" aria-label="Đường dẫn trang">
-          <Link to="/tutors">Tìm gia sư</Link>
+          {user?.role==='tutor'?<Link to="/posts">Nhu cầu học</Link>:<Link to="/tutors">Tìm gia sư</Link>}
           <span aria-hidden="true">/</span>
           <span>{tutor.name}</span>
         </nav>
@@ -49,6 +53,8 @@ function Profile({ tutor }) {
               <div className="tag-list tag-list--large">
                 {tutor.subjects.map((subject) => <span key={subject}>{subject}</span>)}
               </div>
+              <h2>Bảng giá mỗi buổi</h2>
+              {tutor.offers.map((o,i)=><p key={i}>{o.subject} · {o.level} · {formatVnd(o.fee)} / {o.minutes} phút · {o.availability}</p>)}
               <h2>Khung thời gian tham khảo</h2>
               <div className="availability-list">
                 {tutor.availability.map((slot) => <span key={slot}>{slot}</span>)}
@@ -63,10 +69,8 @@ function Profile({ tutor }) {
               <strong>{formatVnd(tutor.rate)} <small>/buổi</small></strong>
               <p className="profile-session-duration">Thời lượng mỗi buổi: <strong>{tutor.durationMinutes} phút</strong></p>
               <p>Học phí mỗi buổi do hai bên tự thỏa thuận. Phụ huynh không đặt cọc qua nền tảng.</p>
-              <Link className="button button--primary" to="/login">
-                Đăng nhập phụ huynh để kết nối
-              </Link>
-              <small>Cần tài khoản phụ huynh để tiếp tục vào luồng được bảo vệ.</small>
+              {user?.role==='parent'&&user.id!==tutor.id&&<Report record={{_id:'profile:'+tutor.id}}/>}
+              <Connect targetId={tutor.id} role="tutor"/>
             </div>
 
             <div className="privacy-card">

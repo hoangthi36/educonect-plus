@@ -3,6 +3,19 @@ import User from '../models/User.js'
 import { HttpError } from '../utils/httpError.js'
 import { asyncHandler } from './asyncHandler.js'
 
+// A role lock still allows the owner to review and contest existing decisions.
+// These endpoints also check the active role, ownership and (for writes) CSRF.
+function allowedDuringTutorLock(req) {
+  const path = req.originalUrl.split('?')[0]
+  if (req.method === 'GET') {
+    return ['/api/auth/me', '/api/support', '/api/reports', '/api/tokens', '/api/teaching/notifications'].includes(path)
+  }
+  if (req.method !== 'POST') return false
+  if (path === '/api/me/profile/switch' || path === '/api/support') return true
+  if (/^\/api\/reports\/[^/]+\/supplement$/.test(path)) return true
+  return /^\/api\/reports\/[^/]+\/respond$/.test(path) && ['appeal', 'respond', 'supplement'].includes(req.body?.action)
+}
+
 export const requireAuth = asyncHandler(async (req, _res, next) => {
   if (!req.session?.userId) {
     throw new HttpError(401, 'AUTH_REQUIRED', 'Bạn cần đăng nhập để tiếp tục.')
@@ -23,7 +36,7 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
   if (req.get('x-active-role') && req.get('x-active-role') !== req.activeRole) {
     throw new HttpError(409, 'ROLE_CHANGED', 'Vai trò đã thay đổi. Hãy tải lại trang.')
   }
-  if (req.activeRole === 'tutor' && user.tutorIncidents.length >= 4 && !['/api/auth/me', '/api/me/profile/switch'].includes(req.originalUrl.split('?')[0])) {
+  if (req.activeRole === 'tutor' && user.tutorIncidents.length >= 4 && !allowedDuringTutorLock(req)) {
     throw new HttpError(403, 'TUTOR_LOCKED', 'Vai trò gia sư bị khóa theo kết luận vi phạm.')
   }
   req.authUser = user

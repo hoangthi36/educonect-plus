@@ -7,7 +7,7 @@ import { createLoginLimiter, createRegisterLimiter } from '../middleware/rateLim
 import { issueCsrfToken } from '../middleware/security.js'
 import { HttpError } from '../utils/httpError.js'
 import { hashPassword, verifyPassword } from '../utils/password.js'
-import { toSafeUser } from '../utils/safeUser.js'
+import { rolesOf, toSafeUser } from '../utils/safeUser.js'
 import { normalizeEmail, validateLogin, validateRegistration } from '../utils/validation.js'
 
 function regenerateSession(req) {
@@ -91,16 +91,17 @@ export function createAuthRouter({ config, mutationProtection, deliverReset }) {
     const user = await User.findOne({ emailNormalized: input.email }).select('+passwordHash')
     const matches = user ? await verifyPassword(user.passwordHash, input.password) : false
 
-    if (!matches || user.accountStatus !== 'active') {
+    if (!matches || user.accountStatus !== 'active' || !rolesOf(user).length || (req.get('x-admin-login')==='1' && user.role!=='admin')) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.')
     }
 
     await regenerateSession(req)
     req.session.userId = user.id
+    req.session.activeRole=rolesOf(user)[0]
     req.session.version = user.sessionVersion
     await saveSession(req)
 
-    res.json({ user: toSafeUser(user) })
+    res.json({ user: toSafeUser(user,req.session.activeRole) })
   }))
 
   router.get('/me', requireAuth, (req, res) => {
@@ -108,7 +109,9 @@ export function createAuthRouter({ config, mutationProtection, deliverReset }) {
   })
 
   router.post('/logout', mutationProtection, asyncHandler(async (req, res) => {
+    const sid=req.sessionID
     await destroySession(req)
+    req.app.locals.realtime?.revoke(null,sid)
     res.clearCookie(config.sessionCookieName, {
       httpOnly: true,
       sameSite: 'lax',

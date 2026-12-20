@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { collection } from '../services/domain.js'
-import { participant } from '../services/connections.js'
+import { getConnection, participant } from '../services/connections.js'
 import { endTeaching, submitFinal } from '../services/teaching.js'
 
 export function teachingRouter(protect) {
@@ -18,7 +18,11 @@ export function teachingRouter(protect) {
     }).sort({ createdAt: -1 }).toArray()
     res.json({ items })
   })
-  router.post('/:id/end', protect, async (req, res) => res.json(await endTeaching(req)))
+  router.post('/:id/end', protect, async (req,res)=>{
+    const result=await endTeaching(req)
+    if(req.app.locals.realtime)req.app.locals.realtime.change(await getConnection(req),'teaching:changed')
+    res.json(result)
+  })
   router.post('/:id/final', requireRole('parent'), protect, async (req, res) => {
     await submitFinal(req)
     res.status(204).end()

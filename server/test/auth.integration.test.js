@@ -249,6 +249,7 @@ test('tutor sai quyền admin; admin CLI-style có quyền summary', async () =>
     emailNormalized: 'admin@example.com',
     passwordHash: await hashPassword(PASSWORD),
     role: 'admin',
+    adminPermissions: ['accounts'],
   })
   const adminAgent = request.agent(app)
   await login(adminAgent, 'admin@example.com')

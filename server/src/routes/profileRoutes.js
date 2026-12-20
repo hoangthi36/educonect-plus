@@ -46,6 +46,7 @@ export function createProfileRouter({ mutationProtection }) {
     if (!rolesOf(req.authUser).includes(role)) throw new HttpError(403, 'FORBIDDEN', 'Bạn chưa có hồ sơ này.')
     req.session.activeRole = role
     await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()))
+    req.app.locals.realtime?.revoke(null,req.sessionID)
     res.json({ user: toSafeUser(req.authUser, role) })
   }))
   return router

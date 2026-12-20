@@ -38,6 +38,9 @@ async function checkPair(pair, session) {
 
 export function sendRequest(req) {
   const target = req.body?.targetId
+  const postId=req.body?.postId
+  const postVersion=req.body?.postVersion
+  if(postId!==undefined) ensure(typeof postId==='string' && Number.isSafeInteger(postVersion),400)
   const senderId = req.authUser.id
   ensure(typeof target === 'string' && isObjectIdOrHexString(target) && target.toLowerCase() !== senderId, 400, 'Kiểm tra lại mã tài khoản.')
   const pair = { ...participant(req), [req.activeRole === 'parent' ? 'tutorId' : 'parentId']: target.toLowerCase() }
@@ -50,15 +53,22 @@ export function sendRequest(req) {
     const receipts = collection('connectionRequests')
     const old = await receipts.findOne({ _id: keyId }, { session })
     if (old) {
-      ensure(old.pairKey === key)
+      ensure(old.pairKey === key && old.postId === postId && old.postVersion === postVersion)
       return requests.findOne({ _id: old.connectionId }, { session })
     }
+    if(postId!==undefined){
+      const result=await collection('posts').updateOne({_id:postId,owner:target.toLowerCase(),role:req.activeRole==='parent'?'tutor':'parent',
+        version:postVersion,status:'open'},{$inc:{interests:1}},{session})
+      ensure(result.modifiedCount,409,'Bài đã thay đổi hoặc đóng. Hãy xem lại bảng tin.')
+    }
     const id = randomUUID()
-    await receipts.insertOne({ _id: keyId, pairKey: key, connectionId: id }, { session })
+    const source=postId===undefined?{}:{postId,postVersion}
+    await receipts.insertOne({ _id: keyId, pairKey: key, connectionId: id,...source }, { session })
     await checkPair(pair, session)
-    const record = { _id: id, ...pair, pairKey: key, senderId, status: 'pending', version: 0, createdAt: new Date() }
+    const record = { _id: id, ...pair, ...source, pairKey: key, senderId, status: 'pending', version: 0, createdAt: new Date() }
     await collection('activePairs').insertOne({ _id: key, connectionId: id }, { session })
     await requests.insertOne(record, { session })
+    await notify('request:'+id,target.toLowerCase(),'request',id,session,req.activeRole==='parent'?'tutor':'parent')
     return record
   })
 }
@@ -128,7 +138,14 @@ export function sendMessage(req, attachment) {
     const receipts = collection('messageRequests')
     const keyId = c._id + ':' + senderId + ':' + key
     const prior = await receipts.findOne({ _id: keyId }, { session })
-    if (prior) return collection('messages').findOne({ _id: prior.messageId }, { session })
+    if (prior) {
+      const old=await collection('messages').findOne({_id:prior.messageId},{session})
+      if(attachment){
+        const file=await collection('chatFiles').findOne({_id:prior.messageId},{session})
+        ensure(file && Buffer.from(file.bytes.buffer).equals(attachment.bytes))
+      }else ensure(!old?.mime && old?.text===requiredText(req.body.text,'text'),409,'Mã tin đã dùng cho nội dung khác.')
+      return old
+    }
     const id = randomUUID()
     await receipts.insertOne({ _id: keyId, messageId: id }, { session })
     const message = { _id: id, connectionId: c._id, senderId, sentAt: new Date() }

@@ -6,6 +6,7 @@ import TutorCard from '../components/TutorCard.jsx'
 function TutorsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = {
+    name: searchParams.get("name") ?? "", level: searchParams.get("level") ?? "",
     subject: searchParams.get('subject') ?? '',
     location: searchParams.get('location') ?? '',
     maxPrice: searchParams.get('maxPrice') ?? '',
@@ -14,6 +15,7 @@ function TutorsPage() {
 
   const updateFilter = (key, value) => {
     const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('page')
     if (value) nextParams.set(key, value)
     else nextParams.delete(key)
     setSearchParams(nextParams, { replace: true })
@@ -46,6 +48,9 @@ function TutorsPage() {
             </div>
 
             <label className="form-field">
+              <span>Tên gia sư</span><input value={filters.name} onChange={e=>updateFilter("name",e.target.value)} /></label>
+            <label className="form-field">Lớp hoặc trình độ<input value={filters.level} onChange={e=>updateFilter("level",e.target.value)} /></label>
+            <label className="form-field">
               <span>Môn học hoặc từ khóa</span>
               <input
                 list="subject-suggestions"
@@ -77,16 +82,18 @@ function TutorsPage() {
               <small>Để trống nếu không muốn giới hạn mức phí.</small>
             </label>
 
+            <label className="form-field">Sắp xếp<select value={searchParams.get("sort") || ""} onChange={e=>updateFilter("sort",e.target.value)}>
+              <option value="">Ưu tiên khi có điểm</option><option value="fee">Phí thấp trước</option></select></label>
             <button className="button button--outline filter-reset-button" type="button" onClick={resetFilters}>
               Xóa toàn bộ bộ lọc
             </button>
           </aside>
 
-          <Resource path={"/api/tutors?" + searchParams} empty={null}>{({ items: results }) => <div className="directory-results">
+          <Resource path={"/api/tutors?" + searchParams} empty={null}>{({ items: results,total,page }) => <div className="directory-results">
             <div className="directory-results__heading">
               <div>
                 <span className="eyebrow">Kết quả</span>
-                <h2 aria-live="polite">{results.length} hồ sơ phù hợp</h2>
+                <h2 aria-live="polite">{total} hồ sơ phù hợp</h2>
               </div>
               <span>Mức phí chỉ để tham khảo</span>
             </div>
@@ -105,6 +112,8 @@ function TutorsPage() {
                 </button>
               </div>
             )}
+            {page>1 && <button onClick={()=>updateFilter("page",page-1)}>Trang trước</button>}
+            {page*20<total && <button onClick={()=>updateFilter("page",page+1)}>Trang sau</button>}
           </div>}</Resource>
         </div>
       </div>

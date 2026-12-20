@@ -1,3 +1,4 @@
+import { useAuth } from '../features/auth/AuthContext.jsx'
 import { useState } from 'react'
 import { useResource } from '../features/auth/useResource.js'
 
@@ -14,12 +15,13 @@ export function Ledger({ audit = false }) {
       <label className="form-field">Mã tham chiếu<input value={code} onChange={e => setCode(e.target.value)} /></label>
       <button className="button button--outline">Tra cứu</button>
     </form>
-    {(!audit || filter) && <Entries path={path + encodeURIComponent(filter)} />}
+    {(!audit || filter) && <Entries key={filter} path={path + encodeURIComponent(filter)} />}
   </article>
 }
 
 function Entries({ path }) {
-  const { data, error, reload } = useResource(path)
+  const [page,turn]=useState(1)
+  const { data, error, reload } = useResource(path+'&page='+page)
   if (error) return <button onClick={reload}>{error} · Thử lại</button>
   if (!data) return <p>Đang tải…</p>
   return <>
@@ -31,6 +33,7 @@ function Entries({ path }) {
       <p>Mã {item.reference} {item.caseId && '· Vụ ' + item.caseId}</p>
       {item.parentId && <p>Phụ huynh {item.parentId} · Gia sư {item.tutorId}</p>}
     </details>)}
+    {page>1 && <button onClick={()=>turn(page-1)}>Trang trước</button>}{data.more && <button onClick={()=>turn(page+1)}>Trang sau</button>}
     <button className="text-link" onClick={reload}>Làm mới</button>
   </>
 }
@@ -58,9 +61,10 @@ function Order({ code }) {
 }
 
 export default function TutorCreditsPage() {
+  const { user } = useAuth()
   return <section className="account-page"><div className="container account-page__inner">
     <div className="account-page__heading"><h1>Token của tôi</h1></div>
-    <Package />
+    {user.tutorLocked ? <p>Vai trò gia sư bị khóa. Bạn vẫn có thể tra cứu sổ giao dịch.</p> : <Package />}
     <Ledger />
   </div></section>
 }

@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { dashboardPathForRole, useAuth } from '../features/auth/AuthContext.jsx'
 import Brand from './Brand.jsx'
 
-const navItems = [
+const guestItems = [
   { label: 'Khám phá', to: '/' },
   { label: 'Tìm gia sư', to: '/tutors' },
   { label: 'Bảng tin', to: '/posts' },
@@ -11,6 +11,14 @@ const navItems = [
 
 function SiteHeader() {
   const auth = useAuth()
+  const tutor=auth.user?.role==='tutor'
+  const navItems=!auth.user?guestItems:[
+    ...(!tutor?[guestItems[1]]:[]),
+    {label:tutor?'Nhu cầu học':'Bảng tin',to:'/posts'},
+    auth.user.tutorLocked?{label:'Hỗ trợ',to:'/support'}:{label:'Tin nhắn',to:'/connections'},
+    {label:'Thông báo',to:dashboardPathForRole(auth.user.role)+'#notifications'},
+    ...(tutor?[{label:'Token',to:'/tutor/credits'}]:[]),
+  ]
   const [isOpen, setIsOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const menuButtonRef = useRef(null)
@@ -78,9 +86,9 @@ function SiteHeader() {
                 {item.label}
               </NavLink>
             ))}
-            <Link to="/#how-it-works" onClick={closeMenu}>
+            {!auth.user && <Link to="/#how-it-works" onClick={closeMenu}>
               Cách hoạt động
-            </Link>
+            </Link>}
           </nav>
 
           <div className="auth-actions" aria-label={auth.user ? 'Tài khoản đã đăng nhập' : 'Tài khoản khách'}>

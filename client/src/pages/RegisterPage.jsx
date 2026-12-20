@@ -23,7 +23,7 @@ function RegisterPage() {
     setFields({})
     try {
       await auth.register(form)
-      navigate('/login', { replace: true, state: { registered: true } })
+      navigate(form.role==='tutor'?'/login?next=/tutor/dashboard':'/login', { replace: true, state: { registered: true } })
     } catch (requestError) {
       setError(requestError.message)
       setFields(requestError.fields || {})
@@ -67,6 +67,7 @@ function RegisterPage() {
             </select>
             {fields.role && <small className="field-error">{fields.role}</small>}
           </label>
+          {form.role==='tutor' && <p>Bước 1 · Tạo tài khoản. Bước 2 · Đăng nhập để lưu ảnh chân dung, hai mặt CCCD và CV rồi gửi Admin xét duyệt.</p>}
           <button className="button button--primary" type="submit" disabled={submitting || auth.status === 'loading'}>
             {submitting ? 'Đang tạo tài khoản…' : 'Đăng ký'}
           </button>

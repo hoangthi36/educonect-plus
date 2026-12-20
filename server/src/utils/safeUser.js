@@ -1,6 +1,6 @@
 export function rolesOf(user) {
-  if (user.role === 'admin' || !user.otherProfile) return [user.role]
-  return [user.role, user.role === 'parent' ? 'tutor' : 'parent']
+  const roles=user.role==='admin'||!user.otherProfile?[user.role]:[user.role,user.role==='parent'?'tutor':'parent']
+  return roles.filter(role=>!user.deletedRoles?.includes(role))
 }
 
 export function profileOf(user, role) {

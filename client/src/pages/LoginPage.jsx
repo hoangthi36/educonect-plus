@@ -1,14 +1,20 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { dashboardPathForRole, useAuth } from '../features/auth/AuthContext.jsx'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../features/auth/AuthContext.jsx'
 
 function safeNextPath(value, fallback) {
-  return value?.startsWith('/') && !value.startsWith('//') ? value : fallback
+  if (!value?.startsWith('/') || value.startsWith('//') || /[\\\s]/.test(value)) return fallback
+  const next = new URL(value, window.location.origin)
+  if (next.origin !== window.location.origin || /^\/(?:admin\/)?login\/?$/i.test(next.pathname)) return fallback
+  return value
 }
 
-function LoginPage() {
+function landing(role) {
+  return role==='admin'?'/admin':role==='parent'?'/tutors':'/posts'
+}
+
+function LoginPage({admin=false}) {
   const auth = useAuth()
-  const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const [form, setForm] = useState({ email: '', password: '' })
@@ -16,7 +22,8 @@ function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   if (auth.status === 'authenticated') {
-    return <Navigate to={dashboardPathForRole(auth.user.role)} replace />
+    const next = safeNextPath(searchParams.get('next'), landing(auth.user.role))
+    return <Navigate to={next} replace />
   }
 
   const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
@@ -26,8 +33,7 @@ function LoginPage() {
     setSubmitting(true)
     setError('')
     try {
-      const user = await auth.login(form)
-      navigate(safeNextPath(searchParams.get('next'), dashboardPathForRole(user.role)), { replace: true })
+      await auth.login(form)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -40,8 +46,8 @@ function LoginPage() {
       <div className="container auth-page__grid">
         <div className="auth-page__intro">
           <span className="eyebrow">Tài khoản thật</span>
-          <h1>Đăng nhập Educonect+</h1>
-          <p>Phiên đăng nhập được lưu ở máy chủ bằng cookie HttpOnly. Không có role hoặc mật khẩu trong localStorage.</p>
+          <h1>Đăng nhập {admin?"quản trị":"Educonect+"}</h1>
+          <p>Đăng nhập bằng email đã đăng ký để tiếp tục.</p>
         </div>
         <form className="auth-card" onSubmit={submit}>
           <h2>Chào mừng bạn trở lại</h2>
@@ -58,8 +64,8 @@ function LoginPage() {
           <button className="button button--primary" type="submit" disabled={submitting || auth.status === 'loading'}>
             {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
-          <Link to="/recovery" className="text-link">Quên mật khẩu?</Link>
-          <p className="auth-card__footnote">Chưa có tài khoản? <Link to="/register">Đăng ký phụ huynh hoặc gia sư</Link>.</p>
+          {!admin && <><Link to="/recovery" className="text-link">Quên mật khẩu?</Link>
+          <p className="auth-card__footnote">Chưa có tài khoản? <Link to="/register">Đăng ký phụ huynh hoặc gia sư</Link>.</p></>}
         </form>
       </div>
     </section>

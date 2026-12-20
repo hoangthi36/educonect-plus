@@ -1,3 +1,4 @@
+import Verification from '../features/Verification.jsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { dashboardPathForRole, roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
@@ -92,11 +93,12 @@ export default function AccountProfilePage() {
   return <section className="account-page"><div className="container account-page__inner">
     <div className="account-page__heading">
       <div><span className="eyebrow">Hồ sơ riêng tư</span><h1>Thông tin tài khoản</h1></div>
-      {user.role !== 'admin' && !adding && <button className="button button--outline" onClick={switchProfile}>
+      {user.role !== 'admin' && !adding && (!user.tutorLocked || user.roles.includes(other)) && <button className="button button--outline" onClick={switchProfile}>
         {user.roles.includes(other) ? 'Chuyển sang ' : 'Thêm hồ sơ '}{roleLabels[other]}
       </button>}
     </div>
     {error && <p role="alert">{error}</p>}
-    <ProfileForm key={adding ? other : user.role} user={user} role={adding ? other : user.role} adding={adding} cancel={() => setAdding(false)} />
+    {user.tutorLocked ? <p>Vai trò gia sư bị khóa. Mở mục Hỗ trợ để xem kết luận và khiếu nại.</p> : <ProfileForm key={adding ? other : user.role} user={user} role={adding ? other : user.role} adding={adding} cancel={() => setAdding(false)} />}
+    {user.role==='tutor' && !user.tutorLocked && !adding && <Verification/>}
   </div></section>
 }

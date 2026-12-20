@@ -47,6 +47,7 @@ const userSchema = new mongoose.Schema(
     profile: { type: profileSchema, default: () => ({}) },
     // Original role keeps its existing profile. Only the second Client role needs another slot.
     otherProfile: profileSchema,
+    deletedRoles: { type: [String], default: [] },
     adminPermissions: { type: [String], default: [] },
     tutorIncidents: { type: [String], default: [] },
     resetDigest: { type: String, select: false },

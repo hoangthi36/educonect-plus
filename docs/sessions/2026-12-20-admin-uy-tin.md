@@ -1,0 +1,7 @@
+# 20/12/2026 · Admin · Theo dõi uy tín và trạng thái khóa
+
+- Codex · LIÊN TỤC · Hiện tài khoản gia sư kể cả khi chưa có kết quả, trạng thái chờ tính, số vụ và khóa hiện tại độc lập với điểm đã tính. Đọc tối đa 30 thay đổi gần nhất, phân trang 20 gia sư theo ngày tạo, lọc mã và trạng thái qua URL. Định dạng ngày giờ Việt Nam, bút toán và thành phần thay vì xuất JSON thô. Không ghi điểm hoặc khởi chạy worker.
+- File và hàm · server/src/routes/operations.js · list gọi rankingList cho GET /api/admin/ranking với q, status locked/unlocked, from, to, page, order. Quyền ranking để đọc, accounts để tìm/xem tên, tokens để xem T. Lỗi 400 bộ lọc sai, 403 thiếu quyền. Kết hợp users, rankingJobs cũ và mới, tutorStats và rankingHistory theo danh sách trường. client/src/layouts/AdminLayout.jsx · Panel, List, DetailValue, RankingStatus, localTime. server/test/workflow.test.js, server/scripts/ui.mjs.
+- Kiểm tra · npm test 38/38, npm run lint, npm run build, npm run test:production, git diff --check đạt. npm run test:ui -- --vite và npm run test:ui đạt, Chrome mở mục chưa có điểm và lọc khóa sau tải lại. Bản build chạy lại sau khi thay kiểm số liên kết ngay khi URL đổi bằng đợi tiêu đề và xác nhận đúng href của Admin hỗ trợ. API kiểm quyền theo trường, thứ tự 30/31 mục, đảo quyết định và giữ nguyên snapshot.
+- Đồng bộ admin reviews và symbol-index. Không bật công thức UC10 v2, chưa có worker tổng hợp và backfill. Chưa đo chi phí truy vấn trên dữ liệu lớn.
+- Tiếp theo · Kiểm tra gửi lại khi tạo mới ở các màn Admin. Không chờ ACCEPT.

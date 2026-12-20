@@ -1,3 +1,6 @@
+import { moderationRouter } from './routes/moderation.js'
+import { postsRouter } from './routes/posts.js'
+import { directoryRouter } from './routes/directory.js'
 import { teachingRouter } from './routes/teaching.js'
 import { connectionsRouter } from './routes/connections.js'
 import { tokenRouter } from './routes/tokens.js'
@@ -39,7 +42,7 @@ export function createApp({ config, deliverReset, sessionStore, serveClient = co
         styleSrc: ["'self'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
         imgSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'",config.appOrigin.replace(/^http/,'ws')],
       },
     },
   }))
@@ -57,7 +60,7 @@ export function createApp({ config, deliverReset, sessionStore, serveClient = co
     res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready' })
   })
 
-  app.use(session({
+  app.locals.session=session({
     name: config.sessionCookieName,
     secret: config.sessionSecret,
     store,
@@ -71,7 +74,8 @@ export function createApp({ config, deliverReset, sessionStore, serveClient = co
       path: '/',
       maxAge: ttlSeconds * 1000,
     },
-  }))
+  })
+  app.use(app.locals.session)
 
   const mutationProtection = createMutationProtection(config.appOrigin)
   app.use('/api/auth', createAuthRouter({ config, mutationProtection, deliverReset }))
@@ -80,7 +84,10 @@ export function createApp({ config, deliverReset, sessionStore, serveClient = co
   app.use('/api/tokens', tokenRouter())
   app.use('/api/connections', connectionsRouter(mutationProtection))
   app.use('/api/teaching', teachingRouter(mutationProtection))
+  app.use('/api', moderationRouter(mutationProtection))
   app.use('/api/admin', createAdminRouter(mutationProtection))
+  app.use('/api/posts', postsRouter(mutationProtection))
+  app.use('/api', directoryRouter(mutationProtection))
   app.use('/api', notFoundApi)
 
   if (serveClient) {

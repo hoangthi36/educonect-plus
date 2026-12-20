@@ -1,6 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from './api.js'
 
+function sessionChanged(){
+  const channel=new BroadcastChannel('edu-session')
+  channel.postMessage('refresh')
+  channel.close()
+}
+
 const AuthContext = createContext(null)
 
 export const roleLabels = Object.freeze({
@@ -20,12 +26,16 @@ export function AuthProvider({ children }) {
   const [state, setState] = useState({ status: 'loading', user: null, error: null })
   const csrfTokenRef = useRef(null)
 
+  const revision=useRef(0)
   const refresh = useCallback(async () => {
+    const version=++revision.current
     try {
       const payload = await apiRequest('/api/auth/me')
+      if(version!==revision.current)return null
       setState({ status: 'authenticated', user: payload.user, error: null })
       return payload.user
     } catch (error) {
+      if(version!==revision.current)return null
       if (error.status === 401) {
         setState({ status: 'guest', user: null, error: null })
         return null
@@ -37,6 +47,16 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     refresh()
+    function sync(){
+      csrfTokenRef.current=null
+      setState({status:'loading',user:null,error:null})
+      refresh()
+    }
+    function restore(e){ if(e.persisted) sync() }
+    const channel=new BroadcastChannel('edu-session')
+    channel.onmessage=sync
+    window.addEventListener('pageshow',restore)
+    return ()=>{channel.close();window.removeEventListener('pageshow',restore)}
   }, [refresh])
 
   const getCsrfToken = useCallback(async ({ force = false } = {}) => {
@@ -48,11 +68,13 @@ export function AuthProvider({ children }) {
 
   const mutate = useCallback(async (path, body, method = 'POST') => {
     const csrfToken = await getCsrfToken()
-    return apiRequest(path, {
+    const payload=await apiRequest(path, {
       method,
-      headers: { 'x-csrf-token': csrfToken, ...(state.user ? { 'x-active-role': state.user.role } : {}) },
+      headers: { 'x-csrf-token': csrfToken, ...(path==='/api/auth/login' && window.location.pathname==='/admin/login'?{'x-admin-login':'1'}:{}), ...(state.user ? { 'x-active-role': state.user.role } : {}) },
       body,
     })
+    if(state.user?.role==='admin')window.dispatchEvent(new Event('edu:admin-updated'))
+    return payload
   }, [getCsrfToken, state.user])
 
   const upload = useCallback(async (path, file) => {
@@ -70,14 +92,18 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (input) => {
     const payload = await mutate('/api/auth/login', input)
+    revision.current++
     csrfTokenRef.current = null
     setState({ status: 'authenticated', user: payload.user, error: null })
+    sessionChanged()
     return payload.user
   }, [mutate])
 
   const logout = useCallback(async () => {
     await getCsrfToken({ force: true })
     await mutate('/api/auth/logout', undefined)
+    revision.current++
+    sessionChanged()
     csrfTokenRef.current = null
     setState({ status: 'guest', user: null, error: null })
   }, [getCsrfToken, mutate])
@@ -91,7 +117,9 @@ export function AuthProvider({ children }) {
   const changeRole = useCallback(async (role, profile) => {
     if (profile) await mutate('/api/me/profile/roles', { role, profile })
     const { user } = await mutate('/api/me/profile/switch', { role })
+    revision.current++
     setState({ status: 'authenticated', user, error: null })
+    sessionChanged()
     return user
   }, [mutate])
 

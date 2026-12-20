@@ -1,64 +1,46 @@
-import AccountControl from '../features/AccountControl.jsx'
-import { Ledger } from './TutorCreditsPage.jsx'
+import Resource from '../components/Resource.jsx'
+import Classes from '../features/Classes.jsx'
 import Verification from '../features/Verification.jsx'
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiRequest } from '../features/auth/api.js'
 import { roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
 
 const formatVnd = (value) => `${new Intl.NumberFormat('vi-VN').format(value)} VNĐ/buổi`
-
-function AdminSummary() {
-  const [state, setState] = useState({ loading: true, data: null, error: '' })
-
-  useEffect(() => {
-    let active = true
-    apiRequest('/api/admin/summary')
-      .then((payload) => active && setState({ loading: false, data: payload.users, error: '' }))
-      .catch((error) => active && setState({ loading: false, data: null, error: error.message }))
-    return () => { active = false }
-  }, [])
-
-  if (state.loading) return <p>Đang tải thống kê tài khoản…</p>
-  if (state.error) return <p className="form-message form-message--error">{state.error}</p>
-
-  return (
-    <div className="dashboard-stats">
-      <div><span>Tổng tài khoản</span><strong>{state.data.total}</strong><small>Dữ liệu MongoDB thật</small></div>
-      <div><span>Phụ huynh</span><strong>{state.data.parent}</strong><small>Tài khoản đăng ký</small></div>
-      <div><span>Gia sư</span><strong>{state.data.tutor}</strong><small>Tài khoản đăng ký</small></div>
-    </div>
-  )
-}
 
 function RealDashboardPage({ role }) {
   const { user } = useAuth()
   const isParent = role === 'parent'
   const isTutor = role === 'tutor'
-  const isAdmin = role === 'admin'
 
   return (
     <section className="account-page">
       <div className="container account-page__inner">
         <div className="account-page__heading">
           <div>
-            <span className="eyebrow">Dashboard tài khoản thật</span>
+            <span className="eyebrow">Tổng quan</span>
             <h1>Xin chào, {user.name}</h1>
-            <p>Vai trò do backend xác nhận: <strong>{roleLabels[user.role]}</strong>.</p>
+            <p><strong>{roleLabels[user.role]}</strong>.</p>
           </div>
-          <Link className="button button--outline" to="/account/profile">Chỉnh sửa hồ sơ</Link>
+          <Link className="button button--outline" to="/account/profile">{user.tutorLocked?'Thông tin tài khoản':'Chỉnh sửa hồ sơ'}</Link>
         </div>
 
-        {!isAdmin && <Link className="button button--primary" to="/connections">Kết nối và tin nhắn</Link>}
-        {isAdmin && <AdminSummary />}
-        {isAdmin && user.permissions.includes('accounts') && <AccountControl />}
-        {isAdmin && user.permissions.includes('tokens') && <Ledger audit />}
+        {user.tutorLocked ? <article className="dashboard-card">
+          <h2>Vai trò gia sư bị khóa</h2>
+          <p>Đã có ít nhất 4 vụ riêng biệt được xác nhận. Bạn có thể xem kết luận, gửi giải trình hoặc khiếu nại trong mục hỗ trợ.</p>
+          <Link className="button button--outline" to="/support">Xem vụ việc và liên hệ hỗ trợ</Link>
+        </article> : <>
+        <article className="dashboard-card"><Resource path="/api/connections" empty={null}>{({items})=>
+          <Link to="/connections">Yêu cầu cần trả lời · {items.filter(c=>c.status==='pending' && c.senderId!==user.id).length}</Link>}</Resource>
+          {isParent && <Resource path="/api/posts/mine" empty={null}>{({items})=><p>Nhu cầu đang mở trên trang đầu · {items.filter(p=>p.status==='open').length}</p>}</Resource>}
+          {isTutor && <Resource path="/api/tokens" empty={null}>{({wallet})=><p>Khả dụng {wallet.available} · Đang giữ {wallet.held} Token</p>}</Resource>}
+        </article>
+        <Classes/>
+        </>}
+        <article className="dashboard-card" id="notifications"><h2>Thông báo</h2><Resource path="/api/teaching/notifications" empty="Chưa có thông báo.">{({items})=>items.map(n=><p key={n._id}>{new Date(n.createdAt).toLocaleString("vi-VN")} · {n.type==='supportReply'?'Đã có phản hồi hỗ trợ':n.type==='supportDone'?'Đã hoàn thành yêu cầu hỗ trợ':n.type} · {n.reference}</p>)}</Resource></article>
         {isTutor && !user.tutorLocked && <Verification />}
-        {isAdmin && user.permissions.includes('verification') && <Verification admin />}
 
         <div className="real-dashboard-grid">
           <article className="dashboard-card">
-            <div className="dashboard-card__heading"><h2>Trạng thái tài khoản</h2><span className="neutral-status">Đang hoạt động</span></div>
+            <div className="dashboard-card__heading"><h2>Trạng thái tài khoản</h2><span className="neutral-status">{user.tutorLocked?'Hạn chế vai trò':'Đang hoạt động'}</span></div>
             <dl className="need-summary">
               <div><dt>Email</dt><dd>{user.email}</dd></div>
               <div><dt>Vai trò</dt><dd>{roleLabels[user.role]}</dd></div>
@@ -86,20 +68,14 @@ function RealDashboardPage({ role }) {
 
           {isTutor && (
             <article className="dashboard-card">
-              <span className="eyebrow">Token tài khoản thật</span>
+              <span className="eyebrow">Token</span>
               <h2>Sổ giao dịch</h2>
               <p>Kiểm tra số dư, khoản đang giữ và lịch sử theo mã kết nối.</p>
               <Link className="button button--outline button--small" to="/tutor/credits">Xem trạng thái Token</Link>
             </article>
           )}
 
-          {isAdmin && (
-            <article className="dashboard-card">
-              <span className="eyebrow">RBAC thật</span>
-              <h2>Quyền quản trị</h2>
-              <p>Các chức năng hiển thị theo quyền đã cấp cho tài khoản nội bộ.</p>
-            </article>
-          )}
+
         </div>
       </div>
     </section>

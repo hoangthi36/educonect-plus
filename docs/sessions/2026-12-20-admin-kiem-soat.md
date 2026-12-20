@@ -1,0 +1,7 @@
+# 20/12/2026 · Admin · Đối chiếu tài khoản và khôi phục bài
+
+- Codex · LIÊN TỤC · Thẻ tổng tài khoản mở danh sách Client duy nhất theo quyền. Hàng chờ gồm cả tài liệu phụ và cập nhật số sau thao tác. Xóa theo vai trò kiểm tra cả bồi hoàn đang xử lý. Khôi phục đúng trạng thái bài trước khi xóa mềm, giữ mốc công khai.
+- File và hàm · routes/operations.js member, clients, queues, list, accountAction, dashboard. GET /api/admin/clients và summary cần accounts. POST /api/admin/:area/:id/manage trả 409 khi vướng khoản giữ, lớp, tranh chấp, bồi hoàn hoặc sai trạng thái bài. adminRoutes ghi audit, verification cập nhật bảng tin. routes/connections đọc profileOf hiện tại. AuthContext.mutate và useResource làm mới counts, AdminLayout.Dashboard, Manage, Panel, Verification.Decisions và URL bộ lọc. server/test/{workflow,auth.integration}.test.js và server/scripts/ui.mjs.
+- Kiểm tra · npm test 1 + 31, lint, build, git diff --check đạt. Kiểm tra giờ Việt Nam, số tiền, khôi phục đúng trạng thái, chặn đơn chờ và quyền. test:ui -- --vite lần đầu timeout ở phía phụ huynh. Thêm kiểm tra POST 201 và MongoDB. npm run test:ui trên React build đạt cả ẩn/khôi phục bài và danh sách duy nhất ở 390.
+- Đồng bộ admin accounts security posts payments tokens và symbol-index. Cần chạy lại Vite có kiểm tra trung gian. Hàng chờ chưa có nguồn đảo tiền.
+- Tiếp theo · Xem trước quyết định và gộp sự việc UC10. Không chờ ACCEPT.

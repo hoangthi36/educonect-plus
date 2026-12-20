@@ -29,6 +29,8 @@ try {
       emailNormalized: email,
       passwordHash: await hashPassword(password),
       role: 'admin',
+      adminPermissions: (process.env.ADMIN_PERMISSIONS??'').split(',').map(p=>p.trim()).filter(p=>
+        ['accounts','verification','dashboard','tokens','posts','support','cases','refunds','policies','audit','ranking','connections'].includes(p)),
     })
     console.log('Đã tạo admin an toàn từ biến môi trường.')
   }

@@ -1,3 +1,4 @@
+import { operations, member, audit } from './operations.js'
 import { randomUUID } from 'node:crypto'
 import { isObjectIdOrHexString } from 'mongoose'
 import { requirePermission } from '../middleware/auth.js'
@@ -14,19 +15,11 @@ export function createAdminRouter(protect) {
 
   router.use(requireAuth, requireRole('admin'))
 
-  router.get('/summary', asyncHandler(async (_req, res) => {
-    const counts = await User.aggregate([
-      { $group: { _id: '$role', count: { $sum: 1 }, dual: { $sum: { $cond: ['$otherProfile', 1, 0] } } } },
-    ])
-    const byRole = Object.fromEntries(counts.map((item) => [item._id, item.count]))
-    res.json({
-      users: {
-        total: counts.reduce((total, item) => total + item.count, 0),
-        parent: (byRole.parent ?? 0) + (counts.find(row => row._id === 'tutor')?.dual ?? 0),
-        tutor: (byRole.tutor ?? 0) + (counts.find(row => row._id === 'parent')?.dual ?? 0),
-        admin: byRole.admin ?? 0,
-      },
-    })
+  router.get('/summary', requirePermission('accounts'), asyncHandler(async (_req, res) => {
+    const parent=await User.countDocuments(member('parent'))
+    const tutor=await User.countDocuments(member('tutor'))
+    const total=await User.countDocuments({$or:[member('parent'),member('tutor')]})
+    res.json({ users:{total,parent,tutor,admin:await User.countDocuments({role:'admin'})} })
   }))
 
   const accounts = requirePermission('accounts')
@@ -52,6 +45,7 @@ export function createAdminRouter(protect) {
       const target = await User.findById(id).session(session)
       ensure(target && target.role !== 'admin', 403, 'Chỉ xử lý tài khoản Client.')
       ensure(target.sessionVersion === version && target.accountStatus !== status)
+      await audit(req,'accounts',id,'status',note,target.accountStatus,status,session)
       target.accountStatus = status
       target.sessionVersion++
       await target.save({ session })
@@ -60,7 +54,9 @@ export function createAdminRouter(protect) {
       if (rolesOf(target).includes('tutor')) await scheduleRankRefresh(target.id, 'account', session)
       return { status, version: target.sessionVersion }
     })
+    req.app.locals.realtime?.revoke(id)
     res.json(result)
   })
+  router.use(operations(protect))
   return router
 }
