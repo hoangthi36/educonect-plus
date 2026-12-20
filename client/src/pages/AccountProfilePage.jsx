@@ -1,6 +1,83 @@
+import DiscoverySettings from '../features/DiscoverySettings.jsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { dashboardPathForRole, roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
+import { useResource } from '../features/auth/useResource.js'
+
+const TIER_LABELS = Object.freeze({
+  A: 'Nổi bật A',
+  B: 'Nổi bật B',
+  C: 'Đề xuất C',
+  D: 'Khám phá D',
+  E: 'Hạng E',
+})
+
+function formatExpiryDate(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+}
+
+function TutorRankingCard() {
+  const ranking = useResource('/api/me/tutor-ranking')
+  const stats = ranking.data?.stats
+
+  return (
+    <article className="dashboard-card tutor-ranking-card">
+      <div className="dashboard-card__heading">
+        <h2>Điểm ưu tiên gia sư</h2>
+        {stats?.tier ? (
+          <span className="neutral-status">{TIER_LABELS[stats.tier] || stats.tier}</span>
+        ) : null}
+      </div>
+
+      {ranking.error ? (
+        <p className="form-message form-message--error" role="alert">
+          {ranking.error}{' '}
+          <button type="button" className="button button--outline button--small" onClick={ranking.reload}>
+            Thử lại
+          </button>
+        </p>
+      ) : !stats ? (
+        <p className="muted">Đang tải điểm ưu tiên...</p>
+      ) : (
+        <dl className="tutor-ranking-grid">
+          <div className="tutor-ranking-metric">
+            <dt>Điểm ưu tiên (P)</dt>
+            <dd>{Number(stats.priorityScore ?? 0).toFixed(2)}/100</dd>
+          </div>
+          <div className="tutor-ranking-metric">
+            <dt>Sao TB (R)</dt>
+            <dd>
+              {stats.ratingAvg != null
+                ? `${Number(stats.ratingAvg).toFixed(1)}/5 (${stats.ratingCount ?? 0})`
+                : 'Chưa có'}
+            </dd>
+          </div>
+          <div className="tutor-ranking-metric">
+            <dt>Chất lượng (Q)</dt>
+            <dd>{Number(stats.Q ?? 0).toFixed(2)}</dd>
+          </div>
+          <div className="tutor-ranking-metric">
+            <dt>Thưởng hoạt động (B)</dt>
+            <dd>{Number(stats.B ?? 0).toFixed(2)}</dd>
+          </div>
+          <div className="tutor-ranking-metric">
+            <dt>Điểm phạt (D)</dt>
+            <dd>{Number(stats.D ?? 0)}</dd>
+          </div>
+          {stats.D > 0 && stats.nextRecalcAt ? (
+            <div className="tutor-ranking-metric">
+              <dt>Hết hạn phạt</dt>
+              <dd>{formatExpiryDate(stats.nextRecalcAt)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      )}
+    </article>
+  )
+}
 
 const basic = { displayName: 'Tên hiển thị', phone: 'Điện thoại riêng tư', location: 'Tỉnh / thành', ward: 'Phường / xã', headline: 'Giới thiệu ngắn' }
 const tutor = { birthYear: 'Năm sinh', address: 'Địa chỉ riêng tư', occupation: 'Nghề nghiệp', institution: 'Trường / cơ quan', degree: 'Trình độ', major: 'Chuyên ngành', experience: 'Kinh nghiệm', method: 'Phương pháp dạy', achievements: 'Thành tích' }
@@ -98,5 +175,6 @@ export default function AccountProfilePage() {
     </div>
     {error && <p role="alert">{error}</p>}
     <ProfileForm key={adding ? other : user.role} user={user} role={adding ? other : user.role} adding={adding} cancel={() => setAdding(false)} />
+    {user.role === 'tutor' && !adding ? <><DiscoverySettings /><TutorRankingCard /></> : null}
   </div></section>
 }

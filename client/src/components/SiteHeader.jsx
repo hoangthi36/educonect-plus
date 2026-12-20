@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { dashboardPathForRole, useAuth } from '../features/auth/AuthContext.jsx'
+import { getPrimaryNavItems } from '../utils/navigation.js'
 import Brand from './Brand.jsx'
-
-const navItems = [
-  { label: 'Khám phá', to: '/' },
-  { label: 'Tìm gia sư', to: '/tutors' },
-  { label: 'Bảng tin', to: '/posts' },
-]
 
 function SiteHeader() {
   const auth = useAuth()
+  const navItems = getPrimaryNavItems(auth.user?.role)
   const [isOpen, setIsOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const menuButtonRef = useRef(null)
@@ -78,9 +74,11 @@ function SiteHeader() {
                 {item.label}
               </NavLink>
             ))}
-            <Link to="/#how-it-works" onClick={closeMenu}>
-              Cách hoạt động
-            </Link>
+            {auth.user?.role !== 'tutor' && (
+              <Link to="/#how-it-works" onClick={closeMenu}>
+                Cách hoạt động
+              </Link>
+            )}
           </nav>
 
           <div className="auth-actions" aria-label={auth.user ? 'Tài khoản đã đăng nhập' : 'Tài khoản khách'}>

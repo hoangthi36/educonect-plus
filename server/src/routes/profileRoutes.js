@@ -2,7 +2,7 @@ import { Router } from 'express'
 import User from '../models/User.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 import { asyncHandler } from '../middleware/asyncHandler.js'
-import { rolesOf, toSafeUser } from '../utils/safeUser.js'
+import { activeRolesOf, toSafeUser } from '../utils/safeUser.js'
 import { validateProfilePatch } from '../utils/validation.js'
 import { HttpError, validationError } from '../utils/httpError.js'
 
@@ -43,9 +43,10 @@ export function createProfileRouter({ mutationProtection }) {
 
   router.post('/switch', client, mutationProtection, asyncHandler(async (req, res) => {
     const role = req.body?.role
-    if (!rolesOf(req.authUser).includes(role)) throw new HttpError(403, 'FORBIDDEN', 'Bạn chưa có hồ sơ này.')
+    if (!activeRolesOf(req.authUser).includes(role)) throw new HttpError(403, 'FORBIDDEN', 'Bạn chưa có hồ sơ này.')
     req.session.activeRole = role
     await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()))
+    req.app.locals.invalidateSockets?.(req.sessionID, role)
     res.json({ user: toSafeUser(req.authUser, role) })
   }))
   return router

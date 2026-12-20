@@ -1,6 +1,10 @@
+import { getQuestions, replyToSupport } from './services/helpdesk.js'
+import { mountDiscovery } from './routes/discovery.js'
 import { teachingRouter } from './routes/teaching.js'
 import { connectionsRouter } from './routes/connections.js'
+import { postsRouter } from './routes/posts.js'
 import { tokenRouter } from './routes/tokens.js'
+import { tutorsRouter } from './routes/tutors.js'
 import { verificationRouter } from './routes/verification.js'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,15 +15,22 @@ import session from 'express-session'
 import helmet from 'helmet'
 import { getDatabaseClient, isDatabaseReady } from './config/database.js'
 import { errorHandler, notFoundApi } from './middleware/errorHandler.js'
+import { asyncHandler } from './middleware/asyncHandler.js'
+import { requireAuth, requireRole } from './middleware/auth.js'
 import { createMutationProtection } from './middleware/security.js'
 import { createAdminRouter } from './routes/adminRoutes.js'
 import { createAuthRouter } from './routes/authRoutes.js'
 import { createProfileRouter } from './routes/profileRoutes.js'
+import { getTutorRankingView } from './services/ranking.js'
+import { submitSupportTicket } from './services/adminSupport.js'
+import { collection } from './services/domain.js'
+import { reviewsRouter, teachingReviewsRouter } from './routes/reviews.js'
+import { reportsRouter } from './routes/reports.js'
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const defaultClientDirectory = path.resolve(currentDirectory, '../../client/dist')
 
-export function createApp({ config, deliverReset, sessionStore, serveClient = config.production, clientDirectory = defaultClientDirectory }) {
+export function createApp({ config, deliverReset, sessionStore, postOcrAdapter = null, serveClient = config.production, clientDirectory = defaultClientDirectory }) {
   const app = express()
   const ttlSeconds = config.sessionTtlHours * 60 * 60
   const store = sessionStore ?? MongoStore.create({
@@ -57,7 +68,7 @@ export function createApp({ config, deliverReset, sessionStore, serveClient = co
     res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready' })
   })
 
-  app.use(session({
+  app.locals.sessionMiddleware = session({
     name: config.sessionCookieName,
     secret: config.sessionSecret,
     store,
@@ -71,16 +82,44 @@ export function createApp({ config, deliverReset, sessionStore, serveClient = co
       path: '/',
       maxAge: ttlSeconds * 1000,
     },
-  }))
+  })
+  app.use(app.locals.sessionMiddleware)
 
   const mutationProtection = createMutationProtection(config.appOrigin)
   app.use('/api/auth', createAuthRouter({ config, mutationProtection, deliverReset }))
+  mountDiscovery(app, mutationProtection)
   app.use('/api/me/profile', createProfileRouter({ mutationProtection }))
+  const supportClient = [requireAuth, requireRole('parent', 'tutor')]
+  app.get('/api/faq', asyncHandler(async (_req, res) => {
+    res.json({ ...await getQuestions(), phone: config.supportPhone ?? '' })
+  }))
+  app.post('/api/me/support/:id/messages', ...supportClient, mutationProtection, asyncHandler(async (req, res) => {
+    await replyToSupport(req.params.id, req.body, req.authUser, req.activeRole)
+    res.sendStatus(204)
+  }))
+  app.get('/api/me/support', ...supportClient, asyncHandler(async (req, res) => {
+    const items = await collection('supportTickets')
+      .find({ requesterId: req.authUser.id, requesterRole: req.activeRole })
+      .project({ subject: 1, status: 1, content: 1, 'messages.text': 1, 'messages.senderRole': 1 })
+      .sort({ updatedAt: -1 }).limit(30).toArray()
+    res.json({ items })
+  }))
+  app.post('/api/me/support', ...supportClient, mutationProtection, asyncHandler(async (req, res) => {
+    res.status(201).json(await submitSupportTicket(req.body, req.authUser, req.activeRole))
+  }))
+  app.get('/api/me/tutor-ranking', requireAuth, requireRole('tutor'), asyncHandler(async (req, res) => {
+    res.json(await getTutorRankingView(req.authUser.id, { includeHistory: true }))
+  }))
   app.use('/api/verification', verificationRouter(mutationProtection))
-  app.use('/api/tokens', tokenRouter())
+  app.use('/api/tokens', tokenRouter(mutationProtection, config.vietQR))
   app.use('/api/connections', connectionsRouter(mutationProtection))
   app.use('/api/teaching', teachingRouter(mutationProtection))
-  app.use('/api/admin', createAdminRouter(mutationProtection))
+  app.use('/api/teaching', teachingReviewsRouter(mutationProtection))
+  app.use('/api/reviews', reviewsRouter())
+  app.use('/api/reports', reportsRouter(mutationProtection))
+  app.use('/api/tutors', tutorsRouter())
+  app.use('/api/posts', postsRouter(mutationProtection, { postOcrAdapter }))
+  app.use('/api/admin', createAdminRouter(mutationProtection, { postOcrAdapter }))
   app.use('/api', notFoundApi)
 
   if (serveClient) {

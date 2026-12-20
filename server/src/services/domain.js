@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { EventEmitter } from 'node:events'
 import { HttpError, validationError } from '../utils/httpError.js'
 
 export const collection = name => mongoose.connection.db.collection(name)
@@ -14,15 +15,37 @@ export function requiredText(value, key, limit = 1000) {
   return value.trim()
 }
 
+export const committed = new EventEmitter()
+const pending = new WeakMap()
+
+export function afterCommit(session, event, data) {
+  pending.get(session)?.push({ event, data })
+}
+
+export function reportChanged(session, record) {
+  if (record?.reporterId) afterCommit(session, 'report:changed', {
+    recipientRole: record.reporterRole, recipientId: record.reporterId,
+  })
+}
+
 export async function transaction(work) {
   const session = await mongoose.startSession()
   try {
-    return await session.withTransaction(() => work(session))
+    const result = await session.withTransaction(() => {
+      // MongoDB may retry this callback. Discard events from aborted attempts.
+      pending.set(session, [])
+      return work(session)
+    })
+    for (const change of pending.get(session)) committed.emit('change', change)
+    return result
   } catch (error) {
     if (error.code === 11000) throw new HttpError(409, 'CONFLICT', 'Sự kiện đã được xử lý.')
     if (error.code === 20) throw new HttpError(503, 'TRANSACTIONS_REQUIRED', 'Cần MongoDB hỗ trợ giao dịch.')
     throw error
-  } finally { await session.endSession() }
+  } finally {
+    pending.delete(session)
+    await session.endSession()
+  }
 }
 
 export async function scheduleRankRefresh(tutorId, reason, session) {
@@ -32,6 +55,7 @@ export async function scheduleRankRefresh(tutorId, reason, session) {
 }
 
 export async function notify(key, recipientId, type, reference, session, recipientRole) {
+  afterCommit(session, 'notification:changed', { recipientRole, recipientId })
   await collection('notifications').insertOne({
     _id: key, recipientId, recipientRole, type, reference, createdAt: new Date(),
   }, { session })
