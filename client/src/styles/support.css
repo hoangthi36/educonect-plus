@@ -1,0 +1,36 @@
+.support-page {
+  padding-block: clamp(32px, 5vw, 72px);
+}
+
+.support-page h1,
+.support-page h2 {
+  margin: 0;
+}
+
+.support-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
+  align-items: start;
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+
+.support-page details {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+.support-page summary {
+  cursor: pointer;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.support-page details p {
+  margin-top: 10px;
+  white-space: pre-wrap;
+}
+
+.support-page textarea {
+  resize: vertical;
+}

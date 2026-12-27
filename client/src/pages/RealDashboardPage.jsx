@@ -12,8 +12,9 @@ function RealDashboardPage({ role }) {
   const isTutor = role === 'tutor'
 
   return (
-    <section className="account-page">
+    <section className={'account-page' + (isTutor ? ' onboarding-page' : '')}>
       <div className="container account-page__inner">
+        {isTutor && !user.tutorLocked && <Verification />}
         <div className="account-page__heading">
           <div>
             <span className="eyebrow">Tổng quan</span>
@@ -30,13 +31,13 @@ function RealDashboardPage({ role }) {
         </article> : <>
         <article className="dashboard-card"><Resource path="/api/connections" empty={null}>{({items})=>
           <Link to="/connections">Yêu cầu cần trả lời · {items.filter(c=>c.status==='pending' && c.senderId!==user.id).length}</Link>}</Resource>
-          {isParent && <Resource path="/api/posts/mine" empty={null}>{({items})=><p>Nhu cầu đang mở trên trang đầu · {items.filter(p=>p.status==='open').length}</p>}</Resource>}
+          {isParent && <Resource path="/api/posts/mine?status=published" empty={null}>{({total})=><Link to="/posts?tab=mine&status=published">Nhu cầu đang hiển thị · {total}</Link>}</Resource>}
           {isTutor && <Resource path="/api/tokens" empty={null}>{({wallet})=><p>Khả dụng {wallet.available} · Đang giữ {wallet.held} Token</p>}</Resource>}
         </article>
         <Classes/>
+        <Link className="text-link" to="/connections#reviews">Đánh giá định kỳ, phản ánh và bồi hoàn</Link>
         </>}
         <article className="dashboard-card" id="notifications"><h2>Thông báo</h2><Resource path="/api/teaching/notifications" empty="Chưa có thông báo.">{({items})=>items.map(n=><p key={n._id}>{new Date(n.createdAt).toLocaleString("vi-VN")} · {n.type==='supportReply'?'Đã có phản hồi hỗ trợ':n.type==='supportDone'?'Đã hoàn thành yêu cầu hỗ trợ':n.type} · {n.reference}</p>)}</Resource></article>
-        {isTutor && !user.tutorLocked && <Verification />}
 
         <div className="real-dashboard-grid">
           <article className="dashboard-card">

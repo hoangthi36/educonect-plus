@@ -21,12 +21,24 @@ server/src/realtime.js gắn Socket.IO vào cùng HTTP server chạy lâu dài t
 
 Tách cache theo accountId và vai trò, dọn khi đổi phiên. Mỗi component nghiệp vụ phải truy được về API, quyền và dữ liệu lưu. Admin tổng hợp ở backend, phân trang, chiếu trường theo quyền. Không tải toàn bộ người dùng về trình duyệt để tính dashboard. Xem [Admin](modules/admin.md).
 
+26/12/2026: namespace Socket.IO mặc định nhận thêm phiên Admin để phát invalidation thông báo vào phòng `admin:<id>`; `roomAccess` vẫn chặn Admin tham gia chat Client. `notifications` tiếp tục là nguồn bền vững; API `/api/notifications` phân trang theo `(createdAt, _id)` giảm dần và lưu `readAt` trực tiếp trên bản ghi. Chuông dùng chung ba header, lấy bù mỗi 30 giây khi trang hiển thị; đây là lịch đồng bộ phía trình duyệt, không phải cron nền trên server và không tạo bản sao/digest thông báo. Chỉ mục người nhận/vai trò/thời gian được tạo khi gắn realtime trên Node thường trực.
+
 ## Chạy và xác minh môi trường
 
 - **Local** — từ root, dùng Node theo `.nvmrc`, chạy `npm ci --include=dev`. Chỉ khi thiếu .env mới sao chép .env.example. Đặt MONGODB_URI cho DB dev, SESSION_SECRET riêng ít nhất 32 ký tự, APP_ORIGIN khớp origin Vite, ví dụ http://127.0.0.1:5173. Chạy `npm run dev`. Vite chuyển /api đến 127.0.0.1:3000.
 - **Kiểm tra** — `npm run lint`, `npm test`, `npm run build`. Đọc điều kiện DB của test trước khi chạy. Dùng DB kiểm thử tách biệt. `npm run test:auth` gọi bộ test server. Xem server/scripts/smokeProduction.mjs trước khi chạy `npm run test:production`. Lệnh `npm run seed:admin` dùng ADMIN_EMAIL, ADMIN_PASSWORD và ADMIN_NAME tùy chọn, chỉ chạy khi có yêu cầu cấp tài khoản.
 - **Vercel** — chọn root repository theo vercel.json. Build client/dist. Rewrite /api trước SPA fallback, truyền __path cho handler khôi phục URL. Handler tái dùng khởi tạo khi có thể, trả 503 khi khởi tạo lỗi. Đặt APP_ORIGIN HTTPS đúng môi trường cùng biến DB và phiên phía server. Kiểm tra /api/health, /api/ready, tải lại deep link và đăng nhập trên môi trường được phép.
 - **Node chạy lâu dài** — entry server/src/server.js gọi createApp. Ở production Express có thể phục vụ client/dist sau build. Không khởi động server.listen trong api/index.js.
+
+## Đọc log backend tại terminal · 27/12/2026
+
+Chạy `npm run dev` để xem log khởi động và request như mô tả bên dưới. Bước kết nối MongoDB cũng bao gồm chuyển bài cũ sang schema chung trước khi mở HTTP; xem mục dữ liệu bài đăng bên dưới.
+
+Chạy `npm run dev` ở root để xem dòng có tiền tố `[server]`; nếu chỉ cần backend, chạy `npm run dev --workspace @educonect/server`. Khởi động ghi từng bước cấu hình, kết nối MongoDB, tạo chỉ mục/Socket.IO và lắng nghe HTTP. Khi thất bại, `Server startup failed` có `stage`, mã lỗi và stack trace, ví dụ `EADDRINUSE` ở bước `HTTP listen` khi cổng đang được dùng.
+
+Mỗi request ghi `HTTP request started` rồi `HTTP request completed` với thời gian UTC, method, path, status, durationMs và requestId. Có dòng bắt đầu mà chưa hoàn tất cho biết request còn đang chờ; kết nối bị ngắt ghi `HTTP request aborted`. Lỗi 4xx là WARN, 5xx là ERROR; lỗi máy chủ ghi thêm stack trace. Đối chiếu `requestId` với response header `X-Request-Id` trong tab Network. Session store, kết nối MongoDB và lỗi thao tác Socket.IO cũng ghi log. Không ghi query string, body, header cookie/Authorization hoặc payload chat; logger che MongoDB URI, thông tin xác thực trong URL HTTP và session secret đã cấu hình. Logger mặc định tắt khi `config.nodeEnv === 'test'`; có thể truyền logger riêng vào `createApp` để kiểm thử.
+
+Chi tiết và kiểm chứng tại [phiên log backend](sessions/2026-12-27-backend-log.md).
 
 ## Hướng phát triển
 
@@ -127,3 +139,9 @@ Các nguồn trên gợi ý cách thiết kế. Công thức duy nhất nằm t�
 ~~~
 
 Ví dụ trên lưu 220/60 = 11/3. Phiếu FEEDBACK_ONLY có scoreUnits = null. Tái tạo bản tổng hợp từ phiếu gốc khi thay đổi thuật toán. Chạy song song so sánh với kết quả cũ trước khi chuyển đọc.
+
+## Dữ liệu bài đăng thống nhất · 27/12/2026
+
+`PostFeedPage` phục vụ `/posts`; `/posts/feed` chỉ chuyển hướng và giữ query/hash. Client và cả hai khung Admin dùng cùng API bài đầy đủ trong `services/posts.js` và `services/adminPosts.js`. Không còn bộ CRUD bài văn bản riêng trong router hoặc operations.
+
+Sau khi kết nối MongoDB và trước khi phục vụ HTTP, `connectDatabase` gọi `migrateLegacyPosts(db)`. Chuyển tại chỗ các bài chưa có `authorId`: owner/role → authorId/authorRole/kind, description/area/budget → content/location/fee, open → published. Giữ nguyên `_id`, version, createdAt, updatedAt, firstPublishedAt và các trường cũ; lưu trạng thái gốc ở `legacyTextPost`. Bài xóa mềm chuyển sang deletedAt + statusBeforeDelete, không công khai lại bài pending/hidden/closed/deleted. Mỗi document cập nhật nguyên tử, có kiểm tra authorId chưa tồn tại và version; chạy lại bỏ qua bài đã chuyển. Không sửa hoặc xóa connections, receipts, audit hay sổ Token. Các tham chiếu postId cũ được đọc tương thích, yêu cầu mới ghi sourcePostId và cùng kiểm tra bài published trong transaction. Kiểm chứng trên DB cô lập, chưa chạy chuyển dữ liệu trên DB thật trong phiên này.

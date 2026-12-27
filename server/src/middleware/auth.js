@@ -1,4 +1,4 @@
-import { rolesOf } from '../utils/safeUser.js'
+import { activeRolesOf } from '../utils/safeUser.js'
 import User from '../models/User.js'
 import { HttpError } from '../utils/httpError.js'
 import { asyncHandler } from './asyncHandler.js'
@@ -8,15 +8,17 @@ import { asyncHandler } from './asyncHandler.js'
 function allowedDuringTutorLock(req) {
   const path = req.originalUrl.split('?')[0]
   if (req.method === 'GET') {
-    return ['/api/auth/me', '/api/support', '/api/reports', '/api/tokens', '/api/teaching/notifications'].includes(path)
+    return ['/api/auth/me', '/api/support', '/api/me/support', '/api/reports/mine', '/api/reports/actions', '/api/reports', '/api/tokens', '/api/teaching/notifications', '/api/notifications'].includes(path)
   }
   if (req.method !== 'POST') return false
-  if (path === '/api/me/profile/switch' || path === '/api/support') return true
+  if (path === '/api/notifications/read') return true
+  if (path === '/api/me/profile/switch' || path === '/api/support' || path === '/api/me/support') return true
+  if (/^\/api\/(me\/support\/[^/]+\/messages|reports\/[^/]+\/replies)$/.test(path)) return true
   if (/^\/api\/reports\/[^/]+\/supplement$/.test(path)) return true
   return /^\/api\/reports\/[^/]+\/respond$/.test(path) && ['appeal', 'respond', 'supplement'].includes(req.body?.action)
 }
 
-export const requireAuth = asyncHandler(async (req, _res, next) => {
+export async function authenticate(req) {
   if (!req.session?.userId) {
     throw new HttpError(401, 'AUTH_REQUIRED', 'Bạn cần đăng nhập để tiếp tục.')
   }
@@ -30,7 +32,7 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
   }
 
   req.activeRole = req.session.activeRole ?? user.role
-  if (!rolesOf(user).includes(req.activeRole)) {
+  if (!activeRolesOf(user).includes(req.activeRole)) {
     throw new HttpError(403, 'ROLE_REVOKED', 'Vai trò không còn hợp lệ.')
   }
   if (req.get('x-active-role') && req.get('x-active-role') !== req.activeRole) {
@@ -40,6 +42,10 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
     throw new HttpError(403, 'TUTOR_LOCKED', 'Vai trò gia sư bị khóa theo kết luận vi phạm.')
   }
   req.authUser = user
+}
+
+export const requireAuth = asyncHandler(async (req, _res, next) => {
+  await authenticate(req)
   next()
 })
 

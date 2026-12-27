@@ -1,9 +1,10 @@
+import { localOcr } from './services/localOcr.js'
 import { createApp } from './app.js'
 import { connectDatabase } from './config/database.js'
 import { readConfig } from './config/env.js'
 
 const INTERNAL_PATH_PARAM = '__path'
-const SAFE_API_PATH = /^[A-Za-z0-9/_-]*$/
+const SAFE_API_PATH = /^[A-Za-z0-9/:_-]*$/
 
 export function normalizeVercelApiRequest(req) {
   const parsed = new URL(req.url, 'http://vercel.internal')
@@ -21,7 +22,7 @@ export function normalizeVercelApiRequest(req) {
 export function createVercelHandler({
   configReader = readConfig,
   databaseConnector = connectDatabase,
-  appFactory = createApp,
+  appFactory = options => createApp({ ...options, postOcrAdapter: localOcr }),
   logger = console,
 } = {}) {
   let appPromise

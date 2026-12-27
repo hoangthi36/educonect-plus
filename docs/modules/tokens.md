@@ -72,3 +72,13 @@ Cả hai phía xác nhận. Admin kiểm tra chứng cứ, duyệt rồi thực 
 ## [20/12 · UC8, UC9 và UC10 · Giải trình khi bị khóa vai trò](../sessions/2026-12-20-uc8-giai-trinh.md)
 
 Khi đủ bốn vụ, khóa vai trò gia sư. Vẫn cho đọc thông báo, sổ riêng và vụ của mình, bổ sung chứng cứ, khiếu nại, gửi phiếu hỗ trợ và chuyển sang vai trò còn hiệu lực. Khóa toàn tài khoản vẫn chặn mọi quyền này. Không mở quyền mua, xác nhận hoàn, đăng bài, nhắn tin hoặc kết nối. Admin giới hạn mở mục đầu tiên được cấp. Phản hồi và hoàn tất phiếu ghi notification cùng transaction theo người và vai trò. Không đổi công thức hay tự cộng Token. Chưa cấu hình chat hỗ trợ, hotline, email ngoài hệ thống. Cần kiểm thử tải lớn và các thiết bị thật.
+
+## Tích hợp ngày 20/12/2026
+
+Hai kiểu xử lý vụ việc cùng sử dụng refundApprovedCase rồi postTokens. Cần chính hai bên xác nhận, Admin đối chiếu bằng chứng và duyệt trước khi thực thi. Bút toán có khóa theo loại và kết nối, không thể hoàn hai lần cho cùng lượt đã sử dụng. Kiểm tra trạng thái giữ và số dư trong giao dịch. Khóa vai trò gia sư vẫn cho xem lịch sử của mình.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
+
+## 26/12/2026 · Nạp Token bằng VietQR sandbox
+
+UC4 sandbox gọi đúng `postTokens({type:'purchase', reference:code})` trong transaction xác nhận đơn. Không sửa trực tiếp ví, không thêm loại bút toán hoặc thay đổi công thức. Mỗi mã mua ghi một lần; thông báo và audit lỗi khiến cả ví và đơn rollback. Sau commit, ví tự nạp lại qua `token:changed`; trang vừa thao tác cũng phát `edu:tokens-updated` để khôi phục ngay khi thiếu socket. Mua 2 Token rồi chấp nhận kết nối cho kết quả khả dụng/giữ/dùng `2/0/0 → 1/1/0`. [Biên bản](../sessions/2026-12-26-uc4-sandbox-thong-bao.md).

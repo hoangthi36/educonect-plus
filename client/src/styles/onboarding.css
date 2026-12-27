@@ -1,0 +1,73 @@
+.onboarding-page .account-page__inner { max-width: 960px; gap: 16px; min-height: 0; padding-top: 24px; }
+.onboarding-page :is(p, small, span, label, input, textarea, select, button, a, dt, dd, th, td, summary),
+.onboarding-admin :is(p, small, span, label, input, textarea, select, button, a, dt, dd, th, td, summary) { font-size: 14px; }
+.onboarding-page :is(button, label, dt, th, summary), .onboarding-admin :is(button, label, th, summary) { word-break: normal; overflow-wrap: normal; }
+.onboarding-page .dashboard-card, .onboarding-admin .dashboard-card { padding: 20px; min-width: 0; }
+.onboarding-page .real-dashboard-grid { gap: 16px; }
+.onboarding-page .profile-editor { display: grid; gap: 16px; min-width: 0; }
+.profile-editor h2, .profile-editor h3 { margin: 0; }
+.profile-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.profile-editor-card { display: grid; gap: 16px; }
+.profile-editor-card .form-field { display: grid; gap: 6px; min-width: 0; }
+.profile-editor :is(input, textarea) { width: 100%; max-width: 100%; min-width: 0; padding: 10px; border: 1px solid #c9d6e6; border-radius: 8px; font: inherit; }
+.profile-editor textarea { resize: vertical; line-height: 1.5; }
+.profile-offer { display: grid; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.profile-offer-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.profile-offer-row input { padding: 8px 5px; }
+.profile-offer-remove { padding: 8px 0; white-space: nowrap; }
+.profile-save-bar { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 16px; background: white; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 -4px 16px #132b5812; }
+.profile-save-bar > div { flex: 1; min-width: 0; }
+.profile-save-bar p { margin: 0; }
+.profile-save-bar .button { flex-shrink: 0; white-space: nowrap; }
+.onboarding-page .credit-panel { gap: 16px; }
+.onboarding-page .credit-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.credit-advanced { margin: 16px 0; }
+.credit-advanced summary { cursor: pointer; font-weight: 600; }
+.credit-advanced form { margin-top: 12px; }
+.credit-requirements { padding-left: 20px; margin-bottom: 0; }
+.credit-requirements li { margin: 8px 0; }
+.credit-summary .credit-balances { gap: 16px; }
+.credit-history { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 16px 0; }
+.credit-history :is(th, td) { text-align: left; vertical-align: top; padding: 12px 8px; border-bottom: 1px solid var(--border); word-break: normal; overflow-wrap: break-word; }
+.credit-history th { color: var(--muted); }
+.onboarding-page .credit-order .dashboard-card__heading h3 { overflow-wrap: anywhere; }
+.onboarding-admin { width: 100%; max-width: 960px; margin-inline: auto; gap: 16px; }
+.verification-shell > aside > .text-link { display: block; margin-top: 16px; }
+.onboarding-admin .admin-split, .onboarding-admin .admin-split.has-selection { grid-template-columns: 280px minmax(0, 1fr); gap: 16px; }
+.onboarding-admin .admin-split:not(.has-selection) { grid-template-columns: minmax(0, 1fr); }
+.onboarding-admin .admin-detail-panel { min-width: 0; position: static; max-height: none; overflow: visible; }
+.admin-verification-list { display: grid; gap: 10px; }
+.admin-verification-list > button { display: grid; gap: 6px; width: 100%; padding: 14px; text-align: left; border: 1px solid var(--border); border-radius: 10px; background: white; color: var(--navy); cursor: pointer; }
+.admin-verification-list > button[aria-pressed="true"] { border-color: var(--teal); background: #e9f6f4; }
+.admin-verification-list > button strong { font-size: 16px; }
+.admin-document-preview { display: block; width: 100%; height: 280px; margin: 14px 0; border: 1px solid var(--border); border-radius: 8px; object-fit: contain; background: #f7f9fc; }
+.verification-confirm { width: min(520px, calc(100vw - 24px)); max-height: 85dvh; margin: auto; padding: 20px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; color: var(--navy); }
+.verification-confirm::backdrop { background: #132b5870; }
+.request-profile > .container { max-width: 960px; }
+.request-profile :is(.profile-layout, .profile-main, .profile-sidebar, .profile-card, .privacy-card, .offers-table-wrap, details, form, fieldset) { min-width: 0; max-width: 100%; }
+.request-profile .profile-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+.request-profile :is(.profile-main, .profile-sidebar) { gap: 16px; }
+.request-profile :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+.request-profile :is(p, small, span, label, button, a, th, td) { font-size: 14px; }
+@media (max-width: 900px) {
+  .request-profile .profile-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1000px) {
+  .onboarding-admin .admin-split.has-selection { grid-template-columns: minmax(0, 1fr); }
+  .onboarding-admin .admin-split.has-selection > article { display: none; }
+}
+@media (max-width: 767px) {
+  .profile-editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .onboarding-page .dashboard-card, .onboarding-admin .dashboard-card { padding: 16px; }
+  .profile-offer-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .profile-offer-remove { justify-self: start; }
+  .profile-save-bar { flex-wrap: wrap; padding: 12px; }
+  .profile-save-bar > div { flex-basis: 100%; }
+  .onboarding-admin .admin-split.has-selection { grid-template-columns: minmax(0, 1fr); }
+  .onboarding-admin .admin-split.has-selection > article { display: none; }
+  .onboarding-admin .admin-tabs { display: flex; flex-wrap: wrap; }
+  .onboarding-admin .admin-tab { flex: 1 1 130px; white-space: nowrap; }
+  .credit-history :is(th, td) { padding: 10px 4px; }
+  .credit-payment dl { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .credit-payment dd { margin-bottom: 8px; }
+}

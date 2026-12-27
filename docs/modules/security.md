@@ -1,5 +1,9 @@
 # UC8 · Phân quyền và xác minh
 
+## 27/12/2026 · Log vận hành backend
+
+`createApp` gắn log request trước JSON parser và middleware phiên để thấy cả JSON sai, request bị chặn và lỗi session store. Mỗi request có `X-Request-Id` do server tạo, dùng chung trong log bắt đầu/kết thúc và stack trace lỗi máy chủ. Response lỗi giữ nguyên nội dung an toàn, chỉ terminal nhận stack. Log HTTP bỏ query, body và headers; log Socket.IO không ghi payload chat hoặc session ID. Logger che MongoDB URI, mật khẩu URL HTTP và session secret cấu hình. Không đổi quyền, CSRF, schema hoặc dữ liệu nghiệp vụ. [Phiên kiểm chứng](../sessions/2026-12-27-backend-log.md).
+
 **Phụ trách** — Thi. [Yêu cầu UC8](../spec.md) · [Ký hiệu hiện có](../symbol-index.md)
 
 **Hiện trạng khi tiếp nhận** — middleware/auth.js, security.js, User.js, RequireAuth.jsx. Đã có bảo vệ phiên và vai trò.
@@ -90,3 +94,9 @@ Ngắt đường truyền sau khi MongoDB commit, trước ACK, gửi lại cùn
 ## [20/12 · UC8, UC9 và UC10 · Giải trình khi bị khóa vai trò](../sessions/2026-12-20-uc8-giai-trinh.md)
 
 Khi đủ bốn vụ, khóa vai trò gia sư. Vẫn cho đọc thông báo, sổ riêng và vụ của mình, bổ sung chứng cứ, khiếu nại, gửi phiếu hỗ trợ và chuyển sang vai trò còn hiệu lực. Khóa toàn tài khoản vẫn chặn mọi quyền này. Không mở quyền mua, xác nhận hoàn, đăng bài, nhắn tin hoặc kết nối. Admin giới hạn mở mục đầu tiên được cấp. Phản hồi và hoàn tất phiếu ghi notification cùng transaction theo người và vai trò. Không đổi công thức hay tự cộng Token. Chưa cấu hình chat hỗ trợ, hotline, email ngoài hệ thống. Cần kiểm thử tải lớn và các thiết bị thật.
+
+## Tích hợp ngày 20/12/2026
+
+Hai API xét duyệt hồ sơ chính gọi cùng dịch vụ verificationReview. Kiểm tra phiên bản và người nhận việc, xét từng tệp gồm ảnh chân dung, hai mặt CCCD và CV. Hồ sơ đạt phải có portraitChecked. Người duyệt mất quyền tải tài liệu sau khi trả việc hoặc hoàn tất xét duyệt. Chỉ ảnh công khai đã xử lý dùng cho tìm kiếm. Hồ sơ bổ sung vẫn xử lý riêng.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).

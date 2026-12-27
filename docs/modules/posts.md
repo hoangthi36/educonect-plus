@@ -1,5 +1,9 @@
 # UC7 · Bài đăng
 
+## UI/UX · 27/12/2026
+
+`/posts` chỉ có ba tab công khai. `/posts/mine` quản lý trạng thái và thao tác bài của mình; `/posts/new`, `/posts/:id/edit` dùng form riêng theo vai trò; `/posts/:id` xem bài. Menu hai vai trò cùng tên Bảng tin/Bài của tôi. Thẻ ngang, bộ lọc thu gọn và trạng thái yêu cầu đọc kết nối thật. Form có ba nhóm, gợi ý môn/trình độ/khu vực, định dạng tiền, thỏa thuận, xem trước ảnh, lỗi từng trường và xác nhận hủy khi có thay đổi. DELETE `/api/posts/:id` chỉ xóa mềm bản nháp của đúng chủ/vai trò/version. Giờ HH:mm hợp lệ trong lịch không bị nhận nhầm thành số điện thoại. Tên bài lấy tên tài khoản hiện hành để thống nhất header. Kiểm chứng và giới hạn tại [phiên UI/UX](../sessions/2026-12-27-uc7-ui-ux.md).
+
 **Phụ trách** — Duy Anh. [Yêu cầu UC7](../spec.md) · [Ký hiệu hiện có](../symbol-index.md)
 
 **Hiện trạng khi tiếp nhận** — PostsPage.jsx đọc publicData.js.
@@ -64,3 +68,47 @@ Thẻ tổng tài khoản mở danh sách Client duy nhất theo quyền. Hàng 
 ## [20/12 · Admin · Chống tạo trùng và bàn giao](../sessions/2026-12-20-admin-tao-moi.md)
 
 Tách thao tác tạo bài theo chủ, FAQ và bản nháp mã phản ánh. Dùng requestId giữ suốt một lần mở form và ghi adminCreationRequests cùng bản ghi nghiệp vụ và adminAudit trong một transaction. Lưu mã tham chiếu và dấu kiểm nội dung, không sao chép biểu mẫu hoặc mật khẩu. Gửi lại cùng khóa trả đúng id đã ghi, khác nội dung báo xung đột. Không tự cấp quyền công bố hay kích hoạt chính sách. Chưa đặt hạn xóa khóa. Client tích hợp riêng phải truyền requestId khi tạo ở ba API trên. Còn các giới hạn hạ tầng và quyết định ở phần bàn giao.
+
+## Tiến độ · 18/12/2026 · UC7 Tác vụ 1 · API Bảng tin & Bài đăng Client
+
+- **Đã xong Backend (`server/src/services/posts.js`, `server/src/routes/posts.js`, `server/src/app.js`, tái sử dụng `validatePostFields`/`assertAuthorEligible` từ `adminPosts.js`):**
+  - 7 endpoint `/api/posts*`: `GET /api/posts` (công khai, lọc `kind`, `subject`, `level`, `location`, `q`, `minFee`/`maxFee`, phân trang cursor), `GET /api/posts/mine`, `GET /api/posts/:id` (chặn bài chưa công khai nếu không phải chủ bài/Admin quyền `posts`), `POST /api/posts`, `PATCH /api/posts/:id` (giữ `firstPublishedAt`, khóa `version`), `POST /api/posts/:id/close` (không đóng `connections`/`teachingRecords`), và `POST /api/posts/:id/connect` (gọi `sendRequest` của UC2, chặn tự kết nối/bài đã đóng).
+  - Bảng tin áp dụng UC10.4: `tutor_promo` xếp theo `F = 0,60 × P + 0,40 × L` (`L = 100 × max(0, 1 − tuổi giờ / 168)`, tối đa 1 bài/gia sư trong top 10, kèm `ratingAvg`/`ratingCount` từ `tutorStats`), `parent_need` xếp thời gian giảm dần, tab `all` luân phiên 1–1; phụ huynh có `C < 80` tự chuyển `pending` chờ Admin duyệt (khi `C >= 80` hoặc hết hạn phạt quay lại `published`).
+- **Đã kiểm thử:** `node --test server/test/posts.test.js` (2/2 đạt), `npm run test --workspace @educonect/server` (41/41 đạt), `npm run test --workspace @educonect/client` (11/11 đạt), `npm run lint`, `npm run build` (66 modules).
+- **Còn mở:** **UC7 · Tác vụ 2** (tải ảnh bài đăng, kiểm tra OCR theo Phương án A adapter, hàng chờ duyệt ảnh Admin) và **UC7 · Tác vụ 3** (nối `PostsPage.jsx`).
+- **Biên bản:** [2026-12-18 · UC7 Tác vụ 1 · API Bảng tin & Bài đăng Client](../sessions/2026-12-18-uc7-api-bai-dang.md).
+
+## Tiến độ · 18/12/2026 · UC7 Tác vụ 2 · Ảnh bài đăng, OCR & hàng chờ Admin
+
+- **Đã xong Backend (`server/src/services/postOcr.js`, `posts.js`, `adminPosts.js`, `routes/posts.js`, `routes/adminRoutes.js`, `app.js`):**
+  - Áp dụng Phương án A: kiến trúc adapter `runPostImageOcr(buffer, mime, adapter)` tách biệt khỏi transaction DB, kiểm tra định dạng JPG/PNG qua `validatePostImageBuffer` (`checkFile`), giữ ảnh ở `pending_ocr` an toàn khi chưa cấu hình engine OCR ngoài, chạy `hasContact` để đánh dấu `flagged` khi có liên hệ, ghi `failed` khi adapter lỗi, hoặc `clean` khi hợp lệ.
+  - Lưu nhị phân ảnh tách riêng trong `postImages` (`POST /api/posts/:id/images` tối đa 4 ảnh/bài và ≤ 3 MB, `DELETE /api/posts/:id/images/:imageId`), `GET /api/posts/:id/images/:imageId` chỉ trả công khai khi `ocrStatus === 'clean' && post.status === 'published'` (còn lại chỉ chủ bài hoặc Admin quyền `posts`).
+  - Hàng chờ Admin (`GET /api/admin/posts?status=pending_images`, `POST /api/admin/posts/:id/images/:imageId/review`, `POST /api/admin/posts/:id/images/:imageId/retry-ocr`) ghi `adminAudit` (`review_image`, `retry_ocr`).
+- **Đã xong Frontend Admin (`client/src/pages/admin/AdminPostsPage.jsx`, `client/src/styles/admin.css`):**
+  - Bổ sung bộ lọc `Có ảnh chờ duyệt OCR`, badge `Có ảnh chờ OCR`, và khung duyệt ảnh/chạy lại OCR kèm lý do trong màn hình chỉnh sửa bài.
+- **Đã kiểm thử:** `node --test server/test/postOcr.test.js` (1/1 đạt đủ 4 nhánh `pending_ocr`/`flagged`/`failed`/`clean`), `npm run test --workspace @educonect/server` (42/42 đạt), `npm run test --workspace @educonect/client` (11/11 đạt), `npm run lint`, `npm run build` (66 modules).
+- **Còn mở:** **UC7 · Tác vụ 3** (nối giao diện `PostsPage.jsx` thật: bảng tin, đăng/sửa/đóng, tải/xem ảnh OCR và kết nối UC2).
+- **Biên bản:** [2026-12-18 · UC7 Tác vụ 2 · Ảnh bài đăng, OCR & hàng chờ Admin](../sessions/2026-12-18-uc7-anh-ocr-admin.md).
+
+## Tiến độ · 18/12/2026 · UC7 Tác vụ 3 · Giao diện Bảng tin thật (`PostsPage.jsx`)
+
+- **Đã xong Frontend (`client/src/utils/postFormat.js`, `client/src/pages/PostsPage.jsx`, `client/src/styles/pages.css`):**
+  - Giữ nguyên khung `.posts-page`, `.post-grid`, `.post-card`, `.post-details`, thay thế hoàn toàn luồng tĩnh bằng 4 tab đồng bộ URL (`Tất cả`, `Nhu cầu phụ huynh`, `Giới thiệu gia sư`, `Bài của tôi` khi là `parent`/`tutor`), bộ lọc (`q`, `subject`, `level`, `location`, `minFee`, `maxFee`, `status`) và nút `Tải thêm bài đăng` qua `nextCursor`.
+  - Hỗ trợ tạo, lưu nháp, xem trước, sửa (cập nhật lại `version` và danh sách ảnh OCR sau khi upload), đóng bài với xác nhận inline, tải/xóa ảnh JPG/PNG tối đa 4 ảnh (≤ 3 MB/ảnh), cảnh báo khi phụ huynh có `C < 80`, hiển thị đánh giá gia sư và gửi kết nối UC2 trực tiếp qua `POST /api/posts/:id/connect` (tự tải lại nếu bài vừa đóng `409`).
+- **Đã kiểm thử:** `node --test client/src/utils/postFormat.test.js` (2/2 đạt), `npm run test --workspace @educonect/client` (13/13 đạt), `npm run test --workspace @educonect/server` (42/42 đạt), `npm run lint`, `npm run build` (67 modules).
+- **Mốc UC7:** Hoàn thành trọn vẹn 3/3 tác vụ UC7 (API bảng tin + xếp hạng UC10.4 + `C < 80`, tải ảnh & OCR Phương án A + hàng chờ Admin, giao diện `PostsPage.jsx`).
+- **Biên bản:** [2026-12-18 · UC7 Tác vụ 3 · Giao diện Bảng tin thật](../sessions/2026-12-18-uc7-ui-bang-tin.md).
+
+## Tích hợp ngày 20/12/2026
+
+Mốc tích hợp từng giữ hai luồng bài nhanh và bài đầy đủ; đã được thay thế bởi mục thống nhất 27/12/2026 bên dưới. Lịch sử quyết định và kiểm thử của mốc cũ giữ trong phiên tích hợp.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md). Các ghi chú trước đó mô tả từng nhánh trước khi hợp nhất.
+
+## 27/12/2026 · Thống nhất Bảng tin, bỏ bài đăng nhanh
+
+- `/posts` dùng duy nhất `PostFeedPage`: văn bản, ảnh tùy chọn/OCR, nháp, tìm từ khóa và bộ lọc, sửa/đóng, báo cáo và kết nối. Xóa `PostsPage.jsx`, bỏ liên kết chọn hai bảng tin. `/posts/feed` chuyển hướng giữ bộ lọc; link cũ `?mine=1` vẫn mở Bài của tôi, điều hướng mới dùng `?tab=mine`.
+- `routes/posts.js` chỉ gọi `services/posts.js`; bỏ phân nhánh theo view=text, area, budget và action=close. Chỉ tạo/sửa với content/location/fee; đóng qua POST `/:id/close`, kết nối qua POST `/:id/connect`. Dashboard phụ huynh lấy tổng bài published từ cùng API `/mine`.
+- `AdminLayout` và console đều dùng `AdminPostsPage` và API `/api/admin/posts*`. Bỏ CRUD bài nhanh từ `/api/admin/posts/:id/manage`; bộ đếm/hàng chờ đọc bài chung và ảnh chờ OCR.
+- `config/database.js` chuyển bài văn bản cũ tại chỗ bằng `services/postMigration.js` khi kết nối DB. Giữ mã, phiên bản, thời điểm và dữ liệu cũ; không chuyển pending/hidden/closed/deleted thành published. Chạy lại không tạo bài trùng. Giữ nguyên lịch sử kết nối/Token; metadata postId cũ tiếp tục đọc được.
+- Bộ kiểm thử API bao phủ chuyển dữ liệu, quyền sở hữu, lifecycle, tìm kiếm, phiên bản, gửi lặp và lịch sử cũ. Xem kết quả kiểm thử giao diện và bàn giao tại [phiên thống nhất](../sessions/2026-12-27-uc7-thong-nhat.md).

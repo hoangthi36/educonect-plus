@@ -1,6 +1,5 @@
 import { collection, transaction } from '../src/services/domain.js'
 import { applyTutorIncident } from '../src/services/verification.js'
-import { createOrder,reconcileTransfer } from '../src/services/payments.js'
 import { readWallet } from '../src/services/tokens.js'
 import User from '../src/models/User.js'
 import { profileOf } from '../src/utils/safeUser.js'
@@ -14,6 +13,9 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { connectDatabase,disconnectDatabase } from '../src/config/database.js'
 import { createApp } from '../src/app.js'
@@ -21,6 +23,8 @@ import { createApp } from '../src/app.js'
 process.env.NODE_ENV='test'
 const repl = await MongoMemoryReplSet.create({replSet:{count:1}})
 const server = createServer()
+const artifacts = await mkdtemp(join(tmpdir(), 'educonect-sandbox-ui-'))
+console.log('UI screenshots:', artifacts)
 let browser,io,vite
 try {
   await connectDatabase(repl.getUri('ui_tests'))
@@ -44,7 +48,7 @@ try {
     origin='http://127.0.0.1:'+vite.httpServer.address().port
     console.log('Vite dev proxy enabled')
   }
-  const config={production:false,appOrigin:origin,sessionSecret:randomUUID(),sessionTtlHours:1,
+  const config={nodeEnv:'test',production:false,paymentSandbox:true,appOrigin:origin,sessionSecret:randomUUID(),sessionTtlHours:1,
     sessionCookieName:'qa.sid',loginRateLimitMax:100,registerRateLimitMax:100}
   const app=createApp({config,serveClient:!vite})
   server.on('request',app)
@@ -81,14 +85,30 @@ try {
   }
   for (const width of [390,1440]) {
     const page=await open(width)
-    for(const [path,label] of [['/demo','404'],['/tutors','Chưa có hồ sơ phù hợp'],['/support','Chưa có hướng dẫn được công bố.']]){
+    for(const [path,label] of [['/demo','404'],['/tutors','Chưa có hồ sơ phù hợp'],['/posts','Chưa có bài đăng công khai nào khớp bộ lọc hiện tại.'],['/support','Chưa có hướng dẫn được công bố.']]){
       await page.goto(origin+path)
       await page.getByText(label,{exact:true}).waitFor()
       await check(page,path)
+      if(path==='/posts'){
+        await page.context().setOffline(true)
+        await page.getByLabel('Tìm kiếm',{exact:true}).fill('kiem tra mat mang')
+        await page.getByRole('alert').waitFor()
+        await check(page,'post feed offline error')
+        await page.context().setOffline(false)
+        await page.getByRole('button',{name:'Thử lại',exact:true}).click()
+        await page.getByText(label,{exact:true}).waitFor()
+      }
     }
     await page.context().close()
   }
   const password=randomUUID()
+  // Wait for the Socket.IO namespace ACK before the next reload. A URL change alone
+  // does not mean the browser finished the upgrade or that the session was accepted.
+  async function withClientSocket(page, action){
+    const connected=page.waitForEvent('websocket',{predicate:ws=>ws.url().includes('/socket.io/')})
+      .then(ws=>ws.waitForEvent('framereceived',{predicate:({payload})=>String(payload).startsWith('40{')}))
+    await Promise.all([connected,action()])
+  }
   async function register(role,width){
     const page=await open(width)
     const email=randomUUID()+'@example.test'
@@ -104,21 +124,29 @@ try {
     await page.fill('[name=email]',email)
     await page.fill('[name=password]',password)
     const loggedIn=page.waitForResponse(r=>r.url().endsWith('/api/auth/login')&&r.request().method()==='POST')
-    await page.click('form button[type=submit]')
+    const beforeLogin=sockets.length
+    await withClientSocket(page,()=>page.click('form button[type=submit]'))
     assert.equal((await loggedIn).status(),200,'Login '+role)
     const expected=role==='parent'?'/tutors':'/tutor/dashboard'
     await page.waitForURL(url=>url.pathname===expected).catch(()=>assert.fail('Expected '+expected+', received '+new URL(page.url()).pathname))
-    await page.reload()
+    assert.equal(sockets.length,beforeLogin+1,'One authenticated socket on login for '+role)
+    await withClientSocket(page,()=>page.reload())
+    assert.equal(sockets.length,beforeLogin+2,'One new socket after refresh for '+role)
     await page.locator('.site-header').waitFor()
     await check(page,role)
     return page
   }
   const parent=await register('parent',1440)
   const tutor=await register('tutor',390)
-  await tutor.goto(origin+'/tutors')
+  await parent.getByRole('button',{name:'Thông báo',exact:true}).click()
+  await parent.getByText('Chưa có thông báo cho vai trò hiện tại.').waitFor()
+  await check(parent,'empty notification bell')
+  await parent.keyboard.press('Escape')
+  await withClientSocket(tutor,()=>tutor.goto(origin+'/tutors'))
   await tutor.waitForURL('**/posts').catch(async e=>{console.log('State',await tutor.locator('h1').allTextContents(),errors);throw e})
   assert.equal(await tutor.getByText('Tìm gia sư',{exact:true}).count(),0)
-  await parent.goto(origin+'/tutor/credits')
+  await withClientSocket(parent,()=>parent.goto(origin+'/tutor/credits'))
+  await parent.getByRole('heading',{name:'Bạn không có quyền mở trang này'}).waitFor()
   assert.equal(await parent.getByText('Số dư và lịch sử Token').count(),0)
   await parent.goto(origin+'/parent/dashboard')
   await parent.getByText('Chưa xác nhận lớp nào.').waitFor()
@@ -174,12 +202,28 @@ try {
   assert.equal((await decision).status(),200,'Admin verification decision')
   await admin.getByText('Đã ghi quyết định xét duyệt.',{exact:true}).waitFor()
   await check(admin,'review')
+  // Both list contracts must render with an authenticated session and a real test DB.
+  for (const [section, endpoint] of [['', 'overview'], ['tutors','tutors'], ['parents','parents'],
+    ['verifications','verifications'], ['connections','connections'], ['posts','posts'], ['support','support'],
+    ['cases','cases'], ['audit','audit'], ['tokens','tokens/payments'], ['refunds','refunds'], ['report-policies','report-policies']]) {
+    const response=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/'+endpoint)
+    await admin.goto(origin+'/admin/console'+(section?'/'+section:''))
+    assert.equal((await response).status(),200,'Console '+endpoint)
+    await admin.locator('.admin-shell h1').first().waitFor()
+    await check(admin,'console '+endpoint)
+  }
+  await parent.goto(origin+'/posts/feed')
+  await parent.waitForURL('**/posts')
+  await parent.getByRole('heading',{name:'Bảng tin',exact:true}).waitFor()
+  assert.equal(await parent.getByText('Xem bài đăng nhanh',{exact:true}).count(),0)
+  await check(parent,'post feed')
   await admin.setViewportSize({width:390,height:900})
   for(const path of ['clients','parents','tutors','posts','connections','payments','ledger','cases','refunds','report-policies','support','faq','audit','ranking','teaching']){
     const response=admin.waitForResponse(r=>r.url().includes('/api/admin/'+path))
     await admin.goto(origin+'/admin/'+path)
     assert.equal((await response).status(),200,path)
-    await admin.locator('main form').first().waitFor()
+    if(path==='posts')await admin.getByRole('button',{name:'+ Tạo bài đăng',exact:true}).waitFor()
+    else await admin.locator('main form').first().waitFor()
     if(path==='ranking'){
       await admin.locator('main summary').filter({hasText:'QA tutor'}).click()
       await admin.getByText('Chưa có kết quả tính điểm.',{exact:true}).waitFor()
@@ -199,32 +243,93 @@ try {
   assert.equal(verification?.status,'verified','Admin decision before Connect')
   assert.equal(profileOf(t,'tutor')?.location,'Hà Nội')
   assert.equal(profileOf(t,'tutor')?.offers?.length,1)
-  const order=await createOrder(t.id,randomUUID())
-  await reconcileTransfer({transferId:randomUUID(),code:order._id,amount:300000,currency:'VND',confirmed:true})
+  await withClientSocket(admin,()=>admin.goto(origin+'/admin/payments'))
+  await admin.getByRole('button',{name:'Thông báo',exact:true}).click()
+  await admin.getByText('Chưa có thông báo cho vai trò hiện tại.').waitFor()
+  await tutor.goto(origin+'/tutor/credits')
+  await tutor.getByText(/Sandbox thanh toán/).waitFor()
+  await click(tutor,'Tạo đơn mua Token')
+  await tutor.getByAltText('VietQR chuyển khoản mua Token').waitFor()
+  const order=await collection('payments').findOne({tutorId:t.id})
+  assert.equal(order.sandbox,true)
+  assert.equal((await readWallet(t.id)).available,0,'QR creation does not credit tokens')
+  for(const width of [390,1440]){
+    await tutor.setViewportSize({width,height:900})
+    await check(tutor,'pending sandbox VietQR')
+    await tutor.screenshot({path:join(artifacts, 'vietqr-' + width + '.png'),fullPage:true})
+  }
+  await tutor.setViewportSize({width:390,height:900})
+  const payment=tutor.waitForResponse(r=>r.url().endsWith('/sandbox-confirm')&&r.request().method()==='POST')
+  await click(tutor,'Đã thanh toán')
+  assert.equal((await payment).status(),200)
+  await tutor.getByText('Đã cộng 2 Token vào ví.').waitFor()
+  await tutor.locator('dl').filter({hasText:'Khả dụng'}).getByText('2',{exact:true}).waitFor()
+  await admin.getByText('Thanh toán sandbox thành công',{exact:true}).waitFor()
+  assert.equal(await collection('notifications').countDocuments({reference:order._id,recipientRole:'admin'}),1)
+  await check(tutor,'paid sandbox and wallet')
+  await check(admin,'admin notification delivered live')
+  await tutor.screenshot({path:join(artifacts,'payment-paid-390.png'),fullPage:true})
+  await admin.screenshot({path:join(artifacts,'admin-bell-390.png'),fullPage:true})
+  await click(admin,'Đánh dấu danh sách đã đọc')
+  await admin.getByText('Mới nhất trước · 0 chưa đọc',{exact:true}).waitFor()
+  await admin.reload()
+  await admin.getByRole('button',{name:'Thông báo',exact:true}).click()
+  await admin.getByText('Mới nhất trước · 0 chưa đọc',{exact:true}).waitFor()
+  await admin.getByText('Thanh toán sandbox thành công',{exact:true}).waitFor()
+  await admin.keyboard.press('Escape')
+  await admin.goto(origin+'/admin/console/tokens/payments')
+  await admin.getByRole('button',{name:'Thông báo',exact:true}).click()
+  await admin.getByText('Thanh toán sandbox thành công',{exact:true}).waitFor()
+  await admin.setViewportSize({width:390,height:900})
+  await check(admin,'mobile console notification bell')
+  await admin.keyboard.press('Escape')
+  await admin.setViewportSize({width:1440,height:900})
+  console.log('OK sandbox purchase via UI, realtime admin bell, read persistence, both admin headers')
   async function wallet(available,held,used){
     const w=await readWallet(t.id)
     assert.deepEqual([w.available,w.held,w.used],[available,held,used])
     console.log('OK wallet',available,held,used)
   }
   await parent.goto(origin+'/posts')
-  await click(parent,'Đăng nhu cầu')
-  for(const [k,v] of Object.entries({title:'Tìm người dạy',description:'Ôn tập',level:'9',subject:'Toán',area:'Hà Nội',schedule:'Thứ ba',budget:'200000'})){
-    await parent.fill('form [name='+k+']',v)
+  await click(parent,'+ Đăng nhu cầu học')
+  for(const [label,value] of Object.entries({'Tiêu đề *':'Tìm người dạy','Nội dung chi tiết':'Ôn tập kiến thức môn Toán',
+    'Trình độ / lớp *':'9','Môn học *':'Toán','Khu vực tương đối *':'Hà Nội','Lịch mong muốn':'Thứ ba',
+    'Ngân sách mỗi buổi (VNĐ)':'200000'})){
+    await parent.getByLabel(label,{exact:label!=='Nội dung chi tiết'}).fill(value)
   }
+  await parent.locator('input[type=file]').setInputFiles({name:'bai-dang.png',mimeType:'image/png',buffer:image})
   await click(parent,'Xem trước')
-  await click(parent,'Lưu bài')
-  await parent.getByText('Đã lưu bài.').waitFor()
+  await click(parent,'Quay lại soạn')
+  await click(parent,'Lưu nháp')
+  await parent.waitForURL('**/posts/mine');await parent.getByRole('button',{name:'Sửa',exact:true}).waitFor()
+  const draft=await collection('posts').findOne({title:'Tìm người dạy'})
+  assert.equal(draft.status,'draft')
+  assert.equal(draft.images[0].ocrStatus,'pending_ocr')
+  for(const width of [390,1440]){
+    await parent.setViewportSize({width,height:900})
+    await check(parent,'unified post draft with image')
+    await parent.screenshot({path:join(artifacts,'post-draft-'+width+'.png'),fullPage:true})
+  }
+  await click(parent,'Sửa')
+  const published=parent.waitForResponse(r=>new URL(r.url()).pathname==='/api/posts/'+draft._id&&r.request().method()==='PATCH')
+  await click(parent,'Lưu thay đổi')
+  assert.equal((await published).status(),200,'Publish draft through the unified API')
+  await parent.waitForURL('**/posts/mine')
+  assert.equal((await collection('posts').findOne({_id:draft._id})).status,'published')
+  await parent.goto(origin+'/parent/dashboard')
+  await parent.getByRole('link',{name:'Nhu cầu đang hiển thị · 1'}).waitFor()
   await parent.goto(origin+'/connections')
   await parent.getByText('Đã kết nối trực tuyến').waitFor()
   await tutor.goto(origin+'/posts')
   await tutor.getByText('Tìm người dạy',{exact:true}).waitFor()
   await check(tutor,'posts')
-  const created=tutor.waitForResponse(r=>r.url().endsWith('/api/connections')&&r.request().method()==='POST')
-  await click(tutor,'Gửi yêu cầu trao đổi')
+  assert.equal(await tutor.locator('.post-card img').count(),0,'Pending OCR images stay private')
+  const created=tutor.waitForResponse(r=>r.url().endsWith('/api/posts/'+draft._id+'/connect')&&r.request().method()==='POST')
+  await click(tutor,'Gửi yêu cầu')
   const response=await created
   assert.equal(response.status(),201,'Create connection from post · '+((await response.json()).error?.code??'OK'))
   assert.equal(await collection('connections').countDocuments({status:'pending'}),1)
-  console.log('OK request persisted')
+  console.log('OK request persisted');await tutor.goto(origin+'/connections?id='+(await response.json())._id)
   await parent.locator('.pair-chat__contact').first().click().catch(async error=>{
     console.log('Delivery check',Array.from(frames),await parent.getByText('Đã kết nối trực tuyến').count(),io.sockets.sockets.size)
     throw error
@@ -313,12 +418,26 @@ try {
   const deniedSend=await denied.timeout(8000).emitWithAck('message:send',{connectionId:active._id,text:'Kiểm tra',requestId:randomUUID()})
   assert.equal(deniedSend.status,403)
   denied.disconnect()
+  const adminSocket=await probe(admin,origin)
+  assert.ok(adminSocket,'Admin receives notification socket')
+  const deniedAdmin=await adminSocket.timeout(8000).emitWithAck('connection:join',{connectionId:active._id,afterSequence:0})
+  assert.equal(deniedAdmin.status,403,'Notification socket does not grant Admin chat access')
+  adminSocket.disconnect()
   await outsider.context().close()
   console.log('OK rejected missing session, wrong origin, non-member join and send')
+  await parent.getByRole('button',{name:/^Thông báo/}).click()
+  await parent.locator('.notification-bell__panel').getByText(/Mới nhất trước/).waitFor()
+  // A persisted notice without a realtime push must arrive via the periodic sync.
+  const catchup='catchup-'+randomUUID()
+  await collection('notifications').insertOne({_id:catchup,recipientId:active.parentId,recipientRole:'parent',
+    type:'request',reference:catchup,createdAt:new Date()})
   const reads=historyReads
   await new Promise(resolve=>setTimeout(resolve,30500))
   assert.equal(historyReads,reads)
   assert.equal(polling,0)
+  await parent.locator('.notification-bell__panel li').first().getByText('Mã: '+catchup,{exact:true}).waitFor()
+  await parent.keyboard.press('Escape')
+  console.log('OK periodic notification sync recovered a missed push; newest item first')
   assert.ok(frames.has('message:send')&&frames.has('message:created')&&frames.has('connection:join'))
   console.log('OK 30s idle, no GET messages or polling, WebSocket frames',Array.from(frames))
   await tutor.fill('[name=content]','Toán 9')
@@ -393,18 +512,18 @@ try {
   assert.equal(await collection('finalReviewInputs').countDocuments(),1)
   assert.equal(await collection('tokenLedger').countDocuments(),6)
   await admin.goto(origin+'/admin/posts')
-  const managePost=async(label,state)=>{
-    const card=admin.locator('main details').filter({hasText:'Tìm người dạy'})
-    const summary=card.locator('summary')
-    await summary.waitFor()
-    if(await card.getAttribute('open')===null)await summary.click()
-    await click(admin,label)
-    await admin.fill('[role=dialog] [name=reason]','Kiểm tra')
-    await click(admin,'Xác nhận')
-    await summary.filter({hasText:state}).waitFor()
-  }
-  await managePost('Ẩn','hidden')
-  await managePost('Khôi phục','open')
+  const postRow=admin.locator('tbody tr').filter({hasText:'Tìm người dạy'})
+  await postRow.getByRole('button',{name:'Sửa / Xem',exact:true}).click()
+  await admin.getByLabel('Lý do duyệt / từ chối ảnh',{exact:true}).fill('Ảnh minh họa không có liên hệ')
+  await click(admin,'Duyệt ảnh sạch')
+  await admin.getByText('Đã duyệt ảnh sạch để hiển thị công khai.').waitFor()
+  await admin.getByRole('button',{name:'Đóng',exact:true}).click()
+  await postRow.getByRole('button',{name:'Ẩn',exact:true}).click()
+  await admin.getByLabel('Lý do thao tác *',{exact:true}).fill('Kiểm tra')
+  await click(admin,'Xác nhận')
+  await postRow.getByText('Đang ẩn',{exact:true}).waitFor()
+  await postRow.getByRole('button',{name:'Duyệt',exact:true}).click()
+  await postRow.getByText('Đang hiển thị',{exact:true}).waitFor()
   await check(admin,'post hide and restore')
   await admin.goto(origin+'/admin')
   await admin.getByText(/300.000 VNĐ · 1 đơn đã đối soát/).waitFor()
@@ -457,6 +576,13 @@ try {
   console.log('OK role switch, reload, restore tutor')
   await tutor.goto(origin+'/support')
   await tutor.getByText('Chưa có hướng dẫn được công bố.').waitFor()
+  await tutor.context().setOffline(true)
+  await tutor.getByRole('button',{name:/^Thông báo/}).click()
+  await tutor.locator('.notification-bell__panel').getByRole('alert').filter({hasText:'Mất kết nối với máy chủ.'}).waitFor()
+  await tutor.context().setOffline(false)
+  await tutor.locator('.notification-bell__panel').getByRole('button',{name:'Thử lại',exact:true}).click()
+  await tutor.locator('.notification-bell__panel li').first().waitFor()
+  await tutor.keyboard.press('Escape')
   await tutor.context().setOffline(true)
   await click(tutor,'Cập nhật vụ việc')
   await tutor.getByText('Mất kết nối với máy chủ.').first().waitFor()
@@ -566,17 +692,18 @@ try {
   await check(agent,'FAQ draft, publish, hide')
 
   await admin.goto(origin+'/admin/posts')
-  await click(admin,'Thêm')
-  const dialog=admin.locator('[role=dialog]')
-  for(const [name,value] of Object.entries({owner:active.parentId,title:'Cần gia sư môn Văn',description:'Ôn tập',subject:'Văn',
-    level:'8',area:'Hà Nội',schedule:'Thứ hai',budget:'180000',reason:'Đăng theo yêu cầu'})){
-    await dialog.locator('[name='+name+']').fill(value)
+  await click(admin,'+ Tạo bài đăng')
+  const editor=admin.locator('form').filter({has:admin.getByRole('heading',{name:'Tạo bài đăng mới',exact:true})})
+  for(const [label,value] of Object.entries({'Mã tài khoản tác giả (ObjectId) *':active.parentId,'Tiêu đề *':'Cần gia sư môn Văn',
+    'Nội dung (không chứa SĐT, email, link, mạng xã hội) *':'Ôn tập kiến thức môn Văn','Môn học *':'Văn',
+    'Lớp / trình độ *':'8','Khu vực tương đối *':'Hà Nội','Khung giờ':'Thứ hai','Học phí dự kiến (VNĐ/buổi)':'180000'})){
+    await editor.getByLabel(label,{exact:true}).fill(value)
   }
-  await click(admin,'Xem trước')
-  await click(admin,'Lưu bài')
-  await admin.locator('main summary').filter({hasText:'Cần gia sư môn Văn'}).waitFor()
+  await editor.getByLabel(/Trạng thái/).selectOption('published')
+  await click(admin,'Lưu bài đăng')
+  await admin.locator('tbody tr').filter({hasText:'Cần gia sư môn Văn'}).waitFor()
   const operator=await User.findOne({emailNormalized:email})
-  assert.equal(await collection('posts').countDocuments({owner:active.parentId,actorId:operator.id}),1)
+  assert.equal(await collection('posts').countDocuments({authorId:active.parentId,createdByAdminId:operator.id}),1)
   await check(admin,'create post for parent')
 
   await admin.goto(origin+'/admin/report-policies')
@@ -588,7 +715,9 @@ try {
   await click(admin,'Xác nhận')
   await admin.locator('summary').filter({hasText:'T91 · Kiểm tra nháp · Bản nháp'}).waitFor()
   assert.equal(await collection('reportPolicies').countDocuments({status:'published'}),0)
-  assert.equal(await collection('adminCreationRequests').countDocuments(),3)
+  // Only FAQ and policy drafts use operations creation receipts now.
+  assert.equal(await collection('adminCreationRequests').countDocuments(),2)
+  assert.equal(await collection('adminAudit').countDocuments({actorId:operator.id,targetType:'post',action:'create'}),1)
   await check(admin,'policy draft without activation')
   assert.deepEqual(errors,[])
 } finally {

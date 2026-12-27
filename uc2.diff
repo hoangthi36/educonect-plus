@@ -1,0 +1,1137 @@
+diff --git a/client/src/pages/ConnectionsPage.jsx b/client/src/pages/ConnectionsPage.jsx
+--- a/client/src/pages/ConnectionsPage.jsx
++++ b/client/src/pages/ConnectionsPage.jsx
+@@ -1,157 +1,197 @@
++import { Link, useSearchParams } from 'react-router-dom'
++import { useCallback, useEffect, useRef, useState } from 'react'
+ import ReportModal from '../components/ReportModal.jsx'
+-import { useTutorAccess } from '../features/auth/useTutorAccess.js'
+ import TeachingPanel from '../features/TeachingPanel.jsx'
+-import { Report } from '../features/Reports.jsx'
+-import { Link, useSearchParams } from 'react-router-dom'
+-import { useRef, useState } from 'react'
+ import { useAuth } from '../features/auth/AuthContext.jsx'
+ import { useResource } from '../features/auth/useResource.js'
+ import Messages from '../features/ChatMessages.jsx'
+ import { LiveStatus } from '../features/Live.jsx'
+ 
+ const base = '/api/connections'
+-const labels = { pending: 'Chờ phản hồi', chat: 'Đang trao đổi', declined: 'Đã từ chối', closed: 'Đã đóng', confirmed: 'Đã xác nhận học' }
++const labels = { pending: 'Chờ đồng ý', chat: 'Đang trao đổi', declined: 'Đã từ chối', closed: 'Đã đóng', confirmed: 'Đã xác nhận học' }
++const statusOf = record => record.endedAt ? 'Đã dạy' : labels[record.status] || 'Chat bị khóa'
++const counterpart = role => role === 'parent' ? 'Gia sư' : 'Phụ huynh'
++const feeLabel = fee => Number.isFinite(fee) ? fee.toLocaleString('vi-VN') + ' đ/buổi' : 'Chưa có học phí'
+ 
+-function Directory({ send, busy }) {
+-  const { data, error, reload } = useResource(base + '/tutors')
+-  if (error) return <button onClick={reload}>{error} · Thử lại</button>
+-  if (!data) return <p>Đang tải gia sư…</p>
+-  if (!data.items.length) return <p>Chưa có gia sư đã xác minh.</p>
+-  return <div className="real-dashboard-grid">
+-    {data.items.map(t => <article className="dashboard-card" key={t.id}>
+-      <h3>{t.name} · {t.location}</h3>
+-      {t.offers.map((o,i) => <p key={i}>{o.subject} · {o.level} · {o.fee.toLocaleString('vi-VN')} đ / {o.minutes} phút</p>)}
+-      <button className="button button--outline" disabled={busy} onClick={() => send(t.id)}>Gửi yêu cầu trao đổi</button>
+-    </article>)}
+-  </div>
++function Modal({ title, busy, onClose, children }) {
++  const ref = useRef(null)
++  useEffect(() => {
++    const dialog = ref.current
++    dialog.showModal()
++    return () => dialog.close()
++  }, [])
++  return <dialog ref={ref} className="connection-dialog" aria-labelledby="connection-dialog-title"
++    onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
++    <div className="connection-dialog__heading"><h2 id="connection-dialog-title">{title}</h2>
++      <button type="button" disabled={busy} onClick={onClose} aria-label="Đóng hộp thoại">×</button></div>
++    {children}
++  </dialog>
+ }
+ 
++function Proposal({ proposal, record, user, busy, confirm, revise }) {
++  return <article className={'connection-proposal' + (proposal.author === user.id ? ' connection-proposal--mine' : '')}>
++    <strong>Đề xuất học · {proposal.author === user.id ? 'Bạn' : counterpart(user.role)}</strong>
++    <p>{proposal.content}</p><p>Lịch học: {proposal.schedule}</p><p>Học phí: {feeLabel(proposal.fee)}</p>
++    {record.status === 'chat' && proposal.author !== user.id && <div className="connection-actions">
++      <button className="button button--primary button--small" disabled={busy} onClick={confirm}>Xác nhận học</button>
++      <button className="button button--outline button--small" disabled={busy} onClick={revise}>Cần sửa</button>
++    </div>}
++    {record.status === 'chat' && proposal.author === user.id && <small>Đang chờ đối phương xác nhận.</small>}
++    {record.status === 'confirmed' && <small>Đã xác nhận học</small>}
++    {['closed', 'declined'].includes(record.status) && <small>Hết hiệu lực</small>}
++  </article>
++}
+ 
+-function Room({ record, back, run, busy }) {
++function Room({ record, back, run, busy, message, onLatest }) {
+   const { user, mutate, upload } = useAuth()
+   const path = base + '/' + record._id
+   const proposal = record.proposal
+-  const [selected,choose]=useState(null)
+-  const dialog = useRef(null)
+-  const [reporting, setReporting] = useState(false)
++  const [modal, setModal] = useState('')
++  const [complaining, setComplaining] = useState(false)
++  const [selected, setSelected] = useState([])
+   const [reportNotice, setReportNotice] = useState('')
++  const confirmed = record.status === 'confirmed'
++  const canChat = ['chat', 'confirmed', 'closed'].includes(record.status)
+   const action = (action, fields = {}) => run(() => mutate(path + '/actions',
+     { action, version: record.version, proposalId: proposal?.id, ...fields }))
+-  const formAction = (e, callback) => {
+-    e.preventDefault()
+-    const form = e.currentTarget
+-    const input = Object.fromEntries(new FormData(form))
+-    run(async () => { await callback(input); form.reset() })
++  async function submitAction(name, fields) {
++    if (await action(name, fields)) setModal('')
+   }
+   return <div className="pair-chat__room">
+-    <div className="dashboard-card__heading">
+-      <button className="button button--ghost button--small" onClick={back}>← Tất cả kết nối</button>
+-      <button type="button" className="button button--ghost button--small" onClick={() => setReporting(true)}>Báo cáo</button>
+-    </div>
+-    {reportNotice && <p className="form-message form-message--success" role="status">{reportNotice}</p>}
+-    {reporting && (
+-      <ReportModal
+-        contextType="connection"
+-        contextId={record._id}
+-        targetName={`Kết nối ${record._id.slice(-8)}`}
+-        onClose={() => setReporting(false)}
+-        onSubmitted={() => {
+-          setReporting(false)
+-          setReportNotice('Đã gửi phản ánh tới Admin xem xét.')
+-        }}
+-      />
+-    )}
+-    <h2>{record.endedAt ? 'Đã nghỉ' : labels[record.status]}</h2>
+-    <p>Mã kết nối: {record._id}</p>
+-    <Report record={record} selected={selected} onClear={()=>choose(null)}/>
+-    {user.role === 'tutor' && record.status === 'chat' && <p>Đang giữ 1 Token cho kết nối này.</p>}
+-    {record.status === 'pending' && (record.senderId === user.id ? <p>Đã gửi yêu cầu. Đang chờ phản hồi.</p> :
+-      <div className="connection-action-card__actions">
+-        <button className="button button--primary" disabled={busy} onClick={() => action('accept')}>Đồng ý trao đổi</button>
+-        <button className="button button--outline" disabled={busy} onClick={() => action('decline')}>Từ chối</button>
+-      </div>)}
+-    {['chat','confirmed','closed'].includes(record.status) && <Messages onSelect={m=>{choose(m);requestAnimationFrame(()=>document.querySelector('.pair-chat__room details')?.scrollIntoView())}} record={record} path={path} />}
+-    {['chat','confirmed'].includes(record.status) && <>
+-
+-      {record.status === 'confirmed' && <form className="form-field" onSubmit={e => formAction(e, input => upload(path + '/files', input.file))}>
+-        <label>Ảnh hoặc PDF (tối đa 3 MB)<input type="file" name="file" required accept="image/jpeg,image/png,application/pdf" /></label>
+-        <button disabled={busy} className="button button--outline">Gửi tệp</button>
+-      </form>}
+-    </>}
+-    {proposal && <article className="trial-proposal-card">
+-      <h3>{proposal.content}</h3><p>{proposal.schedule} · {proposal.fee.toLocaleString('vi-VN')} đ/buổi</p>
+-      {record.status === 'chat' && proposal.author !== user.id && <>
+-        <button className="button button--primary" onClick={() => dialog.current.showModal()}>Xem và xác nhận</button>
+-        <dialog key={proposal.id} ref={dialog} className="dashboard-card">
+-          <h2>Xác nhận học</h2><p>{proposal.content}</p><p>{proposal.schedule} · {proposal.fee.toLocaleString('vi-VN')} đ/buổi</p>
+-          <p>Xác nhận sẽ dùng 1 Token đang giữ của gia sư.</p>
+-          <button disabled={busy} className="button button--primary" onClick={() => { dialog.current.close(); action('confirm') }}>Xác nhận học</button>
+-          <button disabled={busy} className="button button--outline" onClick={() => { dialog.current.close(); action('revise') }}>Đề nghị sửa</button>
+-          <button className="text-link" onClick={() => dialog.current.close()}>Quay lại chat</button>
+-        </dialog>
++    <header className="pair-chat__header">
++      <button className="connection-back" onClick={back} aria-label="Quay lại danh sách">←</button>
++      <span className="connection-avatar" aria-hidden="true">{user.role === 'parent' ? 'GS' : 'PH'}</span>
++      <div className="connection-peer"><h2>{counterpart(user.role)}</h2><span className="connection-status">{statusOf(record)}</span>
++        {user.role === 'tutor' && <small>{record.status === 'chat' ? 'Token: đang giữ 1' : confirmed ? 'Token: đã dùng 1' : record.status === 'closed' ? 'Token: đã trả' : 'Token: chưa giữ'}</small>}
++      </div>
++      <div className="connection-header-actions">
++        {record.status === 'chat' && <button className="button button--primary button--small" disabled={busy} onClick={() => setModal('propose')}>Tạo đề xuất học</button>}
++        <details className="connection-menu"><summary aria-label="Tùy chọn hội thoại">⋮</summary>
++          <div><button onClick={event => { event.currentTarget.closest('details').open = false; setComplaining(true) }}>Báo cáo</button>
++            {record.status === 'chat' && <button disabled={busy} onClick={event => { event.currentTarget.closest('details').open = false; setModal('close') }}>Đóng kết nối</button>}</div>
++        </details>
++      </div>
++    </header>
++    {reportNotice && <p className="connection-notice" role="status">{reportNotice}</p>}
++    {message && !modal && <p className="connection-notice" role="alert">{message}</p>}
++    {complaining && <div className="connection-complaint">
++      <span>Chọn tin làm chứng cứ ({selected.length}/10).</span>
++      <button type="button" onClick={() => setModal('report')}>Tiếp tục báo cáo</button>
++      <button type="button" onClick={() => { setComplaining(false); setSelected([]) }}>Hủy</button>
++    </div>}
++    {confirmed && proposal && <aside className="connection-pinned" aria-label="Thông tin lớp đã xác nhận">
++      <strong>📌 {proposal.content}</strong><span>{proposal.schedule} · {feeLabel(proposal.fee)}</span>
++    </aside>}
++    {record.status === 'chat' && <p className="connection-warning">Không chia sẻ địa chỉ/hẹn gặp trước khi xác nhận học; lớp chưa xác nhận không được hỗ trợ tranh chấp.</p>}
++    {canChat ? <Messages record={record} path={path} onLatest={onLatest} complaintMode={complaining} selectedIds={selected.map(item => item._id)}
++      onSelect={item => setSelected(values => values.some(value => value._id === item._id)
++        ? values.filter(value => value._id !== item._id) : values.length < 10 ? [...values, item] : values)}
++      uploadFile={file => run(() => upload(path + '/files', file))} busy={busy}>
++      {proposal && <Proposal proposal={proposal} record={record} user={user} busy={busy}
++        confirm={() => setModal('confirm')} revise={() => action('revise')} />}
++    </Messages> : <div className="connection-empty" role="status">
++      {record.status === 'pending' ? <>
++        <h3>Chờ đồng ý trao đổi</h3>
++        <p>{record.senderId === user.id ? 'Đã gửi yêu cầu. Chat sẽ mở khi đối phương đồng ý.' : 'Bạn có một lời mời trao đổi. Hãy phản hồi để mở chat.'}</p>
++        {record.senderId !== user.id && <div className="connection-actions">
++          <button className="button button--primary" disabled={busy} onClick={() => action('accept')}>Đồng ý trao đổi</button>
++          <button className="button button--outline" disabled={busy} onClick={() => action('decline')}>Từ chối</button>
++        </div>}
++      </> : <><h3>{statusOf(record)}</h3><p>Chat bị khóa: {record.status === 'declined' ? 'lời mời đã bị từ chối.' : 'kết nối không còn cho phép trao đổi.'}</p></>}
++    </div>}
++    {modal && modal !== 'report' && <Modal title={modal === 'propose' ? 'Tạo đề xuất học' : modal === 'confirm' ? 'Xác nhận học' : 'Đóng kết nối'} busy={busy} onClose={() => setModal('')}>
++      {message && <p role="alert" className="form-message form-message--error">{message}</p>}
++      {modal === 'propose' ? <form className="connection-proposal-form" onSubmit={event => {
++        event.preventDefault()
++        const fields = Object.fromEntries(new FormData(event.currentTarget))
++        submitAction('propose', { ...fields, fee: Number(fields.fee) })
++      }}>
++        <label className="form-field">Nội dung học<textarea name="content" required maxLength={1000} disabled={busy} /></label>
++        <label className="form-field">Lịch học<input name="schedule" required maxLength={1000} disabled={busy} /></label>
++        <label className="form-field">Học phí (đ/buổi)<input name="fee" type="number" min="1" step="1" required disabled={busy} /></label>
++        <p className="connection-warning">Chỉ ghi phường/quận; chưa chia sẻ địa chỉ chi tiết hoặc hẹn gặp.</p>
++        <button className="button button--primary" disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi đề xuất học'}</button>
++      </form> : modal === 'confirm' ? <>
++        {proposal && record.status === 'chat' && proposal.author !== user.id ? <>
++          <p>{proposal.content}</p><p>Lịch học: {proposal.schedule}</p><p>Học phí: {feeLabel(proposal.fee)}</p>
++          {user.role === 'tutor' && <p>Xác nhận sẽ dùng 1 Token đang giữ.</p>}
++          <button className="button button--primary" disabled={busy} onClick={() => submitAction('confirm')}>{busy ? 'Đang gửi…' : 'Xác nhận học'}</button>
++        </> : <p role="status">Đề xuất đã thay đổi hoặc hết hiệu lực. Hãy quay lại chat để xem bản mới.</p>}
++      </> : <>
++        <p>Bạn muốn đóng cuộc trao đổi này? Sau khi đóng, hai bên không thể gửi thêm tin nhắn.</p>
++        {user.role === 'tutor' && <p>1 Token đang giữ sẽ được trả lại.</p>}
++        <button className="button button--primary" disabled={busy || record.status !== 'chat'} onClick={() => submitAction('close')}>{busy ? 'Đang xử lý…' : 'Xác nhận đóng'}</button>
+       </>}
+-    </article>}
+-    {record.status === 'chat' && <>
+-      <form className="account-form" onSubmit={e => formAction(e, input => mutate(path + '/actions',
+-        { action: 'propose', version: record.version, ...input, fee: Number(input.fee) }))}>
+-        <label className="form-field">Nội dung học<input name="content" required /></label>
+-        <label className="form-field">Lịch học<input name="schedule" required /></label>
+-        <label className="form-field">VNĐ/buổi<input type="number" name="fee" required min="1" /></label>
+-        <button className="button button--primary" disabled={busy}>Gửi đề xuất học</button>
+-      </form>
+-      <button className="button button--outline" disabled={busy} onClick={() => action('close')}>Đóng kết nối và trả Token</button>
+-    </>}
++      <button className="button button--outline" disabled={busy} onClick={() => setModal('')}>Quay lại chat</button>
++    </Modal>}
++    {modal === 'report' && <ReportModal contextType="connection" contextId={record._id} targetName={counterpart(user.role)} selectedMessages={selected}
++      onClose={() => setModal('')} onSubmitted={() => {
++        setModal(''); setComplaining(false); setSelected([]); setReportNotice('Đã gửi phản ánh để quản trị viên xem xét.')
++      }} />}
+   </div>
+ }
+ 
+ export default function ConnectionsPage() {
+-  const { user, mutate } = useAuth()
++  const { user } = useAuth()
+   const { data, error, reload } = useResource(base)
+-  const restriction = useTutorAccess()
+   const [params, setParams] = useSearchParams()
+-  const id=params.get('id')
+-  const select=id=>setParams(id?{id}:{})
++  const id = params.get('id')
++  const classes = params.get('tab') === 'classes'
++  const select = id => setParams(id ? { id } : {})
+   const [message, setMessage] = useState('')
+   const [busy, setBusy] = useState(false)
+-  const record = data?.items.find(c => c._id === id)
++  const [previews, setPreviews] = useState({})
++  const onLatest = useCallback(item => setPreviews(values => values[item.connectionId]?.sequence >= item.sequence
++    ? values : { ...values, [item.connectionId]: item }), [])
++  const lock = useRef(false)
++  const page = useRef(null)
++  const record = data?.items.find(item => item._id === id)
++  useEffect(() => {
++    const header = document.querySelector('.site-header')
++    if (!header) return
++    const measure = () => page.current?.style.setProperty('--connection-header-height', header.getBoundingClientRect().height + 'px')
++    const observer = new ResizeObserver(measure)
++    observer.observe(header)
++    measure()
++    return () => observer.disconnect()
++  }, [])
+   async function run(fn) {
+-    if (busy) return
+-    setBusy(true)
+-    setMessage('')
+-    try { await fn() } catch (err) { setMessage(Object.values(err.fields ?? {}).join(' ') || err.message) }
+-    finally { setBusy(false); reload() }
++    if (lock.current) return false
++    lock.current = true; setBusy(true); setMessage('')
++    try { await fn(); return true }
++    catch (err) {
++      const text = Object.values(err.fields ?? {}).join(' ') || err.message
++      setMessage(user.role === 'parent' ? text.replace(/Token/gi, 'lượt kết nối') : text)
++      return false
++    }
++    finally { lock.current = false; setBusy(false); reload() }
+   }
+-  const send = targetId => run(async () => {
+-    const created = await mutate(base, { targetId, requestId: crypto.randomUUID() })
+-    select(created._id)
+-  })
+-  return <section className="account-page"><div className="container account-page__inner connection-page">
+-    <header className="account-page__heading">
+-      <div>
+-        <h1>Kết nối của tôi</h1>
+-        <p>Mã tài khoản của bạn: {user.id}</p>
+-      </div>
+-    </header>
+-    <LiveStatus/>
+-    <Link className="text-link" to={user.role==='parent'?'/tutors':'/posts'}>{user.role==='parent'?'Tìm gia sư':'Tìm nhu cầu học'}</Link>
+-    {error && <button onClick={reload}>{error} · Thử lại</button>}
+-    {message && <p className="form-message form-message--error" role="alert">{message}</p>}
+-    {!record && (restriction ? <Link className="button button--outline" to="/tutor/dashboard">{restriction}</Link>
+-      : user.role === 'parent' ? <Directory send={send} busy={busy} /> :
+-      <form className="dashboard-card account-lookup" onSubmit={e => { e.preventDefault(); send(e.currentTarget.elements.targetId.value.trim()) }}>
+-        <label className="form-field">Mã tài khoản phụ huynh<input name="targetId" required /></label>
+-        <button disabled={busy} className="button button--primary">Gửi yêu cầu trao đổi</button>
+-      </form>)}
+-    {!error && <div className={'pair-chat' + (record ? ' has-room' : '')}>
+-      <aside className="pair-chat__contacts">
+-        {!data && !error && <p>Đang tải…</p>}
+-        {data?.items.length === 0 && <p>Chưa có yêu cầu.</p>}
+-        {data?.items.map(c => <button key={c._id} className="pair-chat__contact" aria-pressed={record?._id === c._id} onClick={() => { select(c._id); setMessage('') }}>
+-          {c.senderId === user.id ? 'Đã gửi' : 'Đã nhận'} · {c.endedAt ? 'Đã nghỉ' : labels[c.status]} · {c._id.slice(-8)}
++  return <section ref={page} className="connection-page" aria-label="Kết nối và lớp học">
++    <div className="connection-toolbar">
++      <nav aria-label="Kết nối và lớp học">
++        <button aria-current={!classes ? 'page' : undefined} onClick={() => select('')}>Tin nhắn</button>
++        <button aria-current={classes ? 'page' : undefined} onClick={() => setParams({ tab: 'classes' })}>Lớp học</button>
++      </nav>
++      <LiveStatus />
++    </div>
++    {classes ? <div className="connection-classes"><TeachingPanel connectionView /></div> : <div className={'pair-chat' + (record ? ' has-room' : '')}>
++      <aside className="pair-chat__contacts" aria-label="Danh sách hội thoại">
++        <div className="connection-list-heading"><h1>Hội thoại</h1><Link className="text-link" to={user.role === 'parent' ? '/tutors' : '/posts'}>{user.role === 'parent' ? 'Tìm gia sư' : 'Tìm lớp'}</Link></div>
++        {error && <p role="alert">{error} <button onClick={reload}>Thử lại</button></p>}
++        {!data && !error && <p role="status">Đang tải hội thoại…</p>}
++        {data?.items.length === 0 && <p>Chưa có hội thoại. Gửi yêu cầu từ trang {user.role === 'parent' ? 'tìm gia sư' : 'nhu cầu học'} để bắt đầu.</p>}
++        {data?.items.map(item => <button key={item._id} className="pair-chat__contact" aria-pressed={record?._id === item._id} onClick={() => { select(item._id); setMessage('') }}>
++          <span className="connection-avatar" aria-hidden="true">{user.role === 'parent' ? 'GS' : 'PH'}</span>
++          <div className="connection-contact-text"><strong>{counterpart(user.role)}</strong>
++            {item.proposal?.content && <small className="connection-ellipsis">{item.proposal.content}</small>}
++            <small className="connection-ellipsis">{previews[item._id] ? (previews[item._id].mime ? 'Tệp đính kèm' : previews[item._id].text) : item.messageCount ? 'Mở hội thoại để xem tin nhắn' : 'Chưa có tin nhắn'}</small>
++            <span className="connection-status">{statusOf(item)}</span>
++          </div>
+         </button>)}
+       </aside>
+-      {record && <Room key={record._id} record={record} run={run} busy={busy} back={() => select('')} />}
++      {record ? <Room key={record._id} record={record} run={run} busy={busy} message={message} onLatest={onLatest} back={() => select('')} />
++        : <div className="connection-empty connection-welcome"><h2>{id ? 'Hội thoại chưa khả dụng' : 'Trao đổi về việc học'}</h2>
++          <p>{id ? 'Chọn một hội thoại trong danh sách hoặc thử tải lại.' : 'Chọn một hội thoại để xem tin nhắn và thống nhất đề xuất học.'}</p></div>}
+     </div>}
+-    {!record && <TeachingPanel />}
+-  </div></section>
++  </section>
+ }
+diff --git a/client/src/features/ChatMessages.jsx b/client/src/features/ChatMessages.jsx
+--- a/client/src/features/ChatMessages.jsx
++++ b/client/src/features/ChatMessages.jsx
+@@ -4,7 +4,7 @@ import { apiRequest } from './auth/api.js'
+ 
+ const disconnected = 'Mất kết nối. Tin nhắn sẽ được đồng bộ khi kết nối lại.'
+ 
+-export default function ChatMessages({ path, record, onSelect }) {
++export default function ChatMessages({ path, record, onSelect, onLatest, complaintMode = false, selectedIds = [], children, uploadFile, busy }) {
+   const { user, socket } = useAuth()
+   const connectionId = record._id
+   const [items, setItems] = useState([])
+@@ -15,10 +15,17 @@ export default function ChatMessages({ path, record, onSelect }) {
+   const [sending, setSending] = useState(false)
+   const [retry, setRetry] = useState(0)
+   const [loadingOlder, setLoadingOlder] = useState(false)
++  const [failed, setFailed] = useState(false)
++  const [file, setFile] = useState(null)
++  const attachment = useRef(null)
++  const sendLock = useRef(false)
+   const list = useRef(null)
+   const pending = useRef(null)
+   const timeline = useRef(null)
+ 
++  useEffect(() => { if (items.length) onLatest?.(items.at(-1)) }, [items, onLatest])
++  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight }, [record.proposal?.id])
++
+   useEffect(() => {
+     if (!socket) return
+     const control = new AbortController()
+@@ -130,14 +137,17 @@ export default function ChatMessages({ path, record, onSelect }) {
+   async function send(event) {
+     event.preventDefault()
+     const text = draft.trim()
+-    if (!text || !ready || sending || !socket.connected) return
++    if (!text || !ready || sendLock.current || !socket?.connected) return
+     if (pending.current?.text !== text) pending.current = { connectionId, text, requestId: crypto.randomUUID() }
++    sendLock.current = true
+     setSending(true)
++    setFailed(false)
+     setNotice('Đang gửi…')
+     try {
+       const ack = await socket.timeout(8000).emitWithAck('message:send', pending.current)
+       if (!ack.ok) {
+         setNotice(ack.error)
++        setFailed(true)
+         return
+       }
+       timeline.current?.receive(ack.message)
+@@ -145,8 +155,29 @@ export default function ChatMessages({ path, record, onSelect }) {
+       setDraft('')
+       setNotice('Đã gửi')
+     } catch {
+-      setNotice('Chưa nhận được xác nhận từ máy chủ. Bấm Gửi để thử lại.')
+-    } finally { setSending(false) }
++      setNotice('Chưa nhận được xác nhận từ máy chủ. Nội dung được giữ lại để thử lại.')
++      setFailed(true)
++    } finally { sendLock.current = false; setSending(false) }
++  }
++
++  async function sendFile(selected) {
++    if (!selected || busy || sendLock.current) return
++    if (selected.size > 3 * 1024 * 1024) { setNotice('Tệp tối đa 3 MB.'); return }
++    setFile(selected)
++    if (await uploadFile(selected)) { setFile(null); setNotice('Đã gửi tệp.') }
++    else setNotice('Gửi tệp chưa thành công. Bạn có thể thử lại.')
++  }
++
++  async function download(item) {
++    try {
++      const response = await fetch(path + '/files/' + item._id, { credentials: 'same-origin', headers: { 'x-active-role': user.role } })
++      if (!response.ok) throw new Error('Không tải được tệp. Quyền truy cập có thể đã thay đổi.')
++      const url = URL.createObjectURL(await response.blob())
++      const link = document.createElement('a')
++      link.href = url; link.download = item.mime === 'application/pdf' ? 'tai-lieu.pdf' : item.mime === 'image/png' ? 'hinh-anh.png' : 'hinh-anh.jpg'
++      link.click()
++      setTimeout(() => URL.revokeObjectURL(url), 1000)
++    } catch (err) { setNotice(err.message) }
+   }
+ 
+   return <>
+@@ -155,27 +186,41 @@ export default function ChatMessages({ path, record, onSelect }) {
+       {!items.length && !error && <p>{ready ? 'Chưa có tin nhắn.' : 'Đang đồng bộ…'}</p>}
+       {items.map(m => <div key={m._id} className={'chat-message' + (m.senderId === user.id ? ' chat-message--mine' : '')}>
+         <span>{m.senderId === user.id ? 'Bạn' : 'Đối phương'} · {new Date(m.sentAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
+-        {m.mime ? <a className="text-link" download href={path + '/files/' + m._id}>Tải tệp · {m.mime}</a> : <>
++        {m.mime ? <button type="button" className="text-link" onClick={() => download(m)}>Tải {m.mime === 'application/pdf' ? 'tài liệu PDF' : 'hình ảnh'}</button> : <>
+           <p>{m.text}</p>
+-          <button type="button" className="text-link" onClick={() => onSelect(m)}>Chọn làm chứng cứ</button>
++          {complaintMode && <button type="button" className="text-link" aria-pressed={selectedIds.includes(m._id)}
++            disabled={selectedIds.length >= 10 && !selectedIds.includes(m._id)} onClick={() => onSelect(m)}>{selectedIds.includes(m._id) ? 'Bỏ chọn chứng cứ' : 'Chọn làm chứng cứ'}</button>}
+         </>}
+       </div>)}
++      {children}
+     </div>
+     {error && <div role="alert">{error} <button className="text-link" onClick={() => {
+       setReady(false)
+       setRetry(n => n + 1)
+-      if (!socket.connected) socket.connect()
++      if (socket && !socket.connected) socket.connect()
+     }}>Kết nối lại</button></div>}
+     {record.status !== 'closed' && <>
+-      <p>{record.status === 'chat' ? 'Chỉ gửi văn bản. Liên hệ và tệp sẽ mở khi xác nhận học.' : 'Bạn có thể chủ động chia sẻ liên hệ và tệp trong cuộc trò chuyện này.'}</p>
+       <form className="pair-chat__composer" onSubmit={send}>
+-        <div><input aria-label="Tin nhắn" placeholder="Nhập tin nhắn" name="text" maxLength="1000" required
+-          value={draft} disabled={sending} onChange={e => { pending.current = null; setDraft(e.target.value); setNotice('') }} />
++        <small id="connection-file-hint">{record.status === 'chat' ? '📎 Chia sẻ tệp sẽ mở sau khi hai bên xác nhận học.' : 'Có thể gửi ảnh hoặc PDF, tối đa 3 MB.'}</small>
++        <div>
++          <button type="button" className="connection-attach" aria-label="Đính kèm tệp" aria-describedby="connection-file-hint"
++            title={record.status === 'confirmed' ? 'Gửi ảnh hoặc PDF' : 'Cần xác nhận học để gửi tệp'} disabled={record.status !== 'confirmed' || busy || sending || !ready}
++            onClick={() => attachment.current.click()}>📎</button>
++          <input ref={attachment} type="file" hidden accept="image/jpeg,image/png,application/pdf" onChange={event => {
++            const selected = event.target.files[0]; event.target.value = ''; sendFile(selected)
++          }} />
++          <textarea aria-label="Tin nhắn" placeholder="Nhập tin nhắn" name="text" maxLength="1000" rows={2} required
++          value={draft} disabled={sending} onChange={e => { pending.current = null; setDraft(e.target.value); setNotice(''); setFailed(false) }} />
+           <button className="button button--secondary" disabled={!ready || sending || !draft.trim()}>
+-            Gửi
++            {sending ? 'Đang gửi…' : failed ? 'Thử lại' : 'Gửi'}
+           </button></div>
+         {notice && <small role="status">{notice}</small>}
++        {file && <button type="button" className="text-link" disabled={busy || !ready} onClick={() => sendFile(file)}>Thử gửi lại tệp</button>}
+       </form>
+     </>}
++    {record.status === 'closed' && <>
++      {notice && <p className="connection-notice" role="status">{notice}</p>}
++      <p className="connection-notice">Chat bị khóa: kết nối đã đóng. Bạn vẫn có thể xem lịch sử tin nhắn.</p>
++    </>}
+   </>
+ }
+diff --git a/client/src/styles/connections.css b/client/src/styles/connections.css
+--- a/client/src/styles/connections.css
++++ b/client/src/styles/connections.css
+@@ -1,43 +1,96 @@
+-.connection-page { overflow-wrap: anywhere; }
+-.connection-page > p, .connection-page .pair-chat { margin: 0; }
+-.connection-page .pair-chat:not(.has-room) { grid-template-columns: minmax(0, 1fr); }
+-.connection-page .pair-chat:not(.has-room) .pair-chat__contacts {
+-  display: grid;
+-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+-  border: 0;
+-  background: var(--surface);
++.connection-workspace { min-width: 0; }
++.connection-page {
++  height: calc(100dvh - var(--connection-header-height, 89px));
++  min-height: 0;
++  display: flex;
++  flex-direction: column;
++  padding: 0 16px 12px;
++  overflow: hidden;
+ }
+-.connection-page .pair-chat__contacts p { margin: 0; color: #526481; }
+-.connection-page .pair-chat__contact {
+-  min-height: var(--control-height);
+-  border: 1px solid var(--border);
+-  background: white;
+-  text-align: left;
+-  color: var(--navy);
+-  cursor: pointer;
+-}
+-.connection-page .pair-chat__contact:is(:hover, [aria-pressed="true"]) {
+-  background: var(--surface-soft);
+-  border-color: var(--teal);
+-}
+-.connection-page .pair-chat__room {
+-  display: grid;
+-  grid-template-columns: minmax(0, 1fr);
+-  align-content: start;
+-  gap: 14px;
+-  padding: clamp(14px, 2vw, 22px);
+-}
+-.connection-page .pair-chat__room > :is(h2, p) { margin: 0; }
+-.connection-page .pair-chat__room > .button { justify-self: start; }
+-.connection-page .pair-chat__composer { padding: 14px 0 0; }
+-.connection-page .pair-chat__composer .button { width: auto; min-width: 76px; }
+-.connection-page .pair-chat__room .account-form { box-shadow: none; padding: 16px; }
+-.connection-page dialog .button { margin: 4px; }
+-.connection-page .pair-chat__contacts { display: flex; flex-direction: column; gap: 10px; }
+-.connection-page .pair-chat__room, .connection-page .pair-chat__contacts, .connection-page input { min-width: 0; max-width: 100%; }
+-.connection-page dialog { max-width: min(480px, 92vw); margin: auto; color: inherit; }
+-.connection-page dialog::backdrop { background: #132b5870; }
+-@media (max-width: 760px) {
+-  .connection-page .pair-chat { display: block; }
+-  .connection-page .has-room .pair-chat__contacts { display: none; }
++.connection-page :is(div, aside, section, article, form) { min-width: 0; }
++.connection-page :is(button, summary, .connection-status) { word-break: normal; overflow-wrap: normal; }
++.connection-page button { cursor: pointer; }
++.connection-page button:disabled { cursor: not-allowed; opacity: .55; }
++.connection-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; padding: 8px 0; }
++.connection-toolbar nav { display: flex; gap: 8px; flex-shrink: 0; }
++.connection-toolbar nav button { border: 0; background: transparent; color: var(--muted); padding: 8px 12px; border-radius: 8px; white-space: nowrap; }
++.connection-toolbar nav button[aria-current="page"] { background: #e0f3f1; color: #006971; font-weight: 700; }
++.connection-toolbar > p { margin: 0; font-size: .8rem; }
++.connection-page .pair-chat { display: flex; flex: 1; min-height: 0; margin: 0; border-radius: 12px; overflow: hidden; }
++.connection-page .pair-chat__contacts { width: 300px; flex: 0 0 300px; padding: 12px; overflow-y: auto; background: #f7f9fc; border-right: 1px solid var(--border); }
++.connection-list-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
++.connection-list-heading h1 { margin: 0; font-size: 1.15rem; }
++.connection-list-heading a { white-space: nowrap; font-size: .85rem; }
++.connection-page .pair-chat__contact { display: flex; width: 100%; align-items: center; gap: 10px; margin-bottom: 8px; padding: 12px 10px; border: 1px solid transparent; background: white; text-align: left; color: var(--navy); }
++.connection-page .pair-chat__contact:is(:hover, [aria-pressed="true"]) { background: #e8f6f5; border-color: var(--teal); }
++.connection-page .connection-avatar { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 50%; background: #e2ebfa; color: var(--navy); font-size: .8rem; font-weight: 700; object-fit: cover; }
++.connection-contact-text { flex: 1; overflow: hidden; }
++.connection-page .connection-contact-text strong { font-size: .93rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++.connection-page .connection-contact-text small { font-size: .8rem; }
++.connection-ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.connection-status { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 6px; color: #226457; background: #e3f2eb; font-size: .75rem; white-space: nowrap; }
++.connection-page .pair-chat__room { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: white; }
++.connection-page .pair-chat__header { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 10px; padding: 12px 16px; }
++.connection-peer { flex: 1; }
++.connection-peer h2 { margin: 0; font-size: 1rem; }
++.connection-peer small { display: block; color: var(--muted); font-size: .75rem; }
++.connection-header-actions { display: flex; align-items: center; gap: 10px; }
++.connection-header-actions .button { white-space: nowrap; }
++.connection-back { display: none; }
++.connection-menu { position: relative; flex: 0 0 auto; }
++.connection-menu summary { list-style: none; cursor: pointer; border: 1px solid var(--border); border-radius: 8px; padding: 2px 14px; font-size: 1.5rem; }
++.connection-menu summary::-webkit-details-marker { display: none; }
++.connection-menu > div { position: absolute; z-index: 5; right: 0; top: 100%; min-width: 180px; background: white; box-shadow: var(--shadow-sm); border: 1px solid var(--border); border-radius: 10px; padding: 6px; }
++.connection-menu button { display: block; width: 100%; border: 0; background: white; padding: 9px 12px; text-align: left; white-space: nowrap; }
++.connection-menu button:hover { background: var(--surface-soft); }
++.connection-page .connection-warning { flex-shrink: 0; margin: 0; padding: 8px 16px; background: #fff7df; color: #755719; font-size: .8rem; }
++.connection-pinned { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; padding: 8px 16px; background: #eaf7f0; font-size: .85rem; max-height: 105px; overflow-y: auto; overflow-wrap: anywhere; }
++.connection-notice { flex-shrink: 0; margin: 0; padding: 8px 16px; font-size: .85rem; }
++.connection-complaint { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 8px; padding: 8px 16px; background: #edf5ff; font-size: .8rem; }
++.connection-page .pair-chat__messages { flex: 1; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; padding: 16px; gap: 12px; }
++.connection-page .chat-message { width: fit-content; max-width: 70%; flex-shrink: 0; }
++.connection-page .chat-message p { white-space: pre-wrap; font-size: .92rem; overflow-wrap: anywhere; }
++.connection-page .chat-message > span { font-size: .72rem; }
++.connection-page .chat-message .text-link { font-size: .8rem; }
++.connection-page .pair-chat__composer { flex-shrink: 0; padding: 8px 16px 12px; }
++.connection-page .pair-chat__composer > div { align-items: center; }
++.connection-page .pair-chat__composer textarea { flex: 1; width: 0; min-width: 0; min-height: 48px; max-height: 110px; resize: none; padding: 10px; border: 1px solid #cfdaea; border-radius: 10px; font: inherit; line-height: 1.4; }
++.connection-page .pair-chat__composer small { margin: 0 0 6px; }
++.connection-page .pair-chat__composer .button { flex-shrink: 0; width: auto; min-width: 62px; }
++.connection-attach { flex: 0 0 40px; width: 40px; height: 44px; border: 1px solid var(--border); border-radius: 8px; background: white; }
++.connection-proposal { flex-shrink: 0; width: fit-content; max-width: 70%; padding: 14px; border: 1px solid #a8d8d2; border-radius: 12px; background: #f0faf7; overflow-wrap: anywhere; }
++.connection-proposal--mine { align-self: flex-end; }
++.connection-proposal p { margin: 6px 0; }
++.connection-proposal small { color: var(--muted); }
++.connection-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
++.connection-empty { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--muted); }
++.connection-empty h2, .connection-empty h3 { margin-bottom: 8px; color: var(--navy); }
++.connection-empty p { max-width: 480px; }
++.connection-classes { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0; }
++.connection-dialog { width: min(500px, calc(100vw - 24px)); max-height: 85dvh; margin: auto; padding: 20px; border: 1px solid var(--border); border-radius: 14px; overflow-y: auto; color: var(--text); overflow-wrap: anywhere; }
++.connection-dialog::backdrop { background: #132b5870; }
++.connection-dialog__heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
++.connection-dialog__heading h2 { font-size: 1.2rem; margin: 0; }
++.connection-dialog__heading button { padding: 2px 10px; border: 1px solid var(--border); border-radius: 6px; background: white; font-size: 1.25rem; }
++.connection-dialog > .button { margin: 12px 8px 0 0; }
++.connection-proposal-form { display: grid; gap: 14px; }
++.connection-proposal-form :is(input, textarea) { width: 100%; min-width: 0; max-width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
++.connection-proposal-form textarea { min-height: 90px; resize: vertical; }
++.connection-page .report-modal { overflow-wrap: anywhere; }
++@media (max-width: 767px) {
++  .connection-page { padding: 0 8px 8px; }
++  .connection-toolbar { align-items: flex-start; gap: 4px; }
++  .connection-toolbar > p { max-width: 45%; font-size: .7rem; }
++  .connection-toolbar nav { gap: 2px; }
++  .connection-toolbar nav button { padding: 6px 8px; font-size: .85rem; }
++  .connection-page .pair-chat__contacts { width: 100%; flex-basis: 100%; border: 0; }
++  .connection-page .has-room .pair-chat__contacts, .connection-welcome { display: none; }
++  .connection-page .pair-chat__header { flex-wrap: wrap; padding: 10px; gap: 8px; }
++  .connection-back { display: block; flex: 0 0 36px; border: 1px solid var(--border); border-radius: 8px; background: white; padding: 6px; }
++  .connection-header-actions { width: 100%; justify-content: flex-end; }
++  .connection-page .pair-chat__messages { padding: 10px; }
++  .connection-page .pair-chat__composer { padding: 8px 10px 10px; }
++  .connection-page .connection-warning { padding: 8px 10px; font-size: .75rem; }
++  .connection-page .chat-message, .connection-proposal { max-width: 70%; }
++  .connection-actions .button { min-width: 0; white-space: normal; }
+ }
+diff --git a/client/src/layouts/ClientLayout.jsx b/client/src/layouts/ClientLayout.jsx
+--- a/client/src/layouts/ClientLayout.jsx
++++ b/client/src/layouts/ClientLayout.jsx
+@@ -1,8 +1,10 @@
+-import { NavLink, Outlet } from 'react-router-dom'
++import { NavLink, Outlet, useLocation } from 'react-router-dom'
+ import { dashboardPathForRole, roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
+ 
+ export default function ClientLayout(){
+   const {user}=useAuth()
++  const {pathname}=useLocation()
++  if(pathname==='/connections') return <div className="connection-workspace" key={user.id+user.role}><Outlet/></div>
+   const tutor=user.role==='tutor'
+   return <div className="container workspace" key={user.id+user.role}>
+     <aside className="dashboard-card workspace-nav">
+diff --git a/client/src/features/TeachingPanel.jsx b/client/src/features/TeachingPanel.jsx
+--- a/client/src/features/TeachingPanel.jsx
++++ b/client/src/features/TeachingPanel.jsx
+@@ -15,10 +15,10 @@ const REPORT_STATUS_LABELS = Object.freeze({
+   resolved: 'Đã kết luận',
+ })
+ 
+-function TeachingPanel() {
++function TeachingPanel({ connectionView = false }) {
+   const { user, mutate, upload } = useAuth()
+   const teaching = useResource('/api/teaching')
+-  const notifications = useResource('/api/teaching/notifications')
++  const notifications = useResource(connectionView ? null : '/api/teaching/notifications')
+   const reports = useResource('/api/reports/mine')
+ 
+   const [busy, setBusy] = useState(false)
+@@ -163,13 +163,13 @@ function TeachingPanel() {
+ 
+   return (
+     <section id="reviews" className="admin-stack" aria-label="Quản lý lớp học và thông báo">
+-      <CaseActions />
++      {!connectionView && <CaseActions />}
+       <article className="dashboard-card admin-stack">
+         <div className="dashboard-card__heading teaching-heading">
+           <div>
+             <h2>{user?.role === 'tutor' ? 'Lớp đang dạy & đã kết thúc' : 'Lớp đang học & đánh giá cuối'}</h2>
+             <p className="muted">
+-              Kết thúc lớp không tự hoàn Token đã dùng. Bạn có thể gửi yêu cầu xem xét tại <a className="text-link" href="/support">Trung tâm hỗ trợ</a>.
++              {user?.role === 'tutor' ? 'Kết thúc lớp không tự hoàn Token đã dùng. ' : ''}Bạn có thể gửi yêu cầu xem xét tại <a className="text-link" href="/support">Trung tâm hỗ trợ</a>.
+             </p>
+           </div>
+           <div className="admin-actions-row">
+@@ -191,7 +191,7 @@ function TeachingPanel() {
+         {actionState?.mode === 'tutor_end' ? (
+           <form className="admin-impact-box admin-stack" onSubmit={submitTutorEnd}>
+             <div className="dashboard-card__heading">
+-              <h3>Kết thúc lớp dạy ({actionState.record.proposal?.content || actionState.record._id})</h3>
++              <h3>Kết thúc lớp dạy ({actionState.record.proposal?.content || 'Lớp học'})</h3>
+               <button type="button" className="button button--ghost button--small" disabled={busy} onClick={closeAction}>
+                 Hủy
+               </button>
+@@ -237,7 +237,7 @@ function TeachingPanel() {
+                 : 'Hoàn thành phiếu đánh giá cuối cho lớp đã kết thúc'}
+             subtitle={actionState.mode === 'parent_periodic'
+               ? ([actionState.tutorName, actionState.subject].filter(Boolean).join(' · ') || 'Lớp đang học')
+-              : `${actionState.record.proposal?.content || 'Lớp học'} · Kết nối ${actionState.record.connectionId}`}
++                : actionState.record.proposal?.content || 'Lớp học'}
+             submitLabel={actionState.mode === 'parent_end'
+               ? 'Xác nhận kết thúc & gửi phiếu'
+               : actionState.mode === 'parent_periodic'
+@@ -274,7 +274,6 @@ function TeachingPanel() {
+                     <span className={`post-status-pill ${isEnded ? 'post-status-pill--closed' : 'post-status-pill--published'}`}>
+                       {isEnded ? 'Đã kết thúc' : 'Đang học / dạy'}
+                     </span>
+-                    <span>Mã lớp: {record._id.slice(-8)}</span>
+                   </div>
+ 
+                   <h3>{record.proposal?.content || 'Lớp học đã xác nhận'}</h3>
+@@ -370,7 +369,7 @@ function TeachingPanel() {
+         <ReportModal
+           contextType="teaching"
+           contextId={reportTarget._id}
+-          targetName={reportTarget.proposal?.content || `Lớp ${reportTarget._id.slice(-8)}`}
++          targetName={reportTarget.proposal?.content || 'Lớp học'}
+           onClose={() => setReportTarget(null)}
+           onSubmitted={() => {
+             setReportTarget(null)
+@@ -389,7 +388,7 @@ function TeachingPanel() {
+             {myReports.map((item) => (
+               <li key={item.id}>
+                 <div>
+-                  <strong>{item.primaryReasonCode}</strong> · {item.summary}{' '}
++                  {item.summary}{' '}
+                   <span className="neutral-status">{REPORT_STATUS_LABELS[item.status] || item.status}</span>
+                   {item.supplementNote ? <div><small className="muted">Bổ sung: {item.supplementNote}</small></div> : null}
+                   {item.publicConclusion ? <div><small className="muted">Kết luận: {item.publicConclusion}</small></div> : null}
+@@ -412,7 +411,7 @@ function TeachingPanel() {
+         </article>
+       ) : null}
+ 
+-      <article className="dashboard-card admin-stack">
++      {!connectionView && <article className="dashboard-card admin-stack">
+         <div className="dashboard-card__heading">
+           <h3>Thông báo hệ thống</h3>
+         </div>
+@@ -441,7 +440,7 @@ function TeachingPanel() {
+             ))}
+           </ul>
+         )}
+-      </article>
++      </article>}
+     </section>
+   )
+ }
+diff --git a/client/src/components/ReportModal.jsx b/client/src/components/ReportModal.jsx
+--- a/client/src/components/ReportModal.jsx
++++ b/client/src/components/ReportModal.jsx
+@@ -23,7 +23,7 @@ function formatApiError(error, fallback) {
+   return error.message || fallback
+ }
+ 
+-function ReportModal({ contextType, contextId, targetName = '', onClose, onSubmitted }) {
++function ReportModal({ contextType, contextId, targetName = '', selectedMessages = [], onClose, onSubmitted }) {
+   const { user, mutate, upload } = useAuth()
+   const requestIdRef = useRef(crypto.randomUUID())
+ 
+@@ -113,6 +113,7 @@ function ReportModal({ contextType, contextId, targetName = '', onClose, onSubmi
+           description: item.description,
+           evidenceRef: item.evidenceRef,
+           evidenceIds: item.evidenceFiles.map((f) => f.id),
++          ...(selectedMessages.length ? { messageIds: selectedMessages.map(message => message._id) } : {}),
+         })),
+       })
+       onSubmitted?.(res.report)
+@@ -154,6 +155,10 @@ function ReportModal({ contextType, contextId, targetName = '', onClose, onSubmi
+           <p className="form-message form-message--error" role="alert">{policy.error}</p>
+         ) : (
+           <form className="admin-stack" onSubmit={submit}>
++            {selectedMessages.length > 0 && <div className="admin-impact-box">
++              <strong>Tin nhắn làm chứng cứ ({selectedMessages.length})</strong>
++              {selectedMessages.map(message => <p key={message._id}>{message.text || 'Tệp đính kèm'}</p>)}
++            </div>}
+             <label className="form-field">
+               <span>Thời điểm xảy ra (tùy chọn)</span>
+               <input
+@@ -194,7 +199,7 @@ function ReportModal({ contextType, contextId, targetName = '', onClose, onSubmi
+                     >
+                       {policy.reasons.map((reason) => (
+                         <option key={reason.code} value={reason.code}>
+-                          {reason.code} · {reason.groupLabel} · {reason.label}
++                          {reason.groupLabel} · {reason.label}
+                         </option>
+                       ))}
+                     </select>
+diff --git a/client/src/components/NotificationBell.jsx b/client/src/components/NotificationBell.jsx
+--- a/client/src/components/NotificationBell.jsx
++++ b/client/src/components/NotificationBell.jsx
+@@ -18,7 +18,8 @@ const labels = {
+ function destination(item, role) {
+   if (['paymentPaid', 'sandboxPaymentPaid'].includes(item.type)) return role === 'admin'
+     ? '/admin/payments?q=' + encodeURIComponent(item.reference) : '/tutor/credits'
+-  if (['request', 'accept', 'decline', 'close', 'propose', 'revise', 'confirm'].includes(item.type)) return '/connections'
++  if (['request', 'accept', 'decline', 'close', 'propose', 'revise', 'confirm'].includes(item.type)) return '/connections?id=' + encodeURIComponent(item.reference)
++  if (['teachingEnded', 'finalReviewRequested', 'periodicReviewRequested'].includes(item.type)) return '/connections?tab=classes'
+   if (['verified', 'supplement', 'rejected'].includes(item.type)) return '/tutor/dashboard'
+   if (item.type.startsWith('case') || item.type.startsWith('refund') || item.type.startsWith('support')) return '/support'
+   return '/' + role + '/dashboard#notifications'
+@@ -100,10 +101,9 @@ function Bell({ user }) {
+                 onClick={() => read(data.items.filter(item => !item.readAt).map(item => item._id))}>Đánh dấu danh sách đã đọc</button>
+               <ul>{data.items.map(item => <li key={item._id} className={item.readAt ? '' : 'is-unread'}>
+                 <button type="button" disabled={busy} onClick={() => read([item._id], item)}>
+-                  <strong>{labels[item.type] || 'Có cập nhật mới'}</strong>
++                  <strong>{user.role === 'parent' && item.type === 'refundCompleted' ? 'Đã xử lý bồi hoàn' : labels[item.type] || 'Có cập nhật mới'}</strong>
+                   {!item.readAt && <span className="notification-bell__new">Chưa đọc</span>}
+                   <small>{new Date(item.createdAt).toLocaleString('vi-VN')}</small>
+-                  <small>Mã: {item.reference}</small>
+                 </button>
+               </li>)}</ul>
+               <div className="notification-bell__pages">
+diff --git a/server/src/services/connections.js b/server/src/services/connections.js
+--- a/server/src/services/connections.js
++++ b/server/src/services/connections.js
+@@ -9,14 +9,53 @@ import { verifiedTutor } from './verification.js'
+ export function hasContact(value) {
+   const text = value.normalize('NFKC').toLowerCase().normalize('NFD').replace(/[\p{M}\p{Cf}]/gu, '')
+   const compact = text.replace(/[\s_()\-.,:/]+/g, '')
+-  return /(?:\p{Nd}[^\p{L}\p{Nd}]*){9}/u.test(text) || /@|https?:|www\s*\.|\bfb\b|\bface\s*book\b|\bzalo\b/.test(text)
++  const mobile = /(?:\d[\d\s()\-.,:/]*\d)/g
++  const hasMobile = [...text.matchAll(mobile)].some(([part]) => /^(?:0|84)[35789]\d{8}$/.test(part.replace(/\D/g, '')))
++  const numbers = text.replace(/\b(?:[01]?\d|2[0-3])[:h][0-5]\d\b/g, ' gio ')
++    .replace(/\b(\d[\d.,]*(?:\s\d{3})*)\s*(?:đ(?:ong)?|dong|vnd|k)(?=$|[\s,.;/])/g,
++      (match, amount) => amount.replace(/\D/g, '').length < 9 ? ' hoc phi ' : match)
++  return hasMobile || /(?:\p{Nd}[^\p{L}\p{Nd}]*){9}/u.test(numbers) || /@|https?:|www\s*\.|\bfb\b|\bface\s*book\b|\bzalo\b/.test(text)
+     || /facebook|zalo|fbcom/.test(compact)
+     || /[\p{L}\d-]+\.[a-z]{2,}(?:\b|\/)|\b\w+\s*\.\s*(?:com|vn|net|org|io|me|edu|app|co)\b/u.test(text)
+ }
+ 
+-function filtered(value, field) {
+-  const text = requiredText(value, field)
++const normalizeChat = value => value.normalize('NFKC').toLowerCase().normalize('NFD').replace(/[\p{M}\p{Cf}]/gu, '').replace(/đ/g, 'd')
++
++export function hasDetailedAddress(value) {
++  const text = normalizeChat(value).replace(/\s+/g, ' ')
++  return /\b(?:so nha|ngo|ngach|hem|toa|chung cu|can ho)\b\s*[:.,-]?\s*[a-z0-9]/.test(text)
++    || /\bdia chi\s*[:.,-]?\s*(?!(?:phuong|quan|huyen|thi xa|thanh pho|tinh)\b)[a-z0-9]/.test(text)
++    || /\b(?:so|phong|toa)\s*(?:so\s*)?[:#.-]?\s*\d+[a-z0-9/-]*\b/.test(text)
++    || /\b(?:phong|toa)\s+[a-z](?:\d+)?\b/.test(text)
++    || /\b(?:duong|pho)\s+(?!(?:thang|tron|cong|kinh|cao|cheo|trung|phan|gap|parabol|hyperbol|elip)\b)[a-z0-9]/.test(text)
++    || /\b\d+[a-z]?(?:\/\d+[a-z]?)*\s+(?:nguyen|tran|le|pham|hoang|huynh|phan|vo|vu|dang|bui|do|dinh|ly)\s+[a-z]+\b/.test(text)
++}
++
++function phoneFragment(value) {
++  const text = normalizeChat(value).replace(/^(?:(?:so dien thoai|dien thoai|sdt|lien he|so cua (?:minh|toi|em|anh|chi))\s*(?:la\s*)?[:=-]?\s*)/, '')
++  // A fragment must contain only digits/separators. Class, schedule and fee text
++  // breaks the chain rather than contributing unrelated numbers to a phone.
++  if (!/^\+?[\d\s().,/_-]+$/.test(text)) return null
++  return text.replace(/\D/g, '') || null
++}
++
++export function hasSplitPhone(value, recent = []) {
++  let digits = phoneFragment(value)
++  if (!digits) return false
++  for (const previous of recent) {
++    const fragment = phoneFragment(previous.text ?? '')
++    if (!fragment) break
++    digits = fragment + digits
++    if (/^(?:0|84)[35789]\d{8}$/.test(digits)) return true
++    if (digits.length > 11) break
++  }
++  return false
++}
++
++function filtered(value, field, limit = 1000) {
++  const text = requiredText(value, field, limit)
+   ensure(!hasContact(text), 400, 'Hãy bỏ số điện thoại, email, đường dẫn hoặc tài khoản mạng xã hội.')
++  ensure(!hasDetailedAddress(text), 400, 'Không chia sẻ địa chỉ chi tiết trước khi xác nhận học. Chỉ ghi phường/quận.')
+   return text
+ }
+ 
+@@ -106,6 +145,7 @@ export function transition(req) {
+         next.proposal = null
+       } else if (action === 'propose') {
+         ensure(Number.isSafeInteger(fee) && fee > 0 && !hasContact(String(fee)), 400, 'Học phí không hợp lệ.')
++        filtered(requiredText(content, 'content') + ' ' + requiredText(schedule, 'schedule'), 'proposal', 2001)
+         next.proposal = { id: randomUUID(), author: actor, content: filtered(content, 'content'),
+           schedule: filtered(schedule, 'schedule'), fee }
+       } else {
+@@ -169,6 +209,11 @@ export function sendMessage(req, attachment) {
+       message.mime = attachment.mime
+     } else {
+       message.text = confirmed ? requiredText(req.body.text, 'text') : filtered(req.body.text, 'text')
++      if (!confirmed) {
++        const recent = await collection('messages').find({ connectionId: c._id, senderId }, { session, projection: { text: 1 } })
++          .sort({ sequence: -1 }).limit(12).toArray()
++        ensure(!hasSplitPhone(message.text, recent), 400, 'Không chia số điện thoại thành nhiều tin trước khi xác nhận học.')
++      }
+     }
+     const updated = await collection('connections').findOneAndUpdate({ _id: c._id, status: c.status },
+       { $inc: { messageCount: 1 } }, { session, returnDocument: 'after' })
+diff --git a/server/test/connections.test.js b/server/test/connections.test.js
+new file mode 100644
+--- /dev/null
++++ b/server/test/connections.test.js
+@@ -0,0 +1,114 @@
++import { before, after, describe, test } from 'node:test'
++import assert from 'node:assert/strict'
++import { randomUUID } from 'node:crypto'
++import { MongoMemoryReplSet } from 'mongodb-memory-server'
++import { connectDatabase, disconnectDatabase } from '../src/config/database.js'
++import User from '../src/models/User.js'
++import { collection, transaction } from '../src/services/domain.js'
++import { hasContact, hasDetailedAddress, hasSplitPhone, sendMessage, transition } from '../src/services/connections.js'
++import { postTokens, readWallet } from '../src/services/tokens.js'
++
++test('UC2: detailed address detection permits wards, districts and lesson numbers', () => {
++  for (const text of ['Số nhà 12', 'so nha: 12/3', 'Số 25 Nguyễn Trãi', '12/3 Nguyễn Trãi',
++    'Ngõ 15', 'ngách 4/2', 'hẻm 23', 'Đường Nguyễn Huệ', 'phố Lê Lợi', 'Tòa A', 'toà nhà Sunrise',
++    'Phòng 501', 'phòng A1', 'Tòa Landmark 81', 'Căn hộ 203', 'Chung cư Bình Minh', 'ｓố ｎｈà １２', 'ngõ\u200b 12']) {
++    assert.equal(hasDetailedAddress(text), true, text)
++  }
++  for (const text of ['Phường 12, Quận 3', 'Địa chỉ: phường 12, quận 3', 'phường Dịch Vọng, quận Cầu Giấy', 'Lớp 10 Toán',
++    'Thứ 2, 4, 6 lúc 18:30 đến 20:00', 'Học phí 300.000 đ/buổi, 90 phút',
++    'Bài tập đường tròn, đường thẳng, đường cao', 'Phòng học trực tuyến']) {
++    assert.equal(hasDetailedAddress(text), false, text)
++    assert.equal(hasContact(text), false, text)
++  }
++})
++
++test('UC2: consecutive phone fragments do not combine lesson, time and fee numbers', () => {
++  const recent = (...texts) => texts.map(text => ({ text })) // newest first
++  assert.equal(hasSplitPhone('4567', recent('123', '090')), true)
++  assert.equal(hasSplitPhone('６７８', recent('345', 'SĐT: 0912')), true)
++  assert.equal(hasSplitPhone('4567', recent('123', '+84 90')), true)
++  assert.equal(hasSplitPhone('300000', recent('18:30', 'Lớp 10')), false)
++  assert.equal(hasSplitPhone('300.000 đ/buổi', recent('090', '123')), false)
++  assert.equal(hasSplitPhone('4567', recent('Học thứ 2', '123', '090')), false)
++  assert.equal(hasSplitPhone('6', recent('4', '2', '10')), false)
++  assert.equal(hasSplitPhone('300000', recent('90', '200000')), false)
++})
++
++describe('UC2 pre-confirmation service guards', () => {
++  let repl, parent, tutor
++  before(async () => {
++    repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
++    await connectDatabase(repl.getUri('uc2_guards'))
++    parent = await User.create({ name: 'Phụ huynh UC2', role: 'parent', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only' })
++    tutor = await User.create({ name: 'Gia sư UC2', role: 'tutor', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only',
++      profile: { location: 'Quận 3', offers: [{ subject: 'Toán', level: '10', fee: 300000, minutes: 90 }] } })
++    await collection('verification').insertOne({ _id: tutor.id, status: 'verified' })
++  })
++  after(async () => { await disconnectDatabase(); await repl?.stop() })
++  async function chat() {
++    const _id = randomUUID()
++    await collection('connections').insertOne({ _id, parentId: parent.id, tutorId: tutor.id, status: 'chat', version: 1, messageCount: 0 })
++    return _id
++  }
++  const req = (id, user, body) => ({ params: { id }, authUser: { id: user.id }, activeRole: user.role, body })
++  const send = (id, text, user = parent, requestId = randomUUID()) => sendMessage(req(id, user, { text, requestId }))
++  const propose = (id, fields) => transition(req(id, tutor, { action: 'propose', version: 1,
++    content: 'Toán lớp 10', schedule: 'Thứ 2, 4 lúc 18:30', fee: 300000, ...fields }))
++
++  test('blocks details in chat and either proposal field, leaves state and Tokens unchanged', async () => {
++    const id = await chat()
++    const wallet = await readWallet(tutor.id)
++    for (const text of ['Số nhà 12', 'ngõ 25', 'ngách 4', 'Đường Nguyễn Trãi', 'Tòa B', 'Phòng 501']) {
++      await assert.rejects(send(id, text), { status: 400 })
++      await assert.rejects(propose(id, { content: text }), { status: 400 })
++      await assert.rejects(propose(id, { schedule: text }), { status: 400 })
++    }
++    await assert.rejects(propose(id, { content: 'Số nhà', schedule: '12' }), { status: 400 })
++    assert.equal(await collection('messages').countDocuments({ connectionId: id }), 0)
++    assert.equal(await collection('messageRequests').countDocuments(), 0)
++    assert.equal((await collection('connections').findOne({ _id: id })).version, 1)
++    assert.deepEqual(await readWallet(tutor.id), wallet)
++    await send(id, 'Phường 12, Quận 3. Lớp 10, học 18:30, 300.000 đ/buổi')
++    assert.equal((await propose(id, { schedule: 'Phường 12, Quận 3; 18:30 thứ 2' })).proposal.fee, 300000)
++  })
++
++  test('blocks the completing fragment, keeps idempotency and isolates users/connections', async () => {
++    const id = await chat(), other = await chat()
++    const key = randomUUID()
++    const first = await send(id, '090', parent, key)
++    assert.equal((await send(id, '090', parent, key))._id, first._id)
++    await send(other, '123')
++    await send(id, '123', tutor)
++    await send(id, '123')
++    await assert.rejects(send(id, '4567'), { status: 400 })
++    assert.equal(await collection('messages').countDocuments({ connectionId: id, senderId: parent.id }), 2)
++    assert.equal((await collection('connections').findOne({ _id: id })).messageCount, 3)
++    await send(id, 'Lớp 10, giờ 18:30, học phí 300.000 đ')
++    await send(id, '4567')
++    await send(other, '090')
++    await send(other, '4567')
++  })
++
++  test('concurrent fragments cannot bypass the transactional guard', async () => {
++    const id = await chat()
++    await send(id, '090')
++    const results = await Promise.allSettled([send(id, '123'), send(id, '4567')])
++    assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
++    assert.equal(results.find(result => result.status === 'rejected').reason.status, 400)
++    assert.equal(await collection('messages').countDocuments({ connectionId: id }), 2)
++  })
++
++  test('confirmation still consumes one held Token and unlocks sharing', async () => {
++    const id = await chat()
++    await transaction(async session => {
++      await postTokens({ type: 'purchase', tutorId: tutor.id, reference: randomUUID() }, session)
++      await postTokens({ type: 'hold', tutorId: tutor.id, parentId: parent.id, reference: id }, session)
++    })
++    const proposed = await propose(id, {})
++    await transition(req(id, parent, { action: 'confirm', version: 2, proposalId: proposed.proposal.id }))
++    const shared = await send(id, 'Số nhà 12, đường Nguyễn Trãi; SĐT 0901234567')
++    assert.ok(shared.text.includes('0901234567'))
++    assert.equal((await readWallet(tutor.id)).used, 1)
++    assert.equal(await collection('teachingRecords').countDocuments({ connectionId: id }), 1)
++  })
++})
+diff --git a/server/scripts/uc2-ui.mjs b/server/scripts/uc2-ui.mjs
+new file mode 100644
+--- /dev/null
++++ b/server/scripts/uc2-ui.mjs
+@@ -0,0 +1,165 @@
++import assert from 'node:assert/strict'
++import { randomUUID } from 'node:crypto'
++import { createServer } from 'node:http'
++import { mkdtemp } from 'node:fs/promises'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import { chromium } from 'playwright-core'
++import { PDFDocument } from 'pdf-lib'
++import { MongoMemoryReplSet } from 'mongodb-memory-server'
++import { connectDatabase, disconnectDatabase } from '../src/config/database.js'
++import { createApp } from '../src/app.js'
++import { attachRealtime } from '../src/realtime.js'
++import User from '../src/models/User.js'
++import { hashPassword } from '../src/utils/password.js'
++import { collection, transaction } from '../src/services/domain.js'
++import { postTokens } from '../src/services/tokens.js'
++import { sendRequest, transition } from '../src/services/connections.js'
++
++const artifacts = await mkdtemp(join(tmpdir(), 'educonect-uc2-ui-'))
++console.log('Screenshots:', artifacts)
++let repl, server, io, browser, app
++const errors = []
++try {
++  repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
++  await connectDatabase(repl.getUri('uc2_ui'))
++  server = createServer()
++  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
++  const origin = 'http://127.0.0.1:' + server.address().port
++  const config = { nodeEnv: 'test', production: false, appOrigin: origin, sessionSecret: randomUUID(),
++    sessionTtlHours: 1, sessionCookieName: 'uc2.sid', loginRateLimitMax: 100, registerRateLimitMax: 100 }
++  app = createApp({ config, serveClient: true })
++  server.on('request', app)
++  io = await attachRealtime(server, app, config)
++  browser = await chromium.launch({ channel: 'chrome', headless: true })
++  const password = randomUUID(), passwordHash = await hashPassword(password)
++  const req = (user, body, id) => ({ authUser: { id: user.id }, activeRole: user.role, body, params: { id } })
++
++  async function account(role) {
++    return User.create({ name: role === 'parent' ? 'Phụ huynh kiểm thử' : 'Gia sư kiểm thử', role,
++      emailNormalized: randomUUID() + '@example.test', passwordHash,
++      profile: { location: 'Quận 3', offers: [{ subject: 'Toán', level: '10', fee: 300000, minutes: 90 }] } })
++  }
++  async function open(user, width) {
++    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 768 } })
++    const csrf = async () => (await (await context.request.get(origin + '/api/auth/csrf')).json()).csrfToken
++    const response = await context.request.post(origin + '/api/auth/login', { headers: { Origin: origin, 'x-csrf-token': await csrf() }, data: { email: user.emailNormalized, password } })
++    assert.equal(response.status(), 200)
++    const page = await context.newPage()
++    page.setDefaultTimeout(12000)
++    page.on('pageerror', error => errors.push(error.message))
++    return page
++  }
++  async function check(page, name) {
++    const dimensions = await page.evaluate(() => {
++      const root = globalThis.document.documentElement, list = globalThis.document.querySelector('.pair-chat__contacts')
++      const room = globalThis.document.querySelector('.pair-chat__room'), messages = globalThis.document.querySelector('.pair-chat__messages')
++      return { horizontal: root.scrollWidth - globalThis.innerWidth, vertical: root.scrollHeight - globalThis.innerHeight,
++        list: list?.getBoundingClientRect().width, room: room?.getBoundingClientRect().width,
++        header: globalThis.document.querySelector('.pair-chat__header')?.getBoundingClientRect().height,
++        timeline: messages ? { height: messages.clientHeight, scroll: messages.scrollHeight } : null }
++    })
++    assert.ok(dimensions.horizontal <= 1, name + ' horizontal overflow: ' + JSON.stringify(dimensions))
++    assert.ok(dimensions.vertical <= 1, name + ' page overflow: ' + JSON.stringify(dimensions))
++    if (page.viewportSize().width === 1366 && dimensions.room) assert.equal(dimensions.list, 300)
++    if (dimensions.header) assert.ok(dimensions.header < 160, name + ' header stacked vertically')
++    if (dimensions.timeline) assert.ok(dimensions.timeline.height > 70, name + ' timeline collapsed')
++    await page.screenshot({ path: join(artifacts, name + '.png'), fullPage: true })
++    console.log('OK', page.viewportSize().width, name)
++  }
++  for (const width of [1366, 390]) {
++    const parent = await account('parent'), tutor = await account('tutor')
++    await collection('verification').insertOne({ _id: tutor.id, status: 'verified' })
++    await transaction(session => postTokens({ type: 'purchase', tutorId: tutor.id, reference: randomUUID() }, session))
++    const record = await sendRequest(req(parent, { targetId: tutor.id, requestId: randomUUID() }))
++    const parentPage = await open(parent, width), tutorPage = await open(tutor, width)
++    await parentPage.goto(origin + '/connections?id=' + record._id)
++    await tutorPage.goto(origin + '/connections?id=' + record._id)
++    await tutorPage.getByRole('button', { name: 'Đồng ý trao đổi', exact: true }).waitFor()
++    await check(parentPage, width + '-parent-pending')
++    await check(tutorPage, width + '-tutor-pending')
++    await tutorPage.getByRole('button', { name: 'Đồng ý trao đổi', exact: true }).click()
++    await parentPage.getByLabel('Tin nhắn', { exact: true }).waitFor()
++    await tutorPage.getByLabel('Tin nhắn', { exact: true }).fill('Lớp 10, học 18:30, học phí 300.000 đ/buổi')
++    await tutorPage.getByRole('button', { name: 'Gửi', exact: true }).click()
++    await parentPage.locator('.chat-message p').getByText('Lớp 10, học 18:30, học phí 300.000 đ/buổi', { exact: true }).waitFor()
++    assert.equal(await parentPage.getByLabel('Đính kèm tệp').isDisabled(), true)
++    assert.equal(await parentPage.getByText('Chọn làm chứng cứ', { exact: true }).count(), 0)
++    await parentPage.getByLabel('Tin nhắn', { exact: true }).fill('Nhà ở số nhà 12')
++    await parentPage.getByRole('button', { name: 'Gửi', exact: true }).click()
++    await parentPage.getByRole('button', { name: 'Thử lại', exact: true }).waitFor()
++    assert.equal(await parentPage.getByLabel('Tin nhắn', { exact: true }).inputValue(), 'Nhà ở số nhà 12')
++    await parentPage.getByLabel('Tin nhắn', { exact: true }).fill('Nội dung dài '.repeat(65))
++    await parentPage.getByRole('button', { name: 'Gửi', exact: true }).click()
++    await parentPage.locator('.pair-chat__composer').getByText('Đã gửi', { exact: true }).waitFor()
++    await check(parentPage, width + '-parent-chat')
++    await check(tutorPage, width + '-tutor-chat')
++    await parentPage.context().setOffline(true)
++    await parentPage.waitForFunction(() => globalThis.document.querySelector('.connection-toolbar').textContent.includes('Mất kết nối'))
++    await check(parentPage, width + '-offline')
++    await parentPage.context().setOffline(false)
++    await parentPage.waitForFunction(() => globalThis.document.querySelector('.connection-toolbar').textContent.includes('Đã kết nối trực tuyến'))
++    assert.ok(!(await parentPage.locator('.connection-page').innerText()).includes('Token'))
++    await parentPage.getByLabel('Tùy chọn hội thoại').click()
++    await parentPage.getByRole('button', { name: 'Báo cáo', exact: true }).click()
++    await parentPage.getByRole('button', { name: 'Chọn làm chứng cứ', exact: true }).first().click()
++    await parentPage.getByRole('button', { name: 'Tiếp tục báo cáo', exact: true }).click()
++    await parentPage.getByRole('dialog').getByText('Tin nhắn làm chứng cứ (1)', { exact: true }).waitFor()
++    await parentPage.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true }).click()
++    await parentPage.locator('.connection-complaint').getByRole('button', { name: 'Hủy', exact: true }).click()
++    await tutorPage.getByRole('button', { name: 'Tạo đề xuất học', exact: true }).click()
++    await tutorPage.getByLabel('Nội dung học').fill('Toán lớp 10')
++    await tutorPage.getByLabel('Lịch học', { exact: true }).fill('Thứ 2, 4 lúc 18:30; phường 12, quận 3')
++    await tutorPage.getByLabel('Học phí (đ/buổi)').fill('300000')
++    await tutorPage.getByRole('button', { name: 'Gửi đề xuất học', exact: true }).click()
++    await parentPage.locator('.connection-proposal').getByRole('button', { name: 'Xác nhận học', exact: true }).waitFor()
++    await check(parentPage, width + '-parent-proposal')
++    await parentPage.locator('.connection-proposal').getByRole('button', { name: 'Xác nhận học', exact: true }).click()
++    const dialog = parentPage.getByRole('dialog')
++    await dialog.getByText('Học phí: 300.000 đ/buổi', { exact: true }).waitFor()
++    assert.ok(!(await dialog.innerText()).includes('Token'))
++    await check(parentPage, width + '-confirm-dialog')
++    await dialog.getByRole('button', { name: 'Xác nhận học', exact: true }).click()
++    await parentPage.getByLabel('Thông tin lớp đã xác nhận').waitFor()
++    assert.equal(await parentPage.getByLabel('Đính kèm tệp').isEnabled(), true)
++    const pdf = await PDFDocument.create(); pdf.addPage()
++    await parentPage.locator('.pair-chat__composer input[type=file]').setInputFiles({ name: 'bai-hoc.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) })
++    await tutorPage.getByRole('button', { name: 'Tải tài liệu PDF', exact: true }).waitFor()
++    const downloaded = tutorPage.waitForEvent('download')
++    await tutorPage.getByRole('button', { name: 'Tải tài liệu PDF', exact: true }).click()
++    assert.equal((await downloaded).suggestedFilename(), 'tai-lieu.pdf')
++    await check(parentPage, width + '-parent-confirmed')
++    await check(tutorPage, width + '-tutor-confirmed')
++    if (width === 390) {
++      await parentPage.getByLabel('Quay lại danh sách').click()
++      await parentPage.getByLabel('Danh sách hội thoại').waitFor({ state: 'visible' })
++      await check(parentPage, width + '-mobile-list')
++    }
++    await parentPage.getByRole('button', { name: 'Lớp học', exact: true }).click()
++    await parentPage.locator('.teaching-card').waitFor()
++    assert.ok(!(await parentPage.locator('.connection-page').innerText()).includes('Token'))
++    assert.equal(await parentPage.getByText('Thông báo hệ thống', { exact: true }).count(), 0)
++    await check(parentPage, width + '-classes')
++
++    const closeParent = await account('parent')
++    const closable = await sendRequest(req(tutor, { targetId: closeParent.id, requestId: randomUUID() }))
++    await transition(req(closeParent, { action: 'accept', version: 0 }, closable._id))
++    await tutorPage.goto(origin + '/connections?id=' + closable._id)
++    await tutorPage.getByLabel('Tùy chọn hội thoại').click()
++    await tutorPage.getByRole('button', { name: 'Đóng kết nối', exact: true }).click()
++    assert.equal((await collection('connections').findOne({ _id: closable._id })).status, 'chat')
++    await tutorPage.getByRole('dialog').getByRole('button', { name: 'Xác nhận đóng', exact: true }).click()
++    await tutorPage.getByText('Chat bị khóa: kết nối đã đóng. Bạn vẫn có thể xem lịch sử tin nhắn.', { exact: true }).waitFor()
++    await check(tutorPage, width + '-closed')
++    await parentPage.context().close(); await tutorPage.context().close()
++  }
++  assert.deepEqual(errors, [])
++  console.log('UC2 UI passed: 1366px and 390px, parent and tutor, Socket.IO and API unchanged.')
++} finally {
++  await browser?.close()
++  await new Promise(resolve => io ? io.close(resolve) : resolve())
++  if (server?.listening) await new Promise(resolve => server.close(resolve))
++  if (app?.sessionStore) await new Promise(resolve => app.sessionStore.close(resolve))
++  await disconnectDatabase()
++  await repl?.stop()
++}

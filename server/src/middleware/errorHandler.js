@@ -4,10 +4,18 @@ export function notFoundApi(_req, res) {
   res.status(404).json({ error: { code: 'API_NOT_FOUND', message: 'API không tồn tại.' } })
 }
 
-export function errorHandler(error, _req, res, _next) {
+export function errorHandler(error, req, res, next) {
+  res.locals.errorCode = error.code ?? error.type ?? 'INTERNAL_ERROR'
+  const expected = error instanceof HttpError || error?.type === 'entity.too.large'
+    || error?.type === 'entity.parse.failed' || error?.code === 11000
+  if (!expected || error.status >= 500) {
+    req.app.locals.logger?.error('HTTP request failed', { ...req.logContext, error })
+  }
+  if (res.headersSent) return next(error)
   if (error instanceof HttpError) {
     const payload = { code: error.code, message: error.message }
     if (error.fields) payload.fields = error.fields
+    if (error.missing) payload.missing = error.missing
     return res.status(error.status).json({ error: payload })
   }
 
@@ -28,10 +36,6 @@ export function errorHandler(error, _req, res, _next) {
     'MongoServerSelectionError',
     'MongoNetworkError',
   ].includes(error?.name)
-
-  if (process.env.NODE_ENV !== 'test') {
-    console.error(databaseUnavailable ? 'Database unavailable.' : 'Unhandled server error.')
-  }
 
   return res.status(databaseUnavailable ? 503 : 500).json({
     error: {

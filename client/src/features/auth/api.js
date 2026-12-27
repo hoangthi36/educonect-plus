@@ -5,6 +5,7 @@ export class ApiError extends Error {
     this.status = status
     this.code = payload?.error?.code || 'REQUEST_FAILED'
     this.fields = payload?.error?.fields || null
+    this.missing = payload?.error?.missing || []
   }
 }
 

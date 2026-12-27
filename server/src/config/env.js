@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
+import { Banks } from 'vietnam-qr-pay'
 
 const configDirectory = path.dirname(fileURLToPath(import.meta.url))
 
@@ -34,9 +35,21 @@ function positiveInteger(value, fallback, { min = 1, max = Number.MAX_SAFE_INTEG
   return parsed
 }
 
+export function readVietQR(env) {
+  const bankBin = env.VIETQR_BANK_BIN?.trim()
+  const bankNumber = env.VIETQR_ACCOUNT_NUMBER?.trim()
+  const accountName = env.VIETQR_ACCOUNT_NAME?.trim()
+  const bank = Banks.find(b => b.bin === bankBin && !b.deprecated && b.vietQRStatus >= 0)
+  if (!bank || !/^\d{1,19}$/.test(bankNumber ?? '') || !accountName || accountName.length > 100) return null
+  return { bankBin, bankNumber, accountName, bankName: bank.shortName }
+}
+
 export function readConfig(env = process.env) {
   const nodeEnv = env.NODE_ENV?.trim() || 'development'
   const production = nodeEnv === 'production'
+  if (production && env.PAYMENT_SANDBOX === 'true') {
+    throw new Error('PAYMENT_SANDBOX không được bật trong production.')
+  }
   const mongoUri = required(env, 'MONGODB_URI')
   const sessionSecret = required(env, 'SESSION_SECRET')
   const appOriginValue = required(env, 'APP_ORIGIN')
@@ -74,5 +87,9 @@ export function readConfig(env = process.env) {
     loginRateLimitMax: positiveInteger(env.LOGIN_RATE_LIMIT_MAX, 10, { min: 1, max: 1000 }),
     registerRateLimitMax: positiveInteger(env.REGISTER_RATE_LIMIT_MAX, 5, { min: 1, max: 1000 }),
     sessionCookieName: 'educonect.sid',
+    reviewWorker: env.ENABLE_REVIEW_WORKER === 'true',
+    vietQR: readVietQR(env),
+    paymentSandbox: !production && env.PAYMENT_SANDBOX === 'true',
+    supportPhone: /^\+?\d{8,15}$/.test(env.SUPPORT_PHONE?.trim()) ? env.SUPPORT_PHONE.trim() : '',
   }
 }

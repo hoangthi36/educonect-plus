@@ -66,6 +66,10 @@ Dùng X theo UC10.4 trên toàn bộ ứng viên khớp. Hiển thị cách sắ
 
 Gia sư chọn gói **300.000 đồng = 2 Token**. Hệ thống tạo mã giao dịch và mã VietQR kèm số tiền, nội dung chuyển khoản và trạng thái thanh toán. Chỉ cộng 2 Token sau khi giao dịch được xác nhận thành công. Một giao dịch chỉ được cộng một lần. Nếu đang chờ đối soát, gia sư có thể tra cứu bằng mã giao dịch.
 
+**Bổ sung kiểm thử 26/12/2026:** ngoài production, `PAYMENT_SANDBOX=true` cho phép gia sư đã xác minh tạo đơn VietQR mẫu và bấm **Đã thanh toán** để mô phỏng giao dịch thành công. Máy chủ xác nhận, cộng 2 Token qua sổ UC5, ghi audit và thông báo cho Admin có quyền Token trong cùng transaction. Đơn sandbox được đánh dấu riêng, không dùng để ghi nhận chuyển khoản ngân hàng thật. Production từ chối bật sandbox. Luồng đối soát thủ công vẫn áp dụng cho đơn thông thường; PayOS chưa thuộc phạm vi. Mua Token không thay thế bước đồng ý trao đổi và giữ 1 Token của UC2.
+
+Thông báo trong ứng dụng được gom vào biểu tượng chuông cho từng tài khoản và vai trò, sắp xếp theo thời gian mới nhất, có số chưa đọc và đánh dấu đã đọc. Realtime phát sau commit; lịch đồng bộ trình duyệt mỗi 30 giây khi trang đang hiển thị và khi quay lại trang lấy bù sự kiện bị bỏ lỡ. Không dùng lịch này để tải tin nhắn chat.
+
 Phụ huynh và gia sư trực tiếp thỏa thuận học phí, thời điểm thanh toán và xử lý tiền khi dừng dạy. Doanh thu nền tảng được tính từ giao dịch mua Token thành công.
 
 ### UC5. Quản lý lịch sử giao dịch
@@ -93,7 +97,11 @@ Khi UC2 thành công, hệ thống lưu một giao dịch xác nhận lớp gồ
 
 ### UC7. Quản lý bài đăng
 
+UI 27/12: Bảng tin và Bài của tôi là hai mục điều hướng cấp cao. Soạn bài tại `/posts/new`; quản lý tại `/posts/mine`, sửa/xem qua mã bài. Form ba nhóm, nhãn theo vai trò, ảnh tùy chọn và ngân sách/học phí thỏa thuận; chủ bài có thể xóa mềm bản nháp. Bảng tin có ba tab công khai, bộ lọc thu gọn, thẻ ngang và trạng thái yêu cầu. Giữ dữ liệu lịch cũ; nếu thiếu giờ, hiển thị chưa cập nhật giờ.
+
 Phụ huynh đăng nhu cầu tìm gia sư. Gia sư đăng bài giới thiệu hoặc ưu đãi học phí. Bài đăng gồm tiêu đề, nội dung, môn, trình độ, khu vực tương đối, khung giờ và ngân sách hoặc mức phí mỗi buổi. Chủ bài có thể xem trước, sửa và đóng bài khi đã tìm được người phù hợp.
+
+**Thống nhất 27/12/2026:** chỉ có một Bảng tin tại `/posts`, dùng cùng biểu mẫu, nguồn dữ liệu và xử lý cho bài văn bản hoặc bài có ảnh. Ảnh là tùy chọn; hỗ trợ lưu nháp, tìm từ khóa, lọc môn, trình độ, khu vực, học phí và quản lý Bài của tôi. Bỏ màn hình và bộ xử lý bài đăng nhanh. `/posts/feed` chuyển hướng về `/posts` và giữ tham số lọc. Bài cũ giữ mã bài, nội dung, phiên bản, mốc công khai và lịch sử kết nối khi chuyển sang định dạng chung.
 
 Bảng tin công khai chặn thông tin liên hệ trong văn bản và dùng OCR kiểm tra chữ trong ảnh bài đăng. Quy tắc này áp dụng cho bài đăng công khai. Chat trước xác nhận học chỉ nhận văn bản theo UC2. Nút **Gửi yêu cầu trao đổi** trên bài mở đúng luồng kết nối với tác giả.
 
@@ -250,7 +258,7 @@ P03 chỉ xét hành vi trên nền tảng. Việc đối soát và thanh toán 
 - Tiếp nhận → đang xét → chờ bổ sung nếu cần → kết luận từng mục → thực thi → hoàn thành. Kết luận gồm có căn cứ, bị bác, thiếu căn cứ hoặc trùng vụ. Chỉ mục có căn cứ sau quyết định chính thức mới có hiệu lực. Hoàn thành đơn bị bác trừ 0. Bồi hoàn vẫn cần đủ điều kiện UC10. Kết luận và thực thi có khóa chống lặp. Gửi lại, mở lại để xem hoặc retry không tạo thêm phạt.
 - Gộp cùng sự việc, cùng người chịu trách nhiệm và cùng vai trò vào một incidentId. Lưu tất cả lý do, áp mức cơ bản cao nhất được xác nhận cho vụ đó. Hai hành vi độc lập có hai incidentId. Chỉ T02 có hành vi dừng dạy trái thỏa thuận được đánh dấu tính K. Ví dụ cùng vụ T01 và T02 được xác nhận lần đầu trừ 10, K = 1 nếu dừng dạy trái thỏa thuận. Quy đổi 10/100 thành 0,5/5 nội bộ, R giữ nguyên. Khi lật một mục, tính lại từ các mục còn hiệu lực theo mốc quyết định gốc.
 - **Khác** có ở cả hai vai trò. Yêu cầu mô tả và chứng cứ. Mặc định chưa có mức phạt. Admin có thể gán về mã hiện hữu, bác, yêu cầu bổ sung hoặc tạo đề xuất mã mới. Mã mới cần vai trò, nhóm, mô tả hành vi, bằng chứng tối thiểu, mức chuẩn 5/10/20 và ngày hiệu lực. Khi cần tỷ lệ mới, người có quyền quản lý chính sách duyệt phiên bản riêng trước khi dùng. Không nhập tùy ý phần trăm vào vụ việc. Chính sách mới áp dụng cho sự việc từ ngày hiệu lực. Nếu vụ cũ không có điều khoản phù hợp tại thời điểm xảy ra, lưu phản hồi với mức 0, không tính vào ngưỡng khóa.
-- Nếu quyết định sai, ghi phiên bản đảo, tính lại quyền và điểm từ nguồn, đóng đúng lý do hạn chế và thông báo kết quả. Tránh đưa bằng chứng vào đánh giá công khai.
+- Nếu quyết định sai, ghi phiên bản đảo, tính lại quyền và điểm từ nguồn, đóng đúng lý do hạn chế và thông báo kết quả. Tránh đưa bằng chứng vào đánh giá công
 
 
 ## 3. Đặc tả giao diện

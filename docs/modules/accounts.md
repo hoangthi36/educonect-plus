@@ -86,3 +86,11 @@ Ngắt đường truyền sau khi MongoDB commit, trước ACK, gửi lại cùn
 ## [20/12 · UC8, UC9 và UC10 · Giải trình khi bị khóa vai trò](../sessions/2026-12-20-uc8-giai-trinh.md)
 
 Khi đủ bốn vụ, khóa vai trò gia sư. Vẫn cho đọc thông báo, sổ riêng và vụ của mình, bổ sung chứng cứ, khiếu nại, gửi phiếu hỗ trợ và chuyển sang vai trò còn hiệu lực. Khóa toàn tài khoản vẫn chặn mọi quyền này. Không mở quyền mua, xác nhận hoàn, đăng bài, nhắn tin hoặc kết nối. Admin giới hạn mở mục đầu tiên được cấp. Phản hồi và hoàn tất phiếu ghi notification cùng transaction theo người và vai trò. Không đổi công thức hay tự cộng Token. Chưa cấu hình chat hỗ trợ, hotline, email ngoài hệ thống. Cần kiểm thử tải lớn và các thiết bị thật.
+
+## Tích hợp ngày 20/12/2026
+
+assignedRolesOf giữ vai trò đã gán cho thao tác khôi phục. rolesOf và activeRolesOf loại vai trò đã xóa mềm khỏi đăng nhập, chuyển vai trò và xử lý request. Cả hai màn quản trị gọi checkRoleDeleteBlockers, kể cả khi còn yêu cầu hoàn Token. Thay đổi quyền làm mất hiệu lực phiên cũ. Khóa gia sư do vi phạm giữ quyền xem sổ và khiếu nại, tách biệt với khóa toàn tài khoản.
+
+AuthProvider dùng duy nhất một BroadcastChannel edu-session cho mỗi tab. Đăng nhập, đăng xuất và chuyển vai trò cập nhật tab đang thao tác rồi thông báo các tab khác nạp lại phiên. Tab gửi không tự xóa phiên hay ngắt kết nối vừa tạo.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).

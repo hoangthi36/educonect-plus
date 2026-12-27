@@ -1,3 +1,4 @@
+import { checkRoleDeleteBlockers } from '../services/adminAccounts.js'
 import { incidentSummary } from '../services/incidents.js'
 import { Router } from 'express'
 import { createHash, randomUUID } from 'node:crypto'
@@ -7,7 +8,7 @@ import { rolesOf } from '../utils/safeUser.js'
 import { collection, ensure, requiredText, transaction, scheduleRankRefresh, notify } from '../services/domain.js'
 import { validateRegistration } from '../utils/validation.js'
 import { hashPassword } from '../utils/password.js'
-import { createPost, postFields, authorOf } from './posts.js'
+import { verifiedTutor } from '../services/verification.js'
 
 const month=d=>new Date(+d+25200000).toISOString().slice(0,7)
 function range(q){
@@ -36,7 +37,7 @@ export function monthRange(q){
   start.setUTCMonth(start.getUTCMonth()-11)
   return range({...q,from:q.from||start.toISOString().slice(0,7)})
 }
-const permissions={clients:'accounts',parents:'accounts',tutors:'accounts',connections:'connections',posts:'posts',payments:'tokens',
+const permissions={clients:'accounts',parents:'accounts',tutors:'accounts',connections:'connections',payments:'tokens',
   ledger:'tokens',support:'support',faq:'support',audit:'audit',ranking:'ranking',teaching:'connections'}
 const tables={ledger:'tokenLedger',support:'tickets',audit:'adminAudit',teaching:'teachingRecords'}
 const roles={parents:'parent',tutors:'tutor'}
@@ -48,7 +49,6 @@ export function member(role,deleted=false){
 const can=(req,permission)=>req.authUser.adminPermissions.includes(permission)
 const escape=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
 const creationFields={
-  posts:['owner','role','title','description','subject','level','area','schedule','budget'],
   faq:['question','answer'],
   'report-policies':['code','subjectRole','label','evidence','points']
 }
@@ -79,14 +79,14 @@ export async function audit(req,area,id,action,reason,before,after,session){
 const queues=[
   ['verifications','verification','verification',{status:'pending'}],
   ['verifications','additionalVerification','verification',{status:'pending'}],
-  ['posts','posts','posts',{status:'pending'}],
-  ['cases','moderationCases','cases',{status:{$nin:['done','reversed']}}],
+  ['posts','posts','posts',{deletedAt:null,$or:[{status:'pending'},{'images.ocrStatus':{$in:['pending_ocr','flagged','failed']}}]}],
+  ['cases','moderationCases','cases',{primaryGroup:{$exists:false},status:{$nin:['done','reversed']}}],
   ['refunds','moderationCases','refunds',{refundStatus:'executing'}],
   ['payments','payments','tokens',{status:{$in:['review','reconciling']}}],
   ['support','tickets','support',{status:'open'}],
 ]
 
-async function dashboard(req,res){
+export async function dashboard(req,res){
   const {months,limit}=monthRange(req.query)
   const stats={},waiting=[]
   if(can(req,'accounts')){
@@ -178,12 +178,13 @@ async function list(req,res){
   const account=role||area==='clients'
   const table=account?User.collection:collection(tables[area]??area)
   const filter=role?member(role,q.status==='deleted'):account?clients():{}
+  if (area==='faq') filter.question = { $exists:true }
+  if (area==='audit') filter.area = { $exists:true }
   if(area==='payments'&&q.queue)filter.status={$in:['review','reconciling']}
   if(q.status && q.status!=='deleted') filter[account?'accountStatus':'status']=requiredText(q.status,'status',50)
   if(!account&&q.status==='deleted')filter.status='deleted'
   if(q.role&&!role)filter.role=requiredText(q.role,'role',20)
   if(q.type&&!role)filter.type=requiredText(q.type,'type',40)
-  if(area==='posts')for(const k of ['subject','area','owner'])if(q[k])filter[k]=new RegExp(escape(requiredText(q[k],k,100)),'i')
   const time=area==='payments'?'updatedAt':area==='teaching'?(q.status==='ended'?'endedAt':'confirmedAt'):'createdAt'
   if(q.from||q.to)filter[time]=monthRange(q).limit
   if(q.q){
@@ -207,7 +208,7 @@ async function list(req,res){
       row.incidents=row.tutorIncidents?.length??0
       if(role==='tutor'){
         row.verification=(await collection('verification').findOne({_id:id},{projection:{status:1}}))?.status??'draft'
-        row.eligible=Boolean(await authorOf(id,'tutor'))
+        row.eligible=Boolean(await verifiedTutor(id))
         if(can(req,'tokens')) row.balance=(await collection('tokenBalances').findOne({_id:id}))?.available??0
         row.stars=(await collection('tutorStats').findOne({_id:id}))?.ratingAvg??null
       }
@@ -227,17 +228,15 @@ async function accountAction(area,id,input,session,actorId){
     target.name=requiredText(input.name,'name',80)
     ensure(target.name.length>=2,400)
   }else if(input.action==='delete'){
-    const owner={[role+'Id']:id}
-    for(const [table,match] of [
-      ['tokenHolds',{...owner,state:'held'}],['teachingRecords',{...owner,status:'active'}],
-      ['moderationCases',{...owner,$or:[{status:{$nin:['done','reversed']}},{refundStatus:{$in:['requested','executing']}}]}],
-      ...(role==='tutor'?[['payments',{tutorId:id,status:{$in:['pending','review','reconciling']}}]]:[])
-    ]){
-      const block=await collection(table).findOne(match,{session,projection:{_id:1}})
-      ensure(!block,409,'Cần xử lý trước '+block?._id)
-    }
+    const blockers=await checkRoleDeleteBlockers(id,role,session)
+    ensure(!blockers.blocked,409,'Cần xử lý lớp, Token, thanh toán hoặc vụ việc đang mở trước khi xóa vai trò.')
+    target.roleDeletions={...target.roleDeletions,[role]:{deletedAt:new Date().toISOString(),actorId,reason:input.reason}}
     target.deletedRoles.addToSet(role)
-  }else if(input.action==='restore')target.deletedRoles.pull(role)
+  }else if(input.action==='restore'){
+    target.deletedRoles.pull(role)
+    target.roleDeletions={...target.roleDeletions,[role]:{...target.roleDeletions?.[role],
+      restoredAt:new Date().toISOString(),restoredBy:actorId,restoreReason:input.reason}}
+  }
   else {
     ensure(['disable','enable'].includes(input.action),400)
     target.accountStatus=input.action==='disable'?'disabled':'active'
@@ -260,15 +259,20 @@ export function operations(protect){
     for(const [area,table,perm,filter] of queues)if(can(req,perm))counts[area]=(counts[area]??0)+await collection(table).countDocuments(filter)
     res.json({counts})
   })
-  router.get('/dashboard',requirePermission('dashboard'),dashboard)
-  router.get('/:area',(req,res,next)=>{
+  router.get('/:area',async(req,res,next)=>{
     const area=req.params.area
     if(!Object.hasOwn(permissions,area))return next()
+    // Console lists use cursors. Older support links can still look up an exact ticket code.
+    const {view,q}=req.query
+    if(view!=='operations' && ['parents','tutors','connections','posts','support','audit'].includes(area)){
+      if(area!=='support'||view==='console'||typeof q!=='string'||!can(req,'support')||
+        !await collection('tickets').findOne({code:q},{projection:{_id:1}}))return next()
+    }
     requirePermission(permissions[area])(req,res,err=>err?next(err):list(req,res).catch(next))
   })
   router.post('/:area/:id/manage',protect,async(req,res)=>{
     const {area,id}=req.params
-    ensure(['parents','tutors','posts','support','faq'].includes(area)&&can(req,permissions[area]),403)
+    ensure(['parents','tutors','support','faq'].includes(area)&&can(req,permissions[area]),403)
     const input=req.body
     const reason=requiredText(input?.reason,'reason')
     const action=requiredText(input.action,'action',50)
@@ -276,7 +280,7 @@ export function operations(protect){
       let ref=id,before=null,after
       if(id==='new'){
         ensure(action==='create',400)
-        if(area==='posts'||area==='faq'){
+        if(area==='faq'){
           const receipt=await claimAdminCreation(req,area,session)
           if(receipt.repeat)return {id:receipt.id,repeat:true}
           ref=receipt.id
@@ -285,8 +289,6 @@ export function operations(protect){
           const data=validateRegistration({name:input.name,email:input.email,password:input.password,role:roles[area]})
           const [user]=await User.create([{name:data.name,emailNormalized:data.email,role:data.role,passwordHash:await hashPassword(data.password)}],{session})
           ref=user.id
-        }else if(area==='posts'){
-          await createPost(input,input.owner,input.role,session,req.authUser.id,ref)
         }else{
           ensure(area==='faq',400)
           await collection('faq').insertOne({_id:ref,question:requiredText(input.question,'question'),answer:requiredText(input.answer,'answer'),
@@ -301,31 +303,12 @@ export function operations(protect){
         const table=collection(tables[area]??area)
         ensure(Number.isSafeInteger(input.version),400)
         const filter={_id:id,version:input.version}
+        if(area==='faq')filter.question={$exists:true}
         const row=await table.findOne(filter,{session})
         ensure(row)
         before=row.status
         const patch={updatedAt:new Date()}
-        if(area==='posts'){
-          const allowed={open:['edit','hide','delete'],pending:['edit','approve','hide','delete'],
-            hidden:['restore','delete'],closed:['delete'],deleted:['restore']}
-          ensure(allowed[row.status]?.includes(action),409,'Thao tác không phù hợp trạng thái bài.')
-          const transitions={approve:'open',hide:'hidden',restore:row.status==='deleted'?(row.deletedFrom??'hidden'):(row.hiddenFrom??'open'),delete:'deleted'}
-          if(action==='edit'){
-            ensure(await authorOf(row.owner,row.role,session),403)
-            Object.assign(patch,postFields(input))
-          }
-          else{
-            ensure(Object.hasOwn(transitions,action),400)
-            patch.status=transitions[action]
-            if(action==='delete')patch.deletedFrom=row.status
-            if(action==='hide')patch.hiddenFrom=row.status
-            if(patch.status==='open'){
-              ensure(['pending','hidden','deleted'].includes(row.status)&&!row.image&&await authorOf(row.owner,row.role,session))
-              postFields(row)
-              patch.firstPublishedAt=row.firstPublishedAt??new Date()
-            }
-          }
-        }else if(area==='support'){
+        if(area==='support'){
           ensure(['claim','reply','finish'].includes(action)&&row.status!=='done')
           if(action==='claim'){ensure(!row.assignee);patch.assignee=req.authUser.id;patch.status='processing'}
           else{
@@ -347,7 +330,7 @@ export function operations(protect){
       return {id:ref}
     })
     if(roles[area])req.app.locals.realtime?.revoke(id)
-    if(!result.repeat&&(area==='posts'||roles[area]))req.app.locals.realtime?.postsChanged()
+    if(!result.repeat&&roles[area])req.app.locals.realtime?.postsChanged()
     res.json(result)
   })
   return router

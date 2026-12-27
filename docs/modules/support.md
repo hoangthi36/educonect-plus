@@ -62,3 +62,15 @@ Khi đủ bốn vụ, khóa vai trò gia sư. Vẫn cho đọc thông báo, sổ
 ## [20/12 · Admin · Chống tạo trùng và bàn giao](../sessions/2026-12-20-admin-tao-moi.md)
 
 Tách thao tác tạo bài theo chủ, FAQ và bản nháp mã phản ánh. Dùng requestId giữ suốt một lần mở form và ghi adminCreationRequests cùng bản ghi nghiệp vụ và adminAudit trong một transaction. Lưu mã tham chiếu và dấu kiểm nội dung, không sao chép biểu mẫu hoặc mật khẩu. Gửi lại cùng khóa trả đúng id đã ghi, khác nội dung báo xung đột. Không tự cấp quyền công bố hay kích hoạt chính sách. Chưa đặt hạn xóa khóa. Client tích hợp riêng phải truyền requestId khi tạo ở ba API trên. Còn các giới hạn hạ tầng và quyết định ở phần bàn giao.
+
+## Tích hợp ngày 20/12/2026
+
+SupportPage hiển thị hướng dẫn đã công bố cùng FAQ và lọc theo vai trò. Tách phiếu ngắn /api/support và trao đổi nhiều tin /api/me/support. Admin xem theo trang với view=operations hoặc theo cursor với view=console. Phân quyền support ở máy chủ, chỉ tác nhân có quyền trên phiếu được trả lời. SUPPORT_PHONE là tùy chọn.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
+
+## 27/12/2026 · Một form hỗ trợ và theo dõi UC10
+
+SupportPage dùng một form chủ đề/tiêu đề/nội dung qua `/api/me/support`; danh sách phiếu mới và phiếu ngắn cũ `/api/support` ở bên dưới. Giữ trao đổi tiếp trên phiếu. Không chuyển/xóa phiếu cũ và không tạo hai phiếu từ cùng thao tác UI.
+
+Trang đồng thời liệt kê phản ánh gửi đi và phản ánh về mình, mô tả cáo buộc, giải trình và chứng cứ đối chứng. `?case=<id>` mở đúng mục tương ứng từ thông báo. Dùng mã ngắn, trạng thái tiếng Việt, tải/rỗng/lỗi/thử lại; input chọn tệp có nhãn tiếng Việt. [Kiểm thử 1366/390 và giới hạn](../sessions/2026-12-27-uc10.md).

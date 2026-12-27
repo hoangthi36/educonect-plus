@@ -1,3 +1,5 @@
+import { computeParentStatsFromData, computeTutorPenalties } from '../src/services/ranking.js'
+import { committed } from '../src/services/domain.js'
 import { incidentTotals } from '../src/services/incidents.js'
 import sharp from 'sharp'
 import { PDFDocument } from 'pdf-lib'
@@ -9,7 +11,8 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
-import { connectDatabase, disconnectDatabase } from '../src/config/database.js'
+import { connectDatabase, disconnectDatabase, getDatabaseClient } from '../src/config/database.js'
+import { migrateLegacyPosts } from '../src/services/postMigration.js'
 import { createApp } from '../src/app.js'
 import { hashPassword } from '../src/utils/password.js'
 import User from '../src/models/User.js'
@@ -23,7 +26,7 @@ before(async () => {
   repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
   await connectDatabase(repl.getUri('workflow'))
   hash = await hashPassword(password)
-  app = createApp({ config: { sessionSecret: randomUUID(), sessionTtlHours: 1, appOrigin: origin,
+  app = createApp({ config: { nodeEnv:'test', sessionSecret: randomUUID(), sessionTtlHours: 1, appOrigin: origin,
     sessionCookieName: 'qa.sid', loginRateLimitMax: 100, registerRateLimitMax: 100 } })
 })
 after(async () => { await disconnectDatabase(); await repl?.stop() })
@@ -38,7 +41,10 @@ async function actor(role, adminPermissions = []) {
     .type(Buffer.isBuffer(body) ? 'application/octet-stream' : 'json').send(body)
   await post('auth/login', { email, password }).expect(200)
   token = (await agent.get('/api/auth/csrf')).body.csrfToken
-  return { id: user.id, post, get: path => agent.get('/api/' + path) }
+  const remove = (path, body) => agent.delete('/api/' + path).set('Origin', origin).set('x-csrf-token', token).send(body)
+  const put = (path, body) => agent.put('/api/' + path).set('Origin', origin).set('x-csrf-token', token).send(body)
+  const patch = (path, body) => agent.patch('/api/' + path).set('Origin', origin).set('x-csrf-token', token).send(body)
+  return { id: user.id, post, put, patch, remove, get: path => agent.get('/api/' + path) }
 }
 
 test('UC8: private files, scope, stale decision, reversal and disabled sessions', async () => {
@@ -63,13 +69,24 @@ test('UC8: private files, scope, stale decision, reversal and disabled sessions'
   await owner.get('verification/files/' + file).expect(200)
   await other.get('verification/files/' + file).expect(404)
   await reviewer.get('verification/files/' + file).expect(404)
+  const consolePath='admin/verifications/'+owner.id
+  await reviewer.post(consolePath+'/decision',{version:1,status:'verified',documents:[]}).expect(409)
+  await reviewer.post(consolePath+'/claim',{version:1}).expect(200)
+  await reviewer.get('verification/files/'+file).expect(200)
+  await reviewer.post(consolePath+'/unclaim',{version:1}).expect(200)
+  await reviewer.get('verification/files/'+file).expect(404)
   await reviewer.post('verification/'+owner.id+'/claim',{version:1}).expect(200)
   await (await actor('admin',['verification'])).post('verification/'+owner.id+'/claim',{version:1}).expect(409)
   await reviewer.get('verification/files/' + file).expect(200)
   const decision = { version: 1, status: 'verified', portraitChecked:true, documents: files.map(id=>({id,status:'verified'})) }
   const path = 'verification/' + owner.id + '/decision'
   await reviewer.post(path, { ...decision, status: 'supplement' }).expect(400)
+  await reviewer.post(consolePath+'/decision',{...decision,portraitChecked:false}).expect(400)
+  await reviewer.post(consolePath+'/decision',{...decision,documents:decision.documents.slice(1)}).expect(400)
   await reviewer.post(path, decision).expect(200)
+  const publicCard=(await other.get('tutors/'+owner.id).expect(200)).body
+  assert.ok(!publicCard.verifiedDocuments.some(kind=>kind.startsWith('identity')))
+  assert.equal(publicCard.avatar,'/api/tutors/'+owner.id+'/portrait')
   await other.get('tutors/'+owner.id+'/portrait').expect(200)
   await reviewer.post(path, decision).expect(409)
   await reviewer.get('verification/files/' + file).expect(404)
@@ -167,7 +184,8 @@ test('UC2: both directions, regex, ownership, versions, files, single consume an
   await p.post('connections', { targetId: p.id, requestId: 'self' }).expect(400)
   const send = (from, to) => from.post('connections', { targetId: to.id, requestId: 'privateRequestKey' })
   const race = await Promise.all([send(p,t), send(t,p)])
-  assert.deepEqual(race.map(r => r.status).sort(), [201,409])
+  assert.deepEqual(race.map(r => r.status).sort(), [201,201])
+  assert.equal(race[0].body._id, race[1].body._id)
   const record = race.find(r => r.status === 201).body
   const path = 'connections/' + record._id
   const [sender, receiver] = record.senderId === p.id ? [p,t] : [t,p]
@@ -295,20 +313,72 @@ test('UC3/9: one offer must match, private fields stay private, tickets isolated
 
 test('UC7: post authority, contact filter, old version, both role directions',async()=>{
   const {t,p}=await verifiedPair()
-  const content={title:'Môn học',description:'Cần học',subject:'Toán',level:'9',area:'Hà Nội',schedule:'Thứ hai',budget:200000}
-  await (await actor('tutor')).post('posts',content).expect(403)
+  const content={title:'Môn học',content:'Cần học ôn tập môn Toán',subject:'Toán',level:'9',location:'Hà Nội',schedule:'Thứ hai',fee:200000}
+  await (await actor('tutor')).post('posts',content).expect(400)
   await p.post('posts',{...content,title:'zalo'}).expect(400)
   for (const [author,reader] of [[p,t],[t,p]]){
-    const post=(await author.post('posts',content).expect(201)).body
-    assert.ok((await reader.get('posts?area=ha')).body.items.some(i=>i.id===post._id))
-    const send={targetId:author.id,postId:post._id,postVersion:1,requestId:randomUUID()}
-    await reader.post('connections',{...send,postVersion:2}).expect(409)
-    const r=(await reader.post('connections',send).expect(201)).body
-    assert.equal(r.postId,post._id)
+    const post=(await author.post('posts',content).expect(201)).body.post
+    assert.ok((await reader.get('posts?location=ha')).body.items.some(i=>i.id===post._id))
+    const path='posts/'+post._id+'/connect'
+    const send={version:1,requestId:randomUUID()}
+    await reader.post(path,{...send,version:2}).expect(409)
+    const r=(await reader.post(path,send).expect(201)).body
+    assert.equal(r.sourcePostId,post._id)
     await author.post('connections/'+r._id+'/actions',{action:'decline',version:0}).expect(200)
     await collection('posts').updateOne({_id:post._id},{$set:{status:'closed'}})
-    await reader.post('connections',{...send,requestId:randomUUID()}).expect(409)
+    await reader.post(path,{...send,requestId:randomUUID()}).expect(409)
   }
+})
+
+test('UC7: migrate quick posts once, preserve lifecycle and old connection receipts in the unified feed',async()=>{
+  const {p,t}=await verifiedPair()
+  const admin=await actor('admin',['posts','connections'])
+  const publishedAt=new Date('2026-12-01T12:00:00Z')
+  const source={owner:p.id,role:'parent',title:'Nhu cầu học từ bài cũ',description:'Cần gia sư ôn tập môn Toán',
+    subject:'Toán',level:'9',area:'Hà Nội',schedule:'Thứ hai',budget:200000,version:3,
+    firstPublishedAt:publishedAt,createdAt:publishedAt,updatedAt:publishedAt,actorId:p.id}
+  const ids=['open','pending','hidden','closed','deleted'].map(()=>randomUUID())
+  await collection('posts').insertMany(['open','pending','hidden','closed','deleted'].map((status,i)=>({
+    ...source,_id:ids[i],status,...(status==='deleted'?{deletedFrom:'pending'}:{})})))
+  const oldConnection={_id:randomUUID(),postId:ids[0],parentId:p.id,tutorId:t.id,status:'closed'}
+  await collection('connections').insertOne(oldConnection)
+  const db=getDatabaseClient().db()
+  assert.equal(await migrateLegacyPosts(db),5)
+  assert.equal(await migrateLegacyPosts(db),0)
+  for(const [index,status] of ['published','pending','hidden','closed','pending'].entries()){
+    const post=await collection('posts').findOne({_id:ids[index]})
+    assert.equal(post.status,status)
+    assert.equal(post.version,3)
+    assert.equal(+post.firstPublishedAt,+publishedAt)
+    assert.equal(post.authorId,p.id)
+    assert.equal(post.content,source.description)
+    assert.equal(post.description,source.description)
+    assert.equal(post.location,source.area)
+    assert.equal(post.fee,source.budget)
+    assert.equal(Boolean(post.deletedAt),index===4)
+  }
+  assert.deepEqual(await collection('connections').findOne({_id:oldConnection._id}),oldConnection)
+  assert.equal((await admin.get('admin/connections/'+oldConnection._id).expect(200)).body.connection.sourcePostId,ids[0])
+  const feed=(await t.get('posts?location=ha&subject=toan').expect(200)).body
+  assert.ok(feed.items.some(post=>post._id===ids[0]))
+  for(const id of ids.slice(1))assert.ok(!feed.items.some(post=>post._id===id))
+  const mine=(await p.get('posts/mine').expect(200)).body
+  assert.equal(mine.items.filter(post=>ids.includes(post._id)).length,4)
+  assert.ok((await admin.get('admin/posts?status=deleted').expect(200)).body.items.some(post=>post._id===ids[4]))
+  await t.patch('posts/'+ids[0],{version:3,title:'Sửa bài người khác'}).expect(403)
+  const body={targetId:p.id,postId:ids[0],postVersion:3,requestId:randomUUID()}
+  await t.post('connections',{...body,postVersion:2}).expect(409)
+  const connection=(await t.post('connections',body).expect(201)).body
+  assert.equal(connection.sourcePostId,ids[0])
+  assert.equal((await t.post('posts/'+ids[0]+'/connect',{version:3,requestId:body.requestId}).expect(201)).body._id,connection._id)
+  // A pre-upgrade receipt also remains repeatable, even after the source closes.
+  await collection('connectionRequests').updateOne({_id:t.id+':tutor:'+body.requestId},{$set:{postId:ids[0]},$unset:{sourcePostId:''}})
+  await p.post('posts/'+ids[0]+'/close',{version:3}).expect(200)
+  assert.equal((await t.post('connections',body).expect(201)).body._id,connection._id)
+  await t.post('posts/'+ids[0]+'/connect',{version:4,requestId:randomUUID()}).expect(409)
+  assert.equal((await readWallet(t.id)).held,0)
+  await p.post('posts',{...source}).expect(400)
+  await admin.post('admin/posts/new/manage',{...source,action:'create',reason:'Không tạo bài nhanh'}).expect(403)
 })
 
 test('Admin: scoped dashboard, dual roles, net verified purchases, soft-delete and restore',async()=>{
@@ -367,6 +437,8 @@ test('UC10: evidence owner, two confirmations, decision, retry and ledger',async
 })
 
 test('UC10: public profile, per-item evidence, no refund without class, stale decisions',async()=>{
+  await collection('reportPolicies').insertMany(['T01','T02'].map((code,i)=>({_id:'uc10-profile-policy-'+code,code,subjectRole:'tutor',status:'published',
+    effectiveAt:new Date('2020-01-01'),points:i?10:5,days:i?60:30})))
   const {p,t}=await verifiedPair()
   const admin=await actor('admin',['cases'])
   const link='reports/profile:'+t.id
@@ -385,11 +457,13 @@ test('UC10: public profile, per-item evidence, no refund without class, stale de
   await admin.post(path+'/manage',decision).expect(409)
   const row=(await t.get('reports')).body.items[0]
   assert.deepEqual(row.verdicts,decision.verdicts)
-  assert.equal(row.points,0)
+  assert.equal(row.points,5)
   assert.equal(row.internalNote,undefined)
+  await collection('reportPolicies').deleteMany({_id:{$in:['uc10-profile-policy-T01','uc10-profile-policy-T02']}})
 })
 
 test('UC10: reference one text message, private review, classify OTHER using the incident date',async()=>{
+  await collection('reportPolicies').insertOne({_id:'uc10-message-policy',code:'T01',subjectRole:'tutor',status:'published',effectiveAt:new Date('2020-01-01'),points:5,days:30})
   const {p,t}=await verifiedPair()
   await transaction(s=>postTokens({type:'purchase',reference:randomUUID(),tutorId:t.id},s))
   const room=await openChat(t,p)
@@ -415,9 +489,10 @@ test('UC10: reference one text message, private review, classify OTHER using the
   await p.post(path,input).expect(200)
   const result=(await admin.get('admin/cases?q='+evidenceId)).body
   assert.equal(result.items[0].items[0].originalCode,'OTHER')
-  assert.equal(result.items[0].points,0)
+  assert.equal(result.items[0].points,5)
   assert.equal(result.summary[0]._id,'T01')
   assert.equal(result.summary[0].confirmed,1)
+  await collection('reportPolicies').deleteOne({_id:'uc10-message-policy'})
 })
 
 test('Admin: archived roles, refund in progress, unique list, scoped summary and legacy tutor list',async()=>{
@@ -457,11 +532,13 @@ test('Admin: month boundary in Vietnam and purchase drilldown, exclude pending',
 test('Admin: a pending post cannot bypass approval through delete/restore, retain publication time',async()=>{
   const a=await actor('admin',['posts'])
   const p=await actor('parent')
-  await collection('parentStats').insertOne({_id:p.id,requiresReview:true})
-  const content={title:'Lớp học',description:'Ôn tập',subject:'Toán',level:'9',area:'Hà Nội',schedule:'Thứ hai',budget:200000}
-  const post=(await p.post('posts',content).expect(201)).body
+  const content={title:'Lớp học',content:'Ôn tập kiến thức môn Toán',subject:'Toán',level:'9',location:'Hà Nội',schedule:'Thứ hai',fee:200000}
+  const post=(await a.post('admin/posts',{...content,kind:'parent_need',authorId:p.id,status:'pending'}).expect(201)).body.post
   assert.equal(post.status,'pending')
-  const cmd=(action,version)=>a.post('admin/posts/'+post._id+'/manage',{action,version,reason:'Kiểm tra'})
+  const path='admin/posts/'+post._id
+  const cmd=(action,version)=>action==='delete'?a.remove(path,{version,reason:'Kiểm tra'}):action==='restore'
+    ?a.post(path+'/restore',{version,reason:'Kiểm tra'})
+    :a.patch(path,{version,status:action==='approve'?'published':'hidden',reason:'Kiểm tra'})
   const current=()=>collection('posts').findOne({_id:post._id})
   await cmd('restore',1).expect(409)
   await cmd('delete',1).expect(200)
@@ -470,12 +547,12 @@ test('Admin: a pending post cannot bypass approval through delete/restore, retai
   assert.equal((await current()).status,'pending')
   await cmd('approve',3).expect(200)
   const initial=await current()
-  assert.equal(initial.status,'open')
+  assert.equal(initial.status,'published')
   await cmd('hide',4).expect(200)
   await cmd('delete',5).expect(200)
   await cmd('restore',6).expect(200)
   assert.equal((await current()).status,'hidden')
-  await cmd('restore',7).expect(200)
+  await cmd('approve',7).expect(200)
   assert.equal(+(await current()).firstPublishedAt,+initial.firstPublishedAt)
 })
 
@@ -498,7 +575,12 @@ test('UC10: preview never writes, shared incident strongest wins, partial decisi
   const review=await actor('admin',['cases'])
   const report=async codes=>{
     const id=randomUUID()
-    const items=codes.map(code=>({reasonCode:code,days:code==='T01'?30:60,points:code==='T01'?5:10,policyId:randomUUID()}))
+    const items=[]
+    for(const code of codes){
+      const policyId=randomUUID(),points=code==='T01'?5:10,days=code==='T01'?30:60
+      await collection('reportPolicies').insertOne({_id:policyId,code,subjectRole:'tutor',status:'published',effectiveAt:new Date('2020-01-01'),points,days})
+      items.push({reasonCode:code,days,points,policyId})
+    }
     await collection('moderationCases').insertOne({_id:id,parentId:p.id,tutorId:t.id,subjectRole:'tutor',subjectAccountId:t.id,reporterId:p.id,
       status:'processing',assignee:review.id,version:2,reasonCode:codes[0],items})
     return 'admin/cases/'+id
@@ -533,13 +615,15 @@ test('UC10: preview never writes, shared incident strongest wins, partial decisi
 })
 
 test('UC10: supplement linked to the right respondent, audit and case, including appeal',async()=>{
+  const policyId=randomUUID()
+  await collection('reportPolicies').insertOne({_id:policyId,code:'T01',subjectRole:'tutor',status:'published',effectiveAt:new Date('2020-01-01'),points:5,days:30})
   const {t,p}=await verifiedPair()
   const a=await actor('admin',['cases'])
   const other=await actor('parent')
   const image=await sharp({create:{width:20,height:20,channels:3,background:'white'}}).png().toBuffer()
   const link='reports/profile:'+t.id
   const evidenceId=(await p.post(link+'/evidence',image).expect(201)).body.id
-  const body={reasonCode:'OTHER',description:'Kiểm tra',occurredAt:new Date(),evidenceId}
+  const body={reasonCode:'T01',description:'Kiểm tra',occurredAt:new Date(),evidenceId}
   await p.post(link,body).expect(200)
   await p.post(link,{...body,refund:true}).expect(409)
   const path='reports/'+evidenceId
@@ -560,16 +644,19 @@ test('UC10: supplement linked to the right respondent, audit and case, including
   await a.post(url+'/manage',{action:'reject',version:4,reason}).expect(200)
   await p.post(path+'/respond',{action:'appeal',version:5,description:'Xem lại'}).expect(200)
   assert.equal(await collection('caseResponses').countDocuments({caseId:evidenceId}),2)
+  await collection('reportPolicies').deleteOne({_id:policyId})
 })
 
 test('UC8/10: tutor role lock preserves only own appeal, support and account history',async()=>{
+  const policyId=randomUUID()
+  await collection('reportPolicies').insertOne({_id:policyId,code:'T01',subjectRole:'tutor',status:'published',effectiveAt:new Date('2020-01-01'),points:5,days:30})
   const {p,t}=await verifiedPair()
   const outsider=await actor('tutor')
   const reviewer=await actor('admin',['cases'])
   const image=await sharp({create:{width:20,height:20,channels:3,background:'white'}}).png().toBuffer()
   const source='reports/profile:'+t.id
   const evidenceId=(await p.post(source+'/evidence',image).expect(201)).body.id
-  await p.post(source,{reasonCode:'OTHER',description:'Kiểm tra',occurredAt:new Date(),evidenceId}).expect(200)
+  await p.post(source,{reasonCode:'T01',description:'Kiểm tra',occurredAt:new Date(),evidenceId}).expect(200)
   const path='admin/cases/'+evidenceId+'/manage'
   await reviewer.post(path,{action:'claim',reason:'Xét vụ',version:1}).expect(200)
   await reviewer.post(path,{action:'reject',reason:'Thiếu căn cứ',version:2}).expect(200)
@@ -598,6 +685,7 @@ test('UC8/10: tutor role lock preserves only own appeal, support and account his
   await User.updateOne({_id:t.id},{accountStatus:'disabled'})
   for(const url of ['reports','support','tokens'])await t.get(url).expect(403)
   await t.post('support',{requestId:randomUUID(),body:'Về khiếu nại'}).expect(403)
+  await collection('reportPolicies').deleteOne({_id:policyId})
 })
 
 test('UC9: only the assigned agent can reply or close a ticket, each change notifies once',async()=>{
@@ -665,13 +753,11 @@ test('Admin ranking reads saved metrics, pending jobs and current restrictions s
   assert.equal((await collection('tutorStats').findOne({_id:tutor.id})).priorityScore,70)
 })
 
-test('Admin creation receipts prevent duplicate posts, FAQ and policy drafts, including after rollback',async()=>{
-  const parent=await actor('parent')
+test('Admin creation receipts prevent duplicate FAQ and policy drafts, including after rollback',async()=>{
   const admin=await actor('admin',['policies','support','posts'])
   const denied=await actor('admin',['dashboard'])
   const key=randomUUID()
   const rows=[
-    ['posts','posts',{action:'create',owner:parent.id,role:'parent',title:'Tìm gia sư',description:'Ôn tập',subject:'Toán',level:'9',area:'Hà Nội',schedule:'Thứ ba',budget:200000}],
     ['faq','faq',{action:'create',question:'Cách gửi yêu cầu',answer:'Mở kết nối'}],
     ['report-policies','reportPolicies',{action:'draft',subjectRole:'parent',code:'P91',label:'Kiểm tra',evidence:'Tệp riêng',points:5}]
   ]
@@ -681,7 +767,7 @@ test('Admin creation receipts prevent duplicate posts, FAQ and policy drafts, in
     const id=admin.id+':'+area+':'+key
     await denied.post(url,body).expect(403)
     await admin.post(url,{...body,requestId:''}).expect(400)
-    const invalid=area==='posts'?{title:'zalo'}:area==='faq'?{answer:''}:{points:11}
+    const invalid=area==='faq'?{answer:''}:{points:11}
     await admin.post(url,{...body,...invalid}).expect(400)
     assert.equal(await collection('adminCreationRequests').findOne({_id:id}),null)
     const pair=await Promise.all([admin.post(url,body),admin.post(url,body)])
@@ -697,6 +783,108 @@ test('Admin creation receipts prevent duplicate posts, FAQ and policy drafts, in
     assert.deepEqual(Object.keys(receipt).sort(),['_id','createdAt','digest','reference'])
     assert.equal(receipt.reference,result.body.id)
   }
-  assert.equal(await collection('posts').countDocuments({actorId:admin.id}),1)
+  await admin.post('admin/posts/new/manage',{action:'create',reason:'Kiểm thử'}).expect(403)
   assert.equal(await collection('reportPolicies').countDocuments({code:'P91',status:'draft'}),1)
+})
+
+test('Merge UC1/8: deleted role can be restored only by an authorized admin, both APIs respect open refunds', async () => {
+  const p = await actor('parent')
+  const admin = await actor('admin', ['accounts'])
+  const path = 'admin/parents/' + p.id
+  const refund = { _id:randomUUID(), caseId:randomUUID(), parentId:p.id, status:'pending_execution' }
+  await collection('refundRequests').insertOne(refund)
+  const input = { version:0, reason:'Kiểm tra chặn xóa vai trò' }
+  await admin.remove(path,input).expect(409)
+  await admin.post(path+'/manage',{ ...input, action:'delete' }).expect(409)
+  await collection('refundRequests').updateOne({_id:refund._id},{$set:{status:'completed'}})
+  await admin.remove(path,input).expect(200)
+  await p.get('auth/me').expect(401)
+  const deleted = (await admin.get('admin/parents?status=deleted').expect(200)).body
+  assert.ok(deleted.items.some(item=>item.id===p.id && item.isDeleted))
+  await (await actor('admin',['support'])).post(path+'/restore',{...input,version:1}).expect(403)
+  await admin.post(path+'/restore',{...input,version:1}).expect(200)
+  await p.get('auth/me').expect(401)
+  const restored=await User.findById(p.id)
+  assert.deepEqual([...restored.deletedRoles],[])
+  assert.equal(restored.sessionVersion,2)
+})
+
+test('Merge UC2/7: stale feed version, duplicate receipt and post-commit delivery', async () => {
+  const {t,p}=await verifiedPair()
+  const id = randomUUID()
+  await collection('posts').insertOne({_id:id,authorId:p.id,authorRole:'parent',kind:'parent_need',status:'published',version:2})
+  const path='posts/'+id+'/connect'
+  const input={requestId:randomUUID(),version:2}
+  const events=[]
+  const listener=change=>events.push(change.event)
+  committed.on('change',listener)
+  try {
+    await t.post(path,{...input,version:1}).expect(409)
+    assert.deepEqual(events,[])
+    const created=(await t.post(path,input).expect(201)).body
+    const retry=(await t.post(path,input).expect(201)).body
+    assert.equal(created._id,retry._id)
+    assert.equal(created.sourcePostId,id)
+    assert.equal((await collection('posts').findOne({_id:id})).interests,1)
+    assert.equal(events.filter(name=>name==='connection:changed').length,1)
+    assert.equal((await readWallet(t.id)).held,0)
+  } finally { committed.off('change',listener) }
+})
+
+test('Merge UC10: combine decisions once, ignore reversed and expired penalties', () => {
+  const at=new Date('2026-12-01T00:00:00Z')
+  const legacy={_id:'ops',upheld:true,decidedAt:at,verdicts:['uphold','uphold'],
+    items:[10,15].map(points=>({incidentId:'same',points,days:60,reasonCode:'T02',stopped:true,policyId:'policy'}))}
+  const detail={_id:'console',primaryGroup:'T',decision:'confirmed',penaltyPoints:12,countsTowardK:true,
+    decidedAt:at,durationDays:60}
+  const rows=[legacy,detail,{...legacy,_id:'reversed',upheld:false,items:[]}]
+  const stats=computeTutorPenalties(rows,at)
+  assert.deepEqual([stats.basePenalty,stats.K,stats.D],[27,2,32])
+  assert.equal(computeTutorPenalties(rows,new Date('2027-05-01')).D,0)
+  const parent=computeParentStatsFromData({parentId:'p',asOf:at,moderationCases:rows.map(row=>({...row,subjectRole:'parent'}))})
+  assert.equal(parent.C,73)
+  assert.equal(parent.requiresPostModeration,true)
+})
+
+test('Merge UC6/10: one periodic review per parent and period, permission checks and controlled score refresh', async () => {
+  const { t, p } = await verifiedPair()
+  const stranger = await actor('parent')
+  const id = randomUUID()
+  const path = 'teaching/' + id
+  await collection('teachingRecords').insertOne({ _id: id, connectionId: id, parentId: p.id,
+    tutorId: t.id, status: 'active', confirmedAt: new Date() })
+  await t.get(path + '/review-form').expect(403)
+  await stranger.get(path + '/review-form').expect(403)
+  const { formVersion, eligiblePeriodKey } = (await p.get(path + '/review-form').expect(200)).body
+  assert.equal(eligiblePeriodKey, 'P1')
+  const data = { formVersion, answers: { clarity: 5, preparation: 5, commitment: 5, support: 5, progress: 5 },
+    shareComment: true, comment: 'Giải thích dễ hiểu' }
+  const url = path + '/reviews/' + eligiblePeriodKey
+  await stranger.put(url, data).expect(403)
+  await t.put(url, data).expect(403)
+  await p.put(path + '/reviews/P2', data).expect(409)
+  const { review } = (await p.put(url, data).expect(200)).body
+  assert.equal(review.rating, 5)
+  assert.equal(review.commentModerationStatus, 'pending')
+  assert.equal((await p.put(url, data).expect(200)).body.review.created, false)
+  assert.equal(await collection('reviews').countDocuments({ teachingId: id }), 1)
+  assert.ok(await collection('rankingJobs').findOne({ accountId: t.id }))
+  assert.equal(await collection('tutorStats').countDocuments({ _id: t.id }), 0)
+  const moderator = await actor('admin', ['cases'])
+  const moderate = 'admin/reviews/' + encodeURIComponent(review.id) + '/moderate'
+  const exclude = { decision: 'rejected', removeFromScore: true, reason: 'Kiểm tra phiếu' }
+  await (await actor('admin',['support'])).post(moderate, exclude).expect(403)
+  assert.equal((await moderator.post(moderate, exclude).expect(200)).body.scoreRecalculated, false)
+  assert.equal(await collection('tutorStats').countDocuments({ _id: t.id }), 0)
+  const previous = app.locals.reviewWorker
+  try {
+    app.locals.reviewWorker = true
+    const restore = { decision: 'approved', restoreToScore: true, reason: 'Đã đối chiếu' }
+    assert.equal((await moderator.post(moderate, restore).expect(200)).body.scoreRecalculated, true)
+    assert.ok(await collection('tutorStats').findOne({ _id: t.id }))
+  } finally {
+    app.locals.reviewWorker = previous
+  }
+  await p.post(path + '/end', { review: data }).expect(200)
+  await p.put(url, data).expect(409)
 })

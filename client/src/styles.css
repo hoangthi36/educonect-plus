@@ -23,6 +23,16 @@
   --radius-md: 20px;
   --radius-lg: 30px;
   --container: 1240px;
+  --control-height: 44px;
+  --compact-height: 38px;
+  --control-font: 0.9375rem;
+  --label-font: 0.875rem;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  :root {
+    --compact-height: var(--control-height);
+  }
 }
 
 * {
@@ -225,12 +235,14 @@ select:focus-visible {
 }
 
 .button {
-  min-height: 46px;
+  min-height: var(--control-height);
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 11px 20px;
+  padding: 10px 18px;
+  font-size: var(--control-font);
   border: 1px solid transparent;
   border-radius: 12px;
   font-weight: 800;
@@ -245,9 +257,9 @@ select:focus-visible {
 }
 
 .button--small {
-  min-height: 40px;
-  padding: 9px 14px;
-  font-size: 0.875rem;
+  min-height: var(--compact-height);
+  padding: 8px 12px;
+  font-size: var(--label-font);
 }
 
 .button--primary {
@@ -401,6 +413,7 @@ select:focus-visible {
 
 .hero-search__submit {
   min-width: 124px;
+  align-self: center;
 }
 
 .hero__search-note {

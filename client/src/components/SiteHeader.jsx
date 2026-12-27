@@ -1,24 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { dashboardPathForRole, useAuth } from '../features/auth/AuthContext.jsx'
+import { getPrimaryNavItems } from '../utils/navigation.js'
 import Brand from './Brand.jsx'
-
-const guestItems = [
-  { label: 'Khám phá', to: '/' },
-  { label: 'Tìm gia sư', to: '/tutors' },
-  { label: 'Bảng tin', to: '/posts' },
-]
+import NotificationBell from './NotificationBell.jsx'
 
 function SiteHeader() {
   const auth = useAuth()
-  const tutor=auth.user?.role==='tutor'
-  const navItems=!auth.user?guestItems:[
-    ...(!tutor?[guestItems[1]]:[]),
-    {label:tutor?'Nhu cầu học':'Bảng tin',to:'/posts'},
-    auth.user.tutorLocked?{label:'Hỗ trợ',to:'/support'}:{label:'Tin nhắn',to:'/connections'},
-    {label:'Thông báo',to:dashboardPathForRole(auth.user.role)+'#notifications'},
-    ...(tutor?[{label:'Token',to:'/tutor/credits'}]:[]),
-  ]
+  const role = auth.user?.role
+  const navItems = getPrimaryNavItems(role)
+    .filter(item => !auth.user || item.to !== '/')
+    .map(item => item.to !== '/connections' ? item : auth.user.tutorLocked
+      ? { label: 'Hỗ trợ', to: '/support' } : { label: 'Tin nhắn', to: '/connections' })
   const [isOpen, setIsOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const menuButtonRef = useRef(null)
@@ -58,6 +51,7 @@ function SiteHeader() {
     <header className="site-header">
       <div className="site-header__inner container">
         <Brand onNavigate={closeMenu} />
+        <NotificationBell />
 
         <button
           ref={menuButtonRef}
@@ -79,16 +73,23 @@ function SiteHeader() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/'}
+                end={item.to === '/' || item.to === '/posts'}
                 onClick={closeMenu}
-                className={({ isActive }) => (isActive ? 'is-active' : undefined)}
+                className={({ isActive }) => {
+                  const mine = location.pathname === '/posts/mine' || new URLSearchParams(location.search).get('tab') === 'mine'
+                  const active = item.to === '/posts?tab=mine' ? mine : item.to === '/posts' ? location.pathname.startsWith('/posts') && !mine : isActive
+                  return active ? 'is-active' : undefined
+                }}
+                aria-current={item.to.startsWith('/posts') ? ((item.to.includes('?') ? location.pathname === '/posts/mine' || new URLSearchParams(location.search).get('tab') === 'mine' : location.pathname.startsWith('/posts') && location.pathname !== '/posts/mine' && new URLSearchParams(location.search).get('tab') !== 'mine') ? 'page' : false) : undefined}
               >
                 {item.label}
               </NavLink>
             ))}
-            {!auth.user && <Link to="/#how-it-works" onClick={closeMenu}>
-              Cách hoạt động
-            </Link>}
+            {!auth.user && (
+              <Link to="/#how-it-works" onClick={closeMenu}>
+                Cách hoạt động
+              </Link>
+            )}
           </nav>
 
           <div className="auth-actions" aria-label={auth.user ? 'Tài khoản đã đăng nhập' : 'Tài khoản khách'}>

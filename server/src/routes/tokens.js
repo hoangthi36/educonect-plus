@@ -1,10 +1,11 @@
-import { tokenPackage } from '../services/payments.js'
+import { confirmSandboxPayment, createOrder, reportTransfer, tokenPackage, tutorOrder } from '../services/payments.js'
 import { Router } from 'express'
 import { requireAuth, requireRole, requirePermission } from '../middleware/auth.js'
 import { collection, ensure, requiredText, transaction } from '../services/domain.js'
+import { tokenPurchaseEligibility } from '../services/verification.js'
 import { readWallet } from '../services/tokens.js'
 
-export function tokenRouter() {
+export function tokenRouter(protect, receiver, sandbox = false) {
   const router = Router()
   router.use(requireAuth)
   router.get('/', requireRole('tutor'), async (req, res) => {
@@ -25,14 +26,32 @@ export function tokenRouter() {
     const items = await collection('tokenLedger').find({ $or: [{ reference: code }, { caseId: code }] }).toArray()
     res.json({ items })
   })
-  router.get('/package', requireRole('tutor'), (_req, res) => {
-    res.json({ ...tokenPackage, enabled: false })
+  router.get('/package', requireRole('tutor'), async (req, res) => {
+    const tutorId = req.authUser.id
+    const latest = await collection('payments').findOne({ tutorId }, { sort: { createdAt: -1 }, projection: { _id: 1 } })
+    const access = await tokenPurchaseEligibility(tutorId, null, { enabled: Boolean(receiver) })
+    res.json({ ...tokenPackage, enabled: Boolean(receiver), sandbox, latest: latest?._id, ...access })
+  })
+  if (receiver) router.post('/orders', requireRole('tutor'), protect, async (req, res) => {
+    const requestId = requiredText(req.body?.requestId, 'requestId', 100)
+    ensure(Object.keys(req.body).length === 1, 400, 'Giá và số lượng do máy chủ xác định.')
+    const order = await createOrder(req.authUser.id, requestId, receiver, { sandbox })
+    res.status(201).json({ code: order._id })
+  })
+  if (sandbox) router.post('/orders/:code/sandbox-confirm', requireRole('tutor'), protect, async (req, res) => {
+    ensure(req.body && Object.keys(req.body).length === 0, 400, 'Dữ liệu giao dịch do máy chủ xác định.')
+    const order = await confirmSandboxPayment(req.authUser.id, req.params.code, { enabled: sandbox })
+    res.json({ status: order.status })
+  })
+  router.post('/orders/:code/report', requireRole('tutor'), protect, async (req, res) => {
+    const order = await reportTransfer(req.authUser.id, req.params.code)
+    res.json({ status: order.status })
   })
   router.get('/orders/:code', requireRole('tutor'), async (req, res) => {
     const order = await collection('payments').findOne({ _id: req.params.code, tutorId: req.authUser.id },
-      { projection: { status: 1, amount: 1, quantity: 1, createdAt: 1 } })
+      { projection: { status: 1, amount: 1, quantity: 1, createdAt: 1, updatedAt: 1, receiver: 1, sandbox: 1 } })
     if (!order) return res.status(404).json({ error: { code: 'ORDER_NOT_FOUND', message: 'Không tìm thấy đơn của bạn.' } })
-    res.json({ order })
+    res.json({ order: await tutorOrder(order, receiver, sandbox) })
   })
   return router
 }

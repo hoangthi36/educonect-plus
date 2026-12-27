@@ -16,7 +16,7 @@ function AuthStatus({ title, children }) {
   )
 }
 
-export function RequireAuth({ children, roles }) {
+export function RequireAuth({ children, roles, loginPath = '/login' }) {
   const auth = useAuth()
   const location = useLocation()
 
@@ -24,11 +24,11 @@ export function RequireAuth({ children, roles }) {
     return <AuthStatus title="Đang kiểm tra phiên">Vui lòng đợi trong giây lát.</AuthStatus>
   }
   if (auth.status === 'error') {
-    return <AuthStatus title="Không thể kiểm tra phiên">Máy chủ xác thực hiện không khả dụng. <button type="button" onClick={auth.refresh}>Thử lại</button></AuthStatus>
+    return <AuthStatus title="Không thể kiểm tra phiên">Máy chủ xác thực hiện không khả dụng. Vui lòng thử lại.</AuthStatus>
   }
   if (!auth.user) {
     const next = `${location.pathname}${location.search}`
-    return <Navigate to={(location.pathname.startsWith('/admin')?'/admin/login':'/login')+'?next='+encodeURIComponent(next)} replace />
+    return <Navigate to={`${loginPath}?next=${encodeURIComponent(next)}`} replace />
   }
   if (roles && !roles.includes(auth.user.role)) {
     return <ForbiddenPage />

@@ -52,3 +52,18 @@ Thẻ tổng tài khoản mở danh sách Client duy nhất theo quyền. Hàng 
 ## [20/12 · UC5 và UC10 · Đối chiếu bồi hoàn](../sessions/2026-12-20-uc5-boi-hoan.md)
 
 Cả hai phía xác nhận. Admin kiểm tra chứng cứ, duyệt rồi thực thi riêng trong giao dịch. Mở lại đúng mã sổ, xác minh mã tham chiếu và không ghi hai lần. Tệp bổ sung thuộc từng vụ. Đếm sự việc theo incidentId, phân trang theo đơn. Không đối soát với ngân hàng thật. Chưa kiểm thử tải hoặc nhiều instance.
+
+## Tích hợp ngày 20/12/2026
+
+GET /api/tokens/package trả enabled và eligible. Thiếu cấu hình người nhận VietQR thì không đăng ký POST /api/tokens/orders. Khi có cấu hình vẫn cần gia sư hợp lệ. Xác nhận thủ công chỉ cho Admin có quyền tokens, không tự coi thông báo đã chuyển tiền là thanh toán thành công. Chưa đối soát ngân hàng thật.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
+
+## 26/12/2026 · VietQR sandbox
+
+- `PAYMENT_SANDBOX=true` mở sandbox ngoài production; mặc định tắt trong `.env.example`, đã bật trong `.env` local theo yêu cầu kiểm thử. `readConfig` từ chối production bật cờ; `createApp` cũng chặn cấu hình production truyền trực tiếp.
+- Sandbox dùng `sandboxReceiver` mẫu, không cần khai báo tài khoản VietQR thật. Tạo đơn vẫn cần gia sư được xác minh, có khu vực và bảng phí, dùng requestId chống tạo trùng. Đơn có `sandbox: true`, giá 300.000 VND/2 Token do server cố định. GET đơn trả QR PNG, `sandbox`, `canConfirmSandbox`.
+- Nút **Đã thanh toán** gọi `POST /api/tokens/orders/:code/sandbox-confirm` với body rỗng, phiên gia sư chính chủ và CSRF. `confirmSandboxPayment` kiểm tra cấu hình, chủ, quyền hiện tại và gói; gọi `reconcileInSession` với mã `SANDBOX/<code>`. Không cho giả lập đơn thật hoặc đối soát ngân hàng cho đơn sandbox.
+- Cùng một transaction ghi `paymentTransfers`, `postTokens(purchase)`, trạng thái `paid`, notification gia sư và Admin active có quyền `tokens`, audit `sandbox_confirm_payment`. Gửi lại không thêm bút toán, audit hoặc thông báo. Sự kiện `token:changed`, `payment:changed`, `notification:changed` phát sau commit; lỗi giữa chừng rollback toàn bộ.
+- Đơn thường tiếp tục `reportTransfer` → `reconciling` → Admin đối soát. Đơn sandbox hiện nhãn ở hai giao diện Admin; không có nút đối soát thủ công. Dữ liệu thử dùng cùng sổ và thống kê của môi trường phát triển. Không có PayOS, callback ngân hàng hoặc giao dịch tiền thật.
+- [Biên bản và cách test](../sessions/2026-12-26-uc4-sandbox-thong-bao.md).

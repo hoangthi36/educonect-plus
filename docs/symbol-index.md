@@ -1,5 +1,43 @@
 # Hợp đồng mục tiêu 18/12/2026
 
+> C?p nh?t 27/12/2026: `/admin/*` ch? d?ng `ConsoleLayout` + `AdminSectionPage`; ?? g? `client/src/layouts/AdminLayout.jsx`. `/admin/console/*` l? chuy?n h??ng t??ng th?ch gi? query/hash. C?c m?c nh?c `AdminLayout` b?n d??i l? ghi ch? l?ch s? tr??c khi b? giao di?n v?n h?nh.
+
+## UC7 UI/UX · 27/12/2026
+
+- `PostFeedPage`: routes `/posts`, `/posts/mine`, `/posts/new`, `/posts/:id`, `/posts/:id/edit`; form độc lập theo pathname, hủy có kiểm tra thay đổi, lỗi theo fields, tiền tách định dạng/giá trị, PendingImage thu hồi objectURL. `postWorkspace.css` bố cục responsive 390/1440.
+- `navigation.getPrimaryNavItems`, `ClientLayout`: Bảng tin và Bài của tôi; `postFormat.POST_IMAGE_STATUS_LABELS`: Ảnh đang chờ duyệt/Đã duyệt.
+- `routes/posts.postsRouter`: DELETE `/:id` body `{version}`; auth, role, CSRF, owner; 400 thiếu version, 403 khác chủ, 404 bài đã xóa/không tồn tại, 409 không phải nháp hoặc version cũ. Transaction xóa mềm, không xóa nội dung nhị phân hay kết nối.
+- `adminPosts.readTextField`: riêng schedule bỏ các giờ HH:mm hợp lệ trước dò liên hệ; các trường còn lại giữ bộ lọc. `posts.loadEligibleAuthorIds/listMyPosts` dùng tên tài khoản hiện tại khi trả bài.
+- `server/scripts/postUx.mjs`: UI thật trên DB cô lập; `server/test/posts.test.js`: quyền xóa nháp và version. [Bàn giao](sessions/2026-12-27-uc7-ui-ux.md).
+
+## 27/12/2026 · UC7 · Một Bảng tin và một bộ xử lý
+
+| Định nghĩa | Caller, hợp đồng, quyền và tác động |
+|---|---|
+| `App.jsx`: `PostFeedRedirect`; `PostFeedPage` | `/posts` mở Bảng tin đầy đủ; `/posts/feed` Navigate replace về `/posts`, giữ search/hash. ClientLayout dùng `?tab=mine`; link cũ mine=1 còn đọc được. |
+| `routes/posts.js`: `postsRouter`; `services/posts.js` | CRUD/ảnh/OCR/nháp/lọc/kết nối chỉ qua các hàm bài đầy đủ. Bỏ chọn handler theo view=text/area/budget/action. POST/PATCH dùng content/location/fee, trả `{post,...}`; POST `/:id/close` và `/:id/connect` giữ quyền, CSRF và version. |
+| `RealDashboardPage` | GET `/api/posts/mine?status=published` lấy total, link tới cùng tab Bài của tôi; không còn đếm bài quick/open. |
+| `AdminLayout`, `AdminSectionPage`: `AdminPostsPage` | Cùng component và `/api/admin/posts*`; bỏ PostForm và CRUD bài nhanh qua operations `/:id/manage`. `operations.queues` đếm bài pending/ảnh chờ OCR trong nguồn chung. |
+| `services/postMigration.js`: `migrateLegacyPosts(db)` | `config/database.connectDatabase` gọi sau mongoose.connect, trước HTTP. Cập nhật nguyên tử theo _id/version/authorId chưa tồn tại; map owner/role/description/area/budget/open sang schema chung. Không đổi ID/version/mốc công khai; giữ trường cũ và lifecycle snapshot; xóa mềm vẫn riêng qua deletedAt/statusBeforeDelete. Chạy lại không nhân bản bài. |
+| `services/connections.js`: `sendRequest`; `posts.connectFromPost` | Cùng kiểm tra sourcePostId + tác giả/vai trò + published/deletedAt/version trong transaction. Body postId và receipt cũ được ánh xạ khi đọc, ghi mới chỉ sourcePostId; 409 bài đã đổi/đóng hoặc requestId đổi nội dung, 403 sai quyền. Version mặc định từ bài vừa đọc nếu client cũ không truyền. |
+| `services/adminConnections.js` | List/detail trả sourcePostId, đọc dự phòng từ postId cũ; không sửa lịch sử kết nối. |
+| `routes/moderation.js`: `context` | Phản ánh cũ trên bài đọc cùng authorId/authorRole/published/deletedAt, xét quyền bằng `assertAuthorEligible`; không phụ thuộc helper trong router bài nhanh. |
+
+Đã bỏ `pages/PostsPage.jsx`, `PostForm`, `Connect` của bài nhanh; `routes/posts.js`: `fields`, `postFields`, `authorOf`, `createPost`, `listPosts`, `createTextPost`, `updateTextPost`. Các mục có ngày cũ bên dưới lưu lịch sử, được thay bằng hợp đồng này. [Phiên và kiểm thử](sessions/2026-12-27-uc7-thong-nhat.md).
+
+## 27/12/2026 · Log backend
+
+| Định nghĩa | Caller, hợp đồng và tác động |
+|---|---|
+| `server/src/utils/logger.js`: `createLogger({enabled,secrets,sink})` | `createApp` và entry `server.js` dùng `info/warn/error(message,context)`. In timestamp UTC, mức log, context và stack của `context.error`; che MongoDB URI, URL HTTP có mật khẩu và secrets cấu hình. Không ghi file hoặc thêm dependency. |
+| `server/src/middleware/requestLogger.js`: `requestLogger(logger)` | `createApp` gắn trước parser/phiên; sinh `req.id`, `req.logContext`, response header `X-Request-Id`. Log bắt đầu/kết thúc hoặc abort, status/duration/code; loại query, body và headers. |
+| `server/src/middleware/errorHandler.js`: `errorHandler(error,req,res,next)` | Ghi mã lỗi vào `res.locals.errorCode`, log stack cho lỗi ngoài dự kiến hoặc HttpError 5xx qua `app.locals.logger`; chuyển `next(error)` nếu đã gửi header. Giữ status và JSON lỗi hiện hành. |
+| `server/src/app.js`: `createApp({...options,logger})` | Cho truyền logger để kiểm thử; mặc định che mongoUri/sessionSecret, tắt khi nodeEnv=test. Gắn logger vào app.locals và ghi lỗi session store. |
+| `server/src/server.js`: khởi động và `shutdown(signal,exitCode)` | Log bước cấu hình, MongoDB, Express, chỉ mục Socket.IO, HTTP listen, worker bật/tắt và shutdown; lỗi khởi động ghi stage/stack, dọn kết nối rồi thoát 1. |
+| `server/src/realtime.js`: `attachRealtime` | Dùng app.locals.logger để ghi kết nối/ngắt, lỗi handshake, xác thực, command và phát sự kiện; không ghi payload hoặc thay đổi ACK/phân quyền. |
+
+Kiểm thử: `server/test/logging.test.js`. [Biên bản](sessions/2026-12-27-backend-log.md).
+
 Phần kiểm kê 17/12 bên dưới là lịch sử. Các mục đã triển khai ngày 18/12 tại máy cần giữ nguyên và kiểm chứng trước khi sửa. Bảng dưới đề xuất giao diện tích hợp. Ưu tiên tái sử dụng route, service và kiểu ID đã có. Đối chiếu và thay tên đề xuất bằng tên thực khi triển khai.
 
 | Caller → hợp đồng | Dữ liệu, quyền và tác động |
@@ -44,7 +82,7 @@ Các đường ghi hiện tại dùng createMutationProtection và header x-csrf
 | File | Symbol | Nhiệm vụ |
 |---|---|---|
 | client/src/features/auth/api.js | apiRequest(path, options), ApiError | fetch same-origin, mã hóa body JSON, đọc payload, chuyển lỗi thành status, code, fields |
-| client/src/features/auth/AuthContext.jsx | AuthProvider, useAuth, refresh | Nạp /api/auth/me, trả trạng thái loading, guest, authenticated hoặc error |
+| client/src/features/auth/AuthContext.jsx | AuthProvider, useAuth, refresh, login, logout, changeRole | Nạp /api/auth/me và đồng bộ các tab khác qua sessionChannel, một BroadcastChannel edu-session mỗi tab |
 | Cùng file | getCsrfToken, mutate, register, login, logout, updateProfile | Lấy CSRF, gửi yêu cầu ghi, cập nhật state sau login, logout và PATCH. Các helper nội bộ chỉ dùng trong provider |
 | Cùng file và RequireAuth.jsx | dashboardPathForRole, RequireAuth | Chọn trang đích và giới hạn route UI |
 | client/src/pages/RealDashboardPage.jsx | RealDashboardPage | Đọc kết nối, lớp, thông báo, bài hoặc ví theo vai trò Client |
@@ -192,7 +230,7 @@ app.js → routes/posts.js listPosts, authorOf, postFields, createPost. GET /api
 
 ## [Chat Socket.IO](sessions/2026-12-19-uc2-socket.md)
 
-server/src/realtime.attachRealtime, identity, deliver, change, message, revoke. server.js, app.locals.session, Vite proxy /socket.io. routes/{authRoutes,adminRoutes,profileRoutes,connections,teaching} báo sau ghi. services/connections.sendMessage 409 khi cùng mã khác nội dung. App, LiveProvider, Messages và useResource xử lý connection:join/leave, message:send/created, connection/proposal/teaching/token:changed, 401/403 mất quyền. Unique messages(connectionId,sequence).
+server/src/realtime.js → attachRealtime, identity, deliver, publish, revoke. server.js, app.locals.sessionMiddleware, Vite proxy /socket.io. services/domain.js phát sự kiện sau khi giao dịch được xác nhận. services/connections.sendMessage 409 khi cùng mã khác nội dung. App, LiveProvider, ChatMessages và useResource xử lý connection:join/leave, message:send/created, connection/proposal/teaching/token:changed, 401/403 mất quyền. Unique messages(connectionId,sequence).
 
 ## [Quản trị theo quyền](sessions/2026-12-19-admin-van-hanh.md)
 
@@ -241,3 +279,172 @@ server/src/routes/operations.js · list gọi rankingList cho GET /api/admin/ran
 ## [Admin · Chống tạo trùng và bàn giao](sessions/2026-12-20-admin-tao-moi.md)
 
 server/src/routes/operations.js · claimAdminCreation, operations. routes/moderation.js · changePolicy. routes/posts.js · createPost nhận thêm id do máy chủ cấp, đường Client vẫn tự sinh. POST /api/admin/{posts,faq,report-policies}/new/manage cần requestId, action, reason và các trường tương ứng. Quyền posts, support hoặc policies. Thiếu mã 400, thiếu quyền 403, thay nội dung với khóa cũ hoặc xung đột đồng thời 409. Lặp sau commit nhận id và repeat. client/src/layouts/AdminLayout.jsx · Manage.save, features/Reports.jsx · CaseForm.submit giữ khóa đến lúc thành công. pages/SupportPage.jsx · SupportPage tách đoạn trả lời. server/test/workflow.test.js kiểm song song, transaction lỗi, thử lại. server/scripts/ui.mjs kiểm theo giao diện.
+
+## UC3 · search · 18/12/2026
+
+- **Mount và router:** `server/src/app.js` gắn `tutorsRouter()` (`server/src/routes/tutors.js`) tại `/api/tutors` (`/featured` khai báo trước `/:id`). Quyền: công khai (lọc nội bộ theo UC8: `verification.status === 'verified'`, `User.accountStatus === 'active'`, `tutorIncidents.length < 4`).
+- **Endpoints và hàm gọi:**
+  - `GET /api/tutors/featured` → `listFeaturedTutors(query)` — đầu vào tùy chọn `subject`, `level`, `location`, `minPrice`, `maxPrice`; trả `{ items, asOf }` tối đa 10 thẻ theo công thức `9 + 1`. Caller: `client/src/pages/HomePage.jsx` qua `Resource`.
+  - `GET /api/tutors` → `searchTutors(query)` — đầu vào `q`, `subject`, `level`, `location`, `minPrice`, `maxPrice`, `near`, `lat`, `lng`, `radius`, `sort` (`relevance` | `price_asc` | `price_desc` | `distance`), `limit` (1–50, mặc định 12), `cursor`; trả `{ items, total, nextCursor, asOf, sort }`. Lỗi `400 VALIDATION_ERROR` khi bộ lọc/tọa độ/cursor sai. Caller: `client/src/pages/TutorsPage.jsx` qua `Resource`.
+  - `GET /api/tutors/:id` → `getPublicTutor(id)` — trả chi tiết công khai cho hồ sơ hợp lệ (gồm `education`, `occupation`, `institution`, `degree`, `major`, `introduction`, `approach`, `achievements`, `availability`, `positiveRate`, `criteriaSummary`, `offers`, `verifiedDocuments` không gồm `identity`); trả `404 DOMAIN_404` nếu ID không hợp lệ, chưa duyệt, bị vô hiệu hoặc khóa 4 vụ. Caller: `client/src/pages/TutorProfilePage.jsx` qua `Resource`.
+- **Hàm thuần và ánh xạ (`server/src/services/tutors.js`):** `normalizeText`, `haversineKm`, `extractCoords`, `encodeCursor`, `decodeCursor`, `parseSearchQuery`, `matchOffers`, `computeSearchRank`, `selectFeatured`, `toPublicTutorCard`, `toPublicTutorDetail`. Đọc `verification`, `users` (`User`), `tutorStats` (nếu có); dùng `hasContact` từ `services/connections.js`.
+- **Giao diện & helper Client (UC3 Tác vụ 2):**
+  - `client/src/utils/tutorFormat.js`: `documentKindLabels`, `criteriaLabels`, `sortOptions`, `levelSuggestions`, `formatVnd`, `formatRating`, `formatDistance`, `buildActiveFilterChips`. Caller: `TutorCard.jsx`, `TutorsPage.jsx`, `TutorProfilePage.jsx`.
+  - `client/src/components/TutorCard.jsx`: thẻ gia sư hiển thị học phí khớp (`matchedOffer`), nhãn minh chứng (không gồm `identity`), khoảng cách và `Chưa có đánh giá` khi `N = 0`.
+  - `client/src/pages/TutorsPage.jsx`: gọi `GET /api/tutors` qua `apiRequest` với debounce `200ms` + `AbortController` + nối trang bằng `nextCursor`, quản lý tham số URL (`q`, `subject`, `level`, `location`, `minPrice`, `maxPrice`, `sort`, `near`, `lat`, `lng`, `radius`), `ActiveFilterChips` và `navigator.geolocation`.
+  - `client/src/pages/TutorProfilePage.jsx`: gọi `GET /api/tutors/:id` qua `useResource`/`Result`, render `NotFoundPage` khi `404`, hiển thị bảng `offers`, `positiveRate`, `criteriaSummary` và gọi `POST /api/connections` qua `AuthContext.mutate` khi phụ huynh gửi yêu cầu trao đổi (điều hướng tới `/connections`).
+- **Phân tách điều hướng & vai trò Client (UC3 Tác vụ 3):**
+  - `client/src/utils/navigation.js`: `canBrowseTutors(role)`, `getPrimaryNavItems(role)`, `getFooterExploreLinks(role)`. Loại `/tutors` khi `role === 'tutor'`.
+  - `client/src/components/SiteHeader.jsx` và `client/src/components/SiteFooter.jsx`: render menu/footer theo vai trò từ `navigation.js`.
+  - `client/src/pages/TutorsPage.jsx` và `client/src/pages/HomePage.jsx`: đọc `useAuth()`, trì hoãn gọi `/api/tutors` và `/api/tutors/featured` khi `status === 'loading'`; khi `role === 'tutor'`, `TutorsPage` chuyển hướng về `/posts`, còn `HomePage` ẩn khối tìm/gợi ý gia sư và hiện lối vào không gian gia sư.
+
+## Admin · 18/12/2026 · Tác vụ 1
+
+- **Cấu hình điều hướng & phân quyền UI (`client/src/utils/adminNav.js`):** `ADMIN_GROUPS`, `ADMIN_SECTIONS` (12 mục), `hasAdminPermission(permissions, required)`, `getVisibleAdminGroups(permissions)`, `getAdminSectionMeta(key)`, `findAdminSection(pathname)`.
+- **Guard & Routing:**
+  - `client/src/features/auth/RequireAuth.jsx`: `RequireAuth({ children, roles, loginPath = '/login' })` cho phép chuyển hướng `/admin/*` chưa đăng nhập tới `/admin/login?next=...`.
+  - `client/src/App.jsx`: tách `/admin/login` (`AdminLoginPage`) và nhánh `/admin/*` (`RequireAuth roles={['admin']} loginPath="/admin/login"` → `AdminLayout`) khỏi `PublicLayout`.
+- **Giao diện quản trị:**
+  - `client/src/pages/admin/AdminLoginPage.jsx`: đăng nhập nội bộ tại `/admin/login`, gọi `AuthContext.login`, tự `logout` và báo lỗi nếu tài khoản không có `role === 'admin'`, hiển thị `ForbiddenPage` nếu Client đã đăng nhập truy cập.
+  - `client/src/layouts/AdminLayout.jsx` và `client/src/styles/admin.css`: khung sidebar + topbar tách biệt Client, nút đăng xuất điều hướng `/admin/login`.
+  - `client/src/pages/admin/AdminOverviewPage.jsx` gọi `GET /api/admin/overview` qua `useResource`/`Result`. ConsoleLayout lọc điều hướng theo `user.permissions`.
+  - `client/src/pages/admin/AdminSectionPage.jsx`: kiểm tra `hasAdminPermission`, tái sử dụng `AccountControl`, `Verification(admin=true)`, `Ledger(audit=true)` cho `parents`/`tutors`/`verifications`/`tokens`; hiển thị trạng thái chờ triển khai cho `posts`, `connections`, `refunds`, `cases`, `report-policies`, `support`, `audit`.
+
+## Admin · 18/12/2026 · Tác vụ 2
+
+- **Endpoint & Service:**
+  - `GET /api/admin/overview` trong `server/src/routes/adminRoutes.js` (`requireAuth`, `requireRole('admin')`, `requirePermission('dashboard')`) → `getAdminDashboard(query, req.authUser)` tại `server/src/services/adminDashboard.js`. Đầu vào `months` (1–24, mặc định 12) hoặc `from` & `to` (`YYYY-MM`); lỗi `400 VALIDATION_ERROR` khi tham số sai; ẩn `revenue` (`restricted: true`) nếu thiếu quyền `tokens`.
+  - Hàm export tại `server/src/services/adminDashboard.js`: `DASHBOARD_TIMEZONE`, `getVietnamYearMonth`, `formatYearMonth`, `shiftYearMonth`, `monthStartUtc`, `buildMonthRange`, `aggregateMonthlyRevenue`, `getAdminDashboard`. Đọc `users`, `verification`, `moderationCases`, `posts`, `payments`, `refundRequests`, `teachingRecords`, `tokenLedger`.
+- **UI Dashboard:**
+  - `client/src/components/admin/RevenueChart.jsx`: biểu đồ cột doanh thu theo tháng có tooltip, bấm cột chuyển `/admin/tokens?month=YYYY-MM` và bảng số liệu thay thế.
+  - `client/src/pages/admin/AdminOverviewPage.jsx` đọc `GET /api/admin/overview` qua `useResource`/`Result`, đồng bộ `months`/`from`/`to` trên URL, render 4 hàng theo [admin.md](modules/admin.md).
+  - `client/src/pages/admin/AdminSectionPage.jsx`: nhận `?month=YYYY-MM` khi ở mục `tokens`.
+
+## Admin · 18/12/2026 · Tác vụ 3
+
+- **Audit & Bài đăng (`server/src/services/adminAudit.js`, `server/src/services/adminPosts.js`, `server/src/routes/adminRoutes.js`):**
+  - `recordAdminAudit(entry, session)` ghi nhật ký thao tác vào collection `adminAudit`.
+  - Endpoints bảo vệ bằng `requirePermission('posts')` + `protect`: `GET /api/admin/posts`, `GET /api/admin/posts/:id`, `POST /api/admin/posts` (201), `PATCH /api/admin/posts/:id`, `DELETE /api/admin/posts/:id`, `POST /api/admin/posts/:id/restore`.
+  - Service `listAdminPosts`, `getAdminPost`, `createAdminPost`, `updateAdminPost`, `softDeleteAdminPost`, `restoreAdminPost`: kiểm tra `parent`/`verifiedTutor`, chặn liên hệ bằng `hasContact`, giữ `firstPublishedAt`, khóa `version` (`409`), xóa mềm không đụng `connections`, ghi `adminAudit` trong `transaction`.
+- **UI Bài đăng Admin:**
+  - `client/src/pages/admin/AdminPostsPage.jsx` gắn trong `AdminSectionPage.jsx` (`section === 'posts'`): 2 tab theo `kind`, bộ lọc đồng bộ URL, tạo/sửa/xem trước, duyệt, ẩn, yêu cầu sửa, xóa mềm và khôi phục kèm `reason` và `version`.
+
+## Admin · 18/12/2026 · Tác vụ 4
+
+- **Nghiệp vụ cấu hình tố cáo (`server/src/services/reportPolicies.js`):**
+  - `DEFAULT_POLICY_REASONS`, `SUBJECT_ROLES`, `POLICY_STATUSES`, `STANDARD_PENALTIES`: bảng lý do chuẩn UC10.7 cho `tutor` (`T01`–`T07`, `OTHER`) và `parent` (`P01`–`P06`, `OTHER`), mức phạt chuẩn `5 / 10 / 20`.
+  - `validateReasons(rawReasons, subjectRole, fields)` và `parseEffectiveFrom(raw, fields)`: chuẩn hóa mã lý do duy nhất, kiểm tra `penaltyPoints`/`durationDays`/`countsTowardK`, giữ `OTHER` luôn `0` điểm.
+  - `listReportPolicies(query)`, `getReportPolicy(id)`, `getActiveReportPolicy(subjectRole)`: truy vấn danh sách, phiên bản theo `_id`, và bản `published` mới nhất theo vai trò.
+  - `createDraftPolicy(body, adminUser)`, `updateDraftPolicy(id, body, adminUser)`, `publishReportPolicy(id, body, adminUser)`, `retireReportPolicy(id, body, adminUser)`: tạo nháp/nhân bản từ `sourcePolicyId`, khóa `editVersion` (`409`), khóa bất biến `published`/`retired` (`409`), công bố tự động ngừng bản cũ trong `transaction()` và ghi `adminAudit` (`targetType: 'report_policy'`).
+- **API cấu hình tố cáo (`server/src/routes/adminRoutes.js`, quyền `policies`):**
+  - `GET /api/admin/report-policies`, `GET /api/admin/report-policies/:id`, `POST /api/admin/report-policies`, `PATCH /api/admin/report-policies/:id`, `POST /api/admin/report-policies/:id/publish`, `POST /api/admin/report-policies/:id/retire`.
+- **UI Cấu hình tố cáo Admin:**
+  - `client/src/pages/admin/AdminPoliciesPage.jsx` gắn trong `AdminSectionPage.jsx` (`section === 'report-policies'`): 2 tab vai trò bị tố cáo, lọc trạng thái/từ khóa qua URL, banner bản đang áp dụng, trình sửa nháp bảng lý do + ngày hiệu lực + khóa `editVersion`, chế độ xem bất biến, và xác nhận lý do công bố/ngừng áp dụng.
+
+## Admin · 18/12/2026 · Tác vụ 5
+
+- **Nghiệp vụ vụ việc (`server/src/services/adminCases.js`):**
+  - `CASE_STATUSES`, `CASE_DECISIONS`, `ITEM_VERDICTS`, `resolveReasonCatalog(subjectRole, session)`, `computeCaseImpactPreview(caseDoc, proposedMap, session)`.
+  - `listAdminCases`, `getAdminCase`, `previewCaseImpact`, `createAdminCase`, `assignAdminCase`, `requestCaseSupplement`, `decideAdminCase`, `reverseAdminCase`, `mergeDuplicateCase`: khóa `version` (`409`), gọi `applyTutorIncident` (UC10) trong `transaction()`, lưu bản ghi bất biến tại `caseDecisions`, gửi thông báo `notify`, và ghi `adminAudit` (`targetType: 'moderation_case'`).
+- **Nghiệp vụ bồi hoàn (`server/src/services/adminRefunds.js`):**
+  - `REFUND_STATUSES`, `listAdminRefunds`, `getAdminRefund`, `createRefundRequest`, `approveRefundRequest`, `executeRefundRequest`, `rejectRefundRequest`: thực thi duy nhất một lần qua `refundApprovedCase` (UC5), giữ `pending_execution` + `attempts`/`lastError` khi lỗi để cho thử lại, trả `idempotent: true` nếu đã `completed`, và ghi `adminAudit` (`targetType: 'refund_request'`).
+- **API routes (`server/src/routes/adminRoutes.js`):**
+  - Nhóm quyền `cases`: `GET /api/admin/cases`, `GET /api/admin/cases/:id`, `POST /api/admin/cases`, `POST /api/admin/cases/:id/assign`, `POST /api/admin/cases/:id/supplement`, `POST /api/admin/cases/:id/preview`, `POST /api/admin/cases/:id/decide`, `POST /api/admin/cases/:id/reverse`, `POST /api/admin/cases/:id/merge`.
+  - Nhóm quyền `refunds`: `GET /api/admin/refunds`, `GET /api/admin/refunds/:id`, `POST /api/admin/refunds`, `POST /api/admin/refunds/:id/approve`, `POST /api/admin/refunds/:id/execute`, `POST /api/admin/refunds/:id/reject`.
+- **UI Vụ việc & Bồi hoàn:**
+  - `client/src/pages/admin/AdminCasesPage.jsx` (`section === 'cases'`) và `client/src/pages/admin/AdminRefundsPage.jsx` (`section === 'refunds'`) gắn trong `AdminSectionPage.jsx`.
+
+## Admin · 18/12/2026 · Tác vụ 6
+
+- **Nhật ký quản trị (`server/src/services/adminAudit.js`, `server/src/routes/adminRoutes.js`):**
+  - `AUDIT_TARGET_TYPES`, `sanitizeAuditValue(value, depth)`, `recordAdminAudit(entry, session)`, `listAdminAudit(query)`: lọc bỏ mọi khóa nhạy cảm (`passwordHash`, `cookie`, `cccd`, `cv`, `documents`, `objectKey`, `phone`, `address`, `emailNormalized`, `internalNote`, `secret`, v.v.) cả khi ghi và khi đọc; tổng hợp từ `adminAudit`, `accountDecisions` và `verificationHistory`; hỗ trợ lọc `targetType`, `actorId`, `targetId`, `action`, `referenceId`, `from`/`to` (theo ngày UTC+7), `q` và phân trang cursor (`limit`, `cursor`).
+  - Endpoint `GET /api/admin/audit` bảo vệ bằng `requirePermission('audit')`.
+- **UI Nhật ký Admin:**
+  - `client/src/pages/admin/AdminAuditPage.jsx` gắn trong `AdminSectionPage.jsx` (`section === 'audit'`): bộ lọc đồng bộ URL, xem chi tiết `before`/`after` đã lọc sạch dữ liệu nhạy cảm, và phân trang `Tải thêm` theo `nextCursor`.
+
+## UC7 · 18/12/2026 · Tác vụ 1 · API Bảng tin & Bài đăng Client
+
+- **Helper dùng chung (`server/src/services/adminPosts.js`):**
+  - Export thêm `validatePostFields(body, { partial })` và `assertAuthorEligible(authorId, kind, session)` để tái sử dụng thống nhất giữa Admin và Client.
+- **Nghiệp vụ bài đăng & xếp hạng UC10.4 (`server/src/services/posts.js`):**
+  - `DEFAULT_PRIORITY_SCORE`, `computePostFeedScoreF(post, stats, nowMs)`, `rankTutorPromoPosts(posts, statsByTutorId, nowMs)`, `interleaveFeed(parentPosts, tutorPosts)`, `computeParentComplianceC(parentId, session)`, `serializePublicPost(post, stats)`, `serializeOwnerPost(post, stats)`.
+  - `listPublicPosts(query)`: lọc `kind`, `subject`, `level`, `location`, `q`, `minFee`/`maxFee`, phân trang cursor, chỉ trả bài `published` của tác giả đủ điều kiện (`parent` active hoặc `verifiedTutor` < 4 vụ), xếp `tutor_promo` theo `F = 0,60 × P + 0,40 × L` (tối đa 1 bài/gia sư trong top 10), `parent_need` theo thời gian giảm dần và `all` luân phiên 1–1.
+  - `listMyPosts(query, authUser, activeRole)`: trả bài của chính chủ theo vai trò hiện hành (`complianceC` đi kèm cho `parent`).
+  - `getPostById(id, authUser, activeRole)`, `createClientPost`, `updateClientPost` (chặn `hasContact`, giữ `firstPublishedAt`, khóa `version`, `C < 80` tự chuyển `pending`), `closeClientPost` (không đóng `connections`/`teachingRecords`), `connectFromPost(req)` (gọi `sendRequest` UC2).
+- **API routes (`server/src/routes/posts.js`, gắn `/api/posts` trong `server/src/app.js`):**
+  - `GET /api/posts`, `GET /api/posts/mine`, `GET /api/posts/:id`, `POST /api/posts`, `PATCH /api/posts/:id`, `POST /api/posts/:id/close`, `POST /api/posts/:id/connect`.
+
+## UC7 · 18/12/2026 · Tác vụ 2 · Ảnh bài đăng, OCR & hàng chờ Admin
+
+- **Adapter & kiểm tra OCR (`server/src/services/postOcr.js`):**
+  - `IMAGE_OCR_STATUSES`, `ALLOWED_POST_IMAGE_MIMES` (`image/jpeg`, `image/png`), `MAX_IMAGES_PER_POST` (`4`), `MAX_OCR_SNIPPET_LENGTH` (`200`).
+  - `validatePostImageBuffer(buffer)` dùng `checkFile(buffer)`; `runPostImageOcr(buffer, mime, adapter)` trả `pending_ocr` khi chưa có engine ngoài, `flagged` khi `hasContact(text)`, `clean` khi sạch, `failed` khi adapter lỗi; `countPendingImages(images)`.
+- **Ảnh bài đăng Client (`server/src/services/posts.js`, `server/src/routes/posts.js`):**
+  - `uploadPostImage`, `readPostImage`, `deletePostImage`: lưu nhị phân tách riêng trong `postImages`, chỉ trả công khai khi `ocrStatus === 'clean' && post.status === 'published'`, giới hạn tối đa 4 ảnh/bài.
+  - Endpoints: `POST /api/posts/:id/images` (`raw` `application/octet-stream` ≤ 3 MB), `GET /api/posts/:id/images/:imageId`, `DELETE /api/posts/:id/images/:imageId`.
+  - `createApp({ ..., postOcrAdapter = null })` truyền adapter cho `postsRouter` và `createAdminRouter`.
+- **Hàng chờ & duyệt ảnh Admin (`server/src/services/adminPosts.js`, `server/src/routes/adminRoutes.js`, `client/src/pages/admin/AdminPostsPage.jsx`):**
+  - `listAdminPosts` hỗ trợ `status=pending_images`; thêm `reviewAdminPostImage` (`clean`/`rejected` + lý do + `adminAudit` `review_image`) và `retryAdminPostImageOcr` (`adminAudit` `retry_ocr`).
+  - Endpoints (quyền `posts` + `protect`): `POST /api/admin/posts/:id/images/:imageId/review`, `POST /api/admin/posts/:id/images/:imageId/retry-ocr`.
+  - `AdminPostsPage.jsx` thêm bộ lọc `Có ảnh chờ duyệt OCR` và khu vực xem/duyệt/từ chối/chạy lại OCR ảnh.
+
+## UC7 · 18/12/2026 · Tác vụ 3 · Giao diện Bảng tin thật (`PostsPage.jsx`)
+
+- **Helper UI (`client/src/utils/postFormat.js`):**
+  - `POST_STATUS_LABELS`, `POST_IMAGE_STATUS_LABELS`, `canConnectFromPost(user, post)`, `formatPostDate(value)`.
+- **Trang Bảng tin (`client/src/pages/PostsPage.jsx`, `client/src/styles/pages.css`):**
+  - Tab `Tất cả`, `Nhu cầu phụ huynh`, `Giới thiệu gia sư`, `Bài của tôi` (`role === 'parent' || 'tutor'`), bộ lọc URL (`q`, `subject`, `level`, `location`, `minFee`, `maxFee`, `status`), phân trang `Tải thêm`, cảnh báo `C < 80`, tạo/sửa/xem trước/lưu nháp/đóng bài (xác nhận inline), tải/xóa ảnh JPG/PNG với trạng thái OCR rõ ràng, hiển thị đánh giá gia sư và gửi kết nối UC2 (`POST /api/posts/:id/connect`).
+
+## Tích hợp ngày 20/12/2026
+
+- server/src/app.js → createApp gắn HTTP, sessionMiddleware chung và các router. server.js gắn attachRealtime một lần. services/domain.js → afterCommit và committed chuyển sự kiện sau giao dịch. AuthContext cấp socket duy nhất cho LiveProvider và useResource. Chat trả message, messageId, sequence, createdAt. server/scripts/ui.mjs → withClientSocket đợi trình duyệt nhận xác nhận từ Socket.IO trước khi kiểm tra số kết nối và tải lại trang.
+- server/src/services/verificationReview.js → claimReview, unclaimReview, decideReview dùng chung cho routes/verification.js và services/adminVerifications.js. Kiểm tra version, người nhận việc, bốn tệp và portraitChecked. 400 khi thiếu tài liệu, 409 khi sai trạng thái. Chỉ công bố ảnh đã xử lý.
+- routes/adminRoutes.js → createAdminRouter, routes/moderation.js → moderationAdminRouter và operations.js → operations. /admin dùng AdminLayout, /admin/console dùng ConsoleLayout và AdminSectionPage. /api/admin/overview cho biểu đồ, view=operations cho danh sách theo trang.
+- routes/posts.js → postsRouter, createTextPost, updateTextPost. Pages PostsPage và PostFeedPage dùng chung /api/posts. services/connections.js → sendRequest kiểm tra bài gốc và receipt. services/tutors.js → liveRecord đọc hồ sơ đang dùng và giữ tọa độ phục vụ xếp hạng.
+- SupportPage dùng /api/support và /api/me/support, /api/faq, MyCases và CaseActions. TutorCreditsPage dùng Ledger phân trang và Package theo cấu hình. Duyệt bồi hoàn yêu cầu parentConfirmedAt và tutorConfirmedAt do hai tài khoản tự gửi.
+
+- client/src/features/ChatMessages.jsx → ChatMessages nhận path, record và onSelect từ ConnectionsPage. Gửi message:send với requestId, tải tin theo before/after, trả tin đã chọn cho báo cáo. Live.jsx chỉ cung cấp LiveProvider và LiveStatus.
+- utils/safeUser.js → assignedRolesOf giữ danh sách vai trò để khôi phục. rolesOf lọc deletedRoles trước khi cấp quyền. services/adminAccounts.js → checkRoleDeleteBlockers dùng chung cả hai giao diện.
+- routes/reports.js → POST /api/reports/:id/evidence chọn uploadReportEvidence cho vụ có primaryGroup, uploadContextEvidence của routes/moderation.js cho ngữ cảnh kết nối, bài hoặc hồ sơ. Chỉ nhận sau kiểm tra quyền và CSRF.
+- routes/teaching.js → teachingRouter gắn teachingReviewsRouter của routes/reviews.js sau xác thực. GET /api/teaching/:id/review-form và PUT /api/teaching/:id/reviews/:periodKey do TeachingPanel gọi. services/reviews.js → submitPeriodicReview và moderateAdminReview nhận autoRefresh. services/incidents.js → scoringCases cấp dữ liệu cho services/ranking.js.
+- config/env.js → readConfig đọc ENABLE_REVIEW_WORKER, SUPPORT_PHONE và bộ VIETQR_BANK_BIN, VIETQR_ACCOUNT_NUMBER, VIETQR_ACCOUNT_NAME. Không khởi chạy worker nền trong vercelHandler.js.
+
+Xem [phiên tích hợp](./sessions/2026-12-20-integration.md). Các ghi chú trước đó mô tả từng nhánh trước khi hợp nhất.
+
+## 26/12/2026 · UC4 + UC5 + UC2 · VietQR sandbox và chuông thông báo
+
+| Định nghĩa | Caller, hợp đồng, quyền và tác động |
+|---|---|
+| `config/env.js`: `readConfig` | Thêm `paymentSandbox` từ `PAYMENT_SANDBOX=true`, mặc định false; ném lỗi nếu production bật cờ. `createApp` chặn thêm `production`/`nodeEnv` trước khi đăng ký route giả lập. |
+| `services/payments.js`: `sandboxReceiver`, `createOrder(tutorId,requestId,receiver,{sandbox})` | `tokenRouter` chọn người nhận mẫu khi sandbox; ghi cờ `payments.sandbox`. Giữ giá server và requestId chống trùng; 403 gia sư chưa xác minh, 400 đầu vào sai. |
+| `services/payments.js`: `tutorOrder(order,receiver,sandbox)` | GET đơn chiếu thêm `sandbox`, `canConfirmSandbox` và QR pending khi đúng người nhận. Không trả tutorId/transfer nội bộ. |
+| `services/payments.js`: `confirmSandboxPayment(tutorId,code,{enabled})`, `reconcileInSession` | POST `/api/tokens/orders/:code/sandbox-confirm`, body `{}`. 404 sandbox tắt/khác chủ, 403 sai vai trò/xác minh/CSRF, 400 giả mạo giá, 409 đơn thường/trạng thái/gói không hợp lệ. Mã `SANDBOX/<code>` cố định; cùng transaction `postTokens`, đơn paid, notifications và audit; phát sau commit. Gửi lặp trả paid, không ghi thêm. |
+| `services/payments.js`: `reconcileTransfer`, `reportTransfer` | `reconcileTransfer` dùng lõi `reconcileInSession`; chỉ ghi notification khi thực sự chuyển paid. Đơn thật giữ report → Admin đối soát; chặn dùng nhánh ngân hàng cho đơn sandbox. |
+| `routes/tokens.js`: `tokenRouter(protect,receiver,sandbox)` | Package trả `sandbox`; tạo đơn truyền cờ, chỉ đăng ký sandbox-confirm khi được bật. GET đơn projection thêm sandbox. `TutorCreditsPage.Package/Order` gọi và hiện nút **Đã thanh toán** cùng nhãn giả lập. |
+| `services/adminTokens.js`: `listAdminPayments` | Giữ cờ sandbox trong kết quả `items`; `AdminTokensPage` hiện nhãn, ẩn nút đối soát của đơn thử; `AdminLayout.List` hiện giải thích giao dịch giả lập. |
+| `services/notifications.js`: `notificationScope`, `listNotifications(user,role,query)` | `routes/notifications.js`: GET `/api/notifications?limit=20&cursor=...` → `{items,unreadCount,nextCursor}`. Lọc người nhận + vai trò, Admin thiếu tokens không thấy payment types. Limit 1–50; cursor base64url `{id,createdAt}`; 400 cursor/limit sai. Chỉ chiếu `_id,type,reference,createdAt,readAt`. |
+| `services/notifications.js`: `markNotificationsRead(user,role,ids,session)` | POST `/api/notifications/read` với `{ids:[...]}` tối đa 50, cần phiên + CSRF. Cập nhật chỉ thông báo chính chủ/vai trò chưa đọc → `{updated}`. Ghi `readAt`, phát notification:changed sau commit; IDs ngoài quyền không được cập nhật. |
+| `middleware/auth.js`: `allowedDuringTutorLock` | Cho GET `/api/notifications` và POST `/api/notifications/read` khi khóa vai trò gia sư, vẫn áp dụng quyền chủ/vai trò/CSRF. Khóa toàn tài khoản tiếp tục 403. |
+| `realtime.js`: `identity`, `roomAccess`, `attachRealtime` | Nhận phiên Admin cho phòng `admin:<id>`; giữ guard vai trò Client tại roomAccess. Tạo index notifications `(recipientId,recipientRole,createdAt DESC,_id DESC)`. Phát invalidation rỗng cho đúng phòng sau commit. |
+| `components/NotificationBell.jsx`: `NotificationBell`, `Bell`, `destination` | SiteHeader/AdminLayout/ConsoleLayout dùng chung; tách key id:role, sắp mới nhất, badge, phân trang, đánh dấu và điều hướng. Nhận notification:changed qua useResource; setInterval 30 giây khi trang hiển thị, lấy bù khi visibilitychange; cleanup khi unmount. Không chạy cron server, không tải tin chat theo lịch. |
+| `auth/AuthContext.jsx`, `auth/useResource.js` | Socket chung thêm Admin. `/api/notifications` nhận notification:changed; counts/badges Admin làm mới từ sự kiện này. Các trang Token nghe `edu:tokens-updated` sau thao tác để làm mới cả khi thiếu socket. |
+
+Kiểm thử: `server/test/paymentSandbox.test.js`, `server/scripts/ui.mjs`. Không bỏ hàm/API cũ. [Biên bản](./sessions/2026-12-26-uc4-sandbox-thong-bao.md).
+
+## 27/12/2026 · UC10 · Thông báo, chính sách và giao diện
+
+| Nơi định nghĩa / ký hiệu | Hợp đồng và nơi gọi |
+|---|---|
+| `services/domain.js`: `notifyCaseAdmins(caseId,session)` | `reports.submitClientReport`, `adminCases.createAdminCase`, `routes/moderation.report`; upsert notification theo vụ/admin active và phát invalidation sau commit. Không phát nếu rollback/gửi lại. |
+| `services/reportCatalog.js`: `REPORT_REASONS` | Mẫu UC10.7 dùng chung `DEFAULT_POLICY_REASONS` và `routes/moderation.proposed`; không công bố hay sửa DB. |
+| `services/adminCases.js`: `planCaseDecision`, `computeCaseImpactPreview`, `resolveReasonCatalog(role,session,occurredAt)` | Dùng cùng kế hoạch cho preview/decide; dùng ranking hiện có, tra chính sách đúng ngày sự việc, T02 phải có `stopped:true` mới tính K. OTHER 0 không tăng bộ đếm khóa. |
+| `previewCaseImpact(id,body,adminUser)` | POST `/api/admin/cases/:id/preview`: nhánh mới nhận version/itemVerdicts, kiểm người xử lý; trả impactPreview với canIssue/blockingReason. `decideAdminCase` chặn 403 chưa nhận, 409 bản cũ/chưa có chính sách công bố phù hợp. |
+| `services/reportAccountSearch.js`: `searchReportAccounts(query)` | GET `/api/admin/report-accounts?q=&role=`: quyền cases; q 2–80 ký tự, vai trò parent/tutor, tối đa 20, tìm không dấu/regex được escape; chỉ trả id/name/displayName/role. 400 sai input, 403 sai quyền. |
+| `getAdminCase`, `routes/moderation` GET `/cases/:id` | Nhánh mới trả messageEvidence đã chọn và metadata tệp; nhánh cũ trả legacy/decisions/responses/reasonCatalog. Cần cases, 404 không tồn tại. |
+| `services/caseActions.js`: `listActions` | Thêm description vào cáo buộc chính chủ; vẫn không lộ người tố cáo/chứng cứ riêng/ghi chú nội bộ. |
+| `pages/admin/AdminCasesPage.jsx`: `CasesList`, `CaseDetail`, `AccountPicker`, `CreateCase` | `/admin/cases` → `/admin/cases/:id`; lựa chọn theo tên, bằng chứng tại chỗ, tự cập nhật preview, claim/confirm/decide/supplement/reverse/merge theo API cũ/mới. |
+| `components/ReportModal.jsx`, `CriteriaReviewForm.jsx`, `Uc10Modal.jsx` | Form phản ánh 3 bước dùng chung hai vai trò; đánh giá 5 tiêu chí dùng chung định kỳ/cuối. Modal portal giữ focus, cố định đầu/cuối và chỉ cuộn thân. |
+| `components/EvidenceViewer.jsx`, `FilePicker.jsx`, `utils/uc10.js` | Tải chứng cứ theo phiên/vai trò, xem ảnh/PDF/tin nhắn tại chỗ; upload tiếng Việt; nhãn mã ngắn và ngày dd/mm/yyyy; không thay ID lưu DB. |
+| `pages/SupportPage.jsx`, `features/CaseActions.jsx` | Một form `/api/me/support`, giữ danh sách phiếu cũ `/api/support` bên dưới; mở mục theo ?case=, gửi giải trình. |
+
+Kiểm thử: `server/test/uc10.test.js`, `adminCasesRefunds.test.js`, `adminPolicies.test.js`, các ca UC10 được chọn trong `workflow.test.js`, `client/src/utils/uc10.test.js`, `server/scripts/uc10-ui.mjs`. [Biên bản và bảng chênh lệch UC10.7](./sessions/2026-12-27-uc10.md).

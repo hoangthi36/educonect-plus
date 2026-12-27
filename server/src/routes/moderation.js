@@ -1,34 +1,28 @@
-import { authorOf } from './posts.js'
+import { REPORT_REASONS } from '../services/reportCatalog.js'
+import { listAdminCases, previewCaseImpact, resolveReasonCatalog } from '../services/adminCases.js'
+import { listAdminRefunds } from '../services/adminRefunds.js'
+import { listReportPolicies } from '../services/reportPolicies.js'
+import { assertAuthorEligible } from '../services/adminPosts.js'
 import { Router,raw } from 'express'
 import { randomUUID } from 'node:crypto'
 import { requireAuth,requireRole,requirePermission } from '../middleware/auth.js'
-import { collection,ensure,transaction,notify,requiredText } from '../services/domain.js'
+import { collection,ensure,transaction,notify,notifyCaseAdmins,requiredText } from '../services/domain.js'
 import { getConnection } from '../services/connections.js'
 import { refundApprovedCase } from '../services/tokens.js'
 import { bindIncidents,impactOf,incidentSummary } from '../services/incidents.js'
 import { validateDocument } from '../services/verification.js'
 import { audit,monthRange,claimAdminCreation } from './operations.js'
 
-const proposed=[{"code":"T01","label":"Lịch hẹn · đến muộn, thay đổi không báo","evidence":"Thỏa thuận giờ và tin nhắn hoặc dấu thời gian thực tế","points":5,"days":30,"subjectRole":"tutor","status":"proposed"},
-  {"code":"T02","label":"Cam kết · bỏ hẹn, tự ý nghỉ trái thỏa thuận","evidence":"Lịch đã chốt và trao đổi xác nhận bỏ hẹn hoặc dừng","points":10,"days":60,"subjectRole":"tutor","status":"proposed"},
-  {"code":"T03","label":"Nội dung · dạy sai phạm vi đã thống nhất","evidence":"Đề xuất đã xác nhận và tài liệu hoặc trao đổi thể hiện sai lệch","points":10,"days":60,"subjectRole":"tutor","status":"proposed"},
-  {"code":"T04","label":"Liên hệ · cố tình lách kiểm soát trước xác nhận","evidence":"Mã tin nhắn, bài đăng hoặc nhật ký có ngữ cảnh","points":10,"days":60,"subjectRole":"tutor","status":"proposed"},
-  {"code":"T05","label":"Hồ sơ · giả mạo trình độ, danh tính","evidence":"Hồ sơ đã công bố và căn cứ để admin đối chiếu tài liệu gốc","points":20,"days":90,"subjectRole":"tutor","status":"proposed"},
-  {"code":"T06","label":"Ứng xử · quấy rối, đe dọa, tiết lộ dữ liệu","evidence":"Đoạn trao đổi hoặc nội dung bị phát tán đã che thông tin trẻ em","points":20,"days":90,"subjectRole":"tutor","status":"proposed"},
-  {"code":"T07","label":"Gian lận · thao túng đánh giá, Token hoặc bồi hoàn","evidence":"Mã giao dịch và trao đổi hoặc lịch sử đối soát liên quan","points":20,"days":90,"subjectRole":"tutor","status":"proposed"},
-  {"code":"P01","label":"Lịch hẹn · đổi sát giờ trái cam kết","evidence":"Lịch và thời điểm báo đổi","points":5,"days":30,"subjectRole":"parent","status":"proposed"},
-  {"code":"P02","label":"Cam kết · bỏ hẹn hoặc cung cấp nhu cầu sai có chủ ý","evidence":"Bài đăng hoặc đề xuất và trao đổi liên quan","points":10,"days":60,"subjectRole":"parent","status":"proposed"},
-  {"code":"P03","label":"Học phí · vi phạm thỏa thuận thanh toán trực tiếp","evidence":"Thỏa thuận, căn cứ đã dạy và trao đổi đối soát đã che dữ liệu ngân hàng","points":10,"days":60,"subjectRole":"parent","status":"proposed"},
-  {"code":"P04","label":"Liên hệ · cố tình lách kiểm soát","evidence":"Tin nhắn hoặc nhật ký có ngữ cảnh","points":10,"days":60,"subjectRole":"parent","status":"proposed"},
-  {"code":"P05","label":"Ứng xử · quấy rối, đe dọa hoặc tiết lộ dữ liệu","evidence":"Tin nhắn, hình ảnh liên quan đã che thông tin riêng","points":20,"days":90,"subjectRole":"parent","status":"proposed"},
-  {"code":"P06","label":"Gian lận · ép đánh giá, giả bằng chứng, thông đồng hoàn Token","evidence":"Lịch sử trao đổi và mã vụ việc hoặc giao dịch","points":20,"days":90,"subjectRole":"parent","status":"proposed"}]
+const proposed = REPORT_REASONS.map(r => ({ code: r.code, label: r.groupLabel + ' · ' + r.label,
+  evidence: r.evidenceRules, points: r.penaltyPoints, days: r.durationDays,
+  subjectRole: r.code.startsWith('T') ? 'tutor' : 'parent', status: 'proposed' }))
 const cases=()=>collection('moderationCases')
 const policies=()=>collection('reportPolicies')
 const counterpart=role=>role==='parent'?'tutor':'parent'
 const own=req=>({[req.activeRole+'Id']:req.authUser.id})
 const text=(body,key)=>requiredText(body?.[key],key)
 async function policyList(){
-  const configured=await policies().find({}).sort({createdAt:-1}).toArray()
+  const configured=await policies().find({code:{$exists:true}}).sort({createdAt:-1}).toArray()
   return [...configured,...proposed.filter(p=>!configured.some(d=>d.code===p.code))]
 }
 
@@ -39,7 +33,7 @@ async function changePolicy(req,res){
   const result=await transaction(async session=>{
     const creation=id==='new'?await claimAdminCreation(req,'report-policies',session):null
     if(creation?.repeat)return creation
-    const row=await policies().findOne({_id:id},{session})
+    const row=await policies().findOne({_id:id,code:{$exists:true}},{session})
     ensure(id==='new'||(row&&row.version===version))
     let patch
     if(action==='draft'){
@@ -71,9 +65,10 @@ async function context(req,session){
   const id=req.params.id
   const role=counterpart(req.activeRole)
   if(!id.startsWith('post:')&&!id.startsWith('profile:'))return getConnection(req,session)
-  const post=id.startsWith('post:')?await collection('posts').findOne({_id:id.slice(5),status:'open',role},{session}):null
-  const subject=post?.owner??(id.startsWith('profile:')&&role==='tutor'?id.slice(8):null)
-  ensure(subject&&subject!==req.authUser.id&&await authorOf(subject,role,session),404,'Không tìm thấy bài hoặc hồ sơ phù hợp.')
+  const post=id.startsWith('post:')?await collection('posts').findOne({_id:id.slice(5),status:'published',deletedAt:null,authorRole:role},{session}):null
+  const subject=post?.authorId??(id.startsWith('profile:')&&role==='tutor'?id.slice(8):null)
+  ensure(subject&&subject!==req.authUser.id,404,'Không tìm thấy bài hoặc hồ sơ phù hợp.')
+  await assertAuthorEligible(subject,role==='tutor'?'tutor_promo':'parent_need',session)
   return {_id:id,[role+'Id']:subject,...own(req)}
 }
 
@@ -146,6 +141,7 @@ async function report(req,res){
       refundStatus:input.refund?'requested':null,[req.activeRole+'Confirmed']:Boolean(input.refund)}
     await cases().insertOne(row,{session})
     await notify('case:'+row._id,row.subjectAccountId,'caseOpened',row._id,session,subjectRole)
+    await notifyCaseAdmins(row._id,session)
     return row
   })
   res.json({id:result._id})
@@ -175,7 +171,7 @@ async function decide(req,res){
   ensure(Number.isSafeInteger(input.version),400)
   if(preview)ensure(['individual','uphold','reject','insufficient','duplicate','reverse'].includes(action),400)
   const row=await transaction(async session=>{
-    const c=await cases().findOne({_id:id},{session})
+    const c=await cases().findOne({_id:id,primaryGroup:{$exists:false}},{session})
     ensure(c,404)
     if(action==='execute'&&refund&&c.refundStatus==='done'){
       ensure(await collection('tokenLedger').findOne({_id:c.ledgerId,caseId:id,type:'refund',reference:c.connectionId},{session}))
@@ -219,6 +215,12 @@ async function decide(req,res){
         else{
           ensure(['uphold','reject','insufficient','duplicate','individual'].includes(action),400)
           const decision=await resolveItems(c,input,action,session)
+          for(const item of decision.items){
+            const at=item.occurredAt??c.occurredAt??c.createdAt??new Date()
+            const policy=item.policyId&&await policies().findOne({_id:item.policyId,code:item.reasonCode,subjectRole:c.subjectRole,
+              status:{$in:['published','stopped']},effectiveAt:{$lte:at},$or:[{stoppedAt:null},{stoppedAt:{$gt:at}}]},{session})
+            ensure(policy,409,'Chưa có chính sách đã công bố phù hợp với thời điểm xảy ra. Chưa thể ban hành quyết định.')
+          }
           Object.assign(patch,decision,{status:'done',verdict:action,decision:reason})
         }
       }
@@ -241,33 +243,32 @@ async function decide(req,res){
     req.app.locals.realtime?.revoke(row.tutorId)
     req.app.locals.realtime?.postsChanged()
   }
-  if(refund&&action==='execute'&&row.ledgerId)req.app.locals.realtime?.change({...row,_id:row.connectionId},'token:changed')
   res.json({status:row.status,refundStatus:row.refundStatus})
+}
+
+export async function uploadContextEvidence(req,res){
+  await context(req)
+  const mime=await validateDocument('evidence',req.body)
+  const id=randomUUID()
+  await collection('evidence').insertOne({_id:id,connectionId:req.params.id,owner:req.authUser.id,role:req.activeRole,mime,bytes:req.body})
+  res.status(201).json({id})
 }
 
 export function moderationRouter(protect){
   const router=Router()
   const client=[requireAuth,requireRole('parent','tutor')]
-  const admin=[requireAuth,requireRole('admin')]
   router.get('/report-reasons',...client,async(req,res)=>{
     const role=counterpart(req.activeRole)
     const list=(await policyList()).filter(p=>p.subjectRole===role&&(p.status==='proposed'||(p.status==='published'&&p.effectiveAt<=new Date())))
     res.json({items:[...list.map(({code,label,evidence})=>({code,label,evidence})),{code:'OTHER',label:'Khác',evidence:'Mô tả kèm chứng cứ'}]})
   })
-  router.post('/reports/:id/evidence',...client,protect,raw({type:'application/octet-stream',limit:'3mb'}),async(req,res)=>{
-    await context(req)
-    const mime=await validateDocument('evidence',req.body)
-    const id=randomUUID()
-    await collection('evidence').insertOne({_id:id,connectionId:req.params.id,owner:req.authUser.id,role:req.activeRole,mime,bytes:req.body})
-    res.status(201).json({id})
-  })
   router.post('/reports/:id/message',...client,protect,selectMessage)
   router.post('/reports/:id',...client,protect,report)
   router.get('/reports',...client,async(req,res)=>{
-    res.json({items:await cases().find(own(req),{projection:{evidenceId:0,assignee:0,policyId:0,original:0,impact:0,incidentId:0,'items.incidentId':0,'items.incidentAt':0,'items.policyId':0,'items.evidenceId':0}}).sort({createdAt:-1}).toArray()})
+    res.json({items:await cases().find({...own(req),primaryGroup:{$exists:false}},{projection:{evidenceId:0,assignee:0,policyId:0,original:0,impact:0,incidentId:0,'items.incidentId':0,'items.incidentAt':0,'items.policyId':0,'items.evidenceId':0}}).sort({createdAt:-1}).toArray()})
   })
   router.post('/reports/:id/supplement',...client,protect,raw({type:'application/octet-stream',limit:'3mb'}),async(req,res)=>{
-    const c=await cases().findOne({_id:req.params.id,...own(req),status:{$in:['open','processing','supplement','done']}})
+    const c=await cases().findOne({_id:req.params.id,primaryGroup:{$exists:false},...own(req),status:{$in:['open','processing','supplement','done']}})
     ensure(c,404)
     const mime=await validateDocument('evidence',req.body)
     const id=randomUUID()
@@ -278,7 +279,7 @@ export function moderationRouter(protect){
   router.post('/reports/:id/respond',...client,protect,async(req,res)=>{
     const {action,version,evidenceId}=req.body
     ensure(Number.isSafeInteger(version),400)
-    const filter={_id:req.params.id,...own(req),version}
+    const filter={_id:req.params.id,primaryGroup:{$exists:false},...own(req),version}
     const role=req.activeRole
     const patch={updatedAt:new Date()}
     ensure(['confirm','appeal','respond','supplement'].includes(action),400)
@@ -312,8 +313,15 @@ export function moderationRouter(protect){
     })
     res.json({ok:true})
   })
-  router.get('/admin/report-policies',...admin,requirePermission('policies'),async(req,res)=>{
+  return router
+}
+
+// Mounted inside createAdminRouter, after session and administrator checks.
+export function moderationAdminRouter(protect){
+  const router=Router()
+  router.get('/report-policies',requirePermission('policies'),async(req,res)=>{
     const q=req.query
+    if(q.view!=='operations')return res.json(await listReportPolicies(q))
     const items=(await policyList()).filter(p=>(!q.q||p.code===q.q||p.label.includes(String(q.q)))&&
       (!q.subjectRole||q.subjectRole===p.subjectRole)&&(!q.status||q.status===p.status))
     const page=Number(q.page??1)
@@ -321,17 +329,34 @@ export function moderationRouter(protect){
     if(q.order==='asc')items.reverse()
     res.json({items:items.slice((page-1)*20,page*20),total:items.length,page})
   })
-  router.post('/admin/report-policies/:id/manage',...admin,requirePermission('policies'),protect,changePolicy)
-  router.post('/admin/cases/:id/preview',...admin,requirePermission('cases'),protect,async(req,res)=>{
+  router.post('/report-policies/:id/manage',requirePermission('policies'),protect,changePolicy)
+  router.post('/cases/:id/preview',requirePermission('cases'),protect,async(req,res)=>{
+    if(await cases().findOne({_id:req.params.id,primaryGroup:{$exists:true}},{projection:{_id:1}})){
+      return res.json(await previewCaseImpact(req.params.id,req.body,req.authUser))
+    }
     req.params.area='cases'
     req.params.preview=true
     return decide(req,res)
   })
+  router.get('/cases/:id',requirePermission('cases'),async(req,res,next)=>{
+    const doc=await cases().findOne({_id:req.params.id,primaryGroup:{$exists:false}})
+    if(!doc)return next()
+    const decisions=await collection('caseDecisions').find({caseId:doc._id}).sort({createdAt:-1}).toArray()
+    const responses=await collection('caseResponses').find({caseId:doc._id}).sort({createdAt:1}).toArray()
+    return res.json({legacy:true,case:doc,decisions,responses,reasonCatalog:await resolveReasonCatalog(doc.subjectRole)})
+  })
   for(const area of ['cases','refunds']){
-    const scope=[...admin,requirePermission(area)]
-    router.get('/admin/'+area,...scope,async(req,res)=>{
+    const scope=[requirePermission(area)]
+    router.get('/'+area,...scope,async(req,res)=>{
       const q=req.query
+      if(q.view!=='operations'){
+        if(area==='refunds')return res.json(await listAdminRefunds(q))
+        if(q.view==='console'||(!q.q&&!q.subjectAccountId))return res.json(await listAdminCases(q))
+        const match=q.q?{_id:text(q,'q')}:{subjectAccountId:text(q,'subjectAccountId')}
+        if(!await cases().findOne({...match,primaryGroup:{$exists:false}},{projection:{_id:1}}))return res.json(await listAdminCases(q))
+      }
       const filter=area==='refunds'?{refundStatus:{$in:['requested','executing','done','denied']}}:{}
+      filter.primaryGroup={$exists:false}
       for(const k of ['subjectRole','status','assignee','reasonCode','connectionId','subjectAccountId'])if(q[k])filter[k]=text(q,k)
       if(area==='refunds'&&q.refundStatus)filter.refundStatus=text(q,'refundStatus')
       if(q.anyReason)filter['items.reasonCode']=text(q,'anyReason')
@@ -358,8 +383,8 @@ export function moderationRouter(protect){
       const summary=area==='cases'?await incidentSummary(filter,period):undefined
       res.json({items,page,summary,total:await cases().countDocuments(filter)})
     })
-    router.get('/admin/'+area+'/:id/evidence',...scope,async(req,res)=>{
-      const c=await cases().findOne({_id:req.params.id})
+    router.get('/'+area+'/:id/evidence',...scope,async(req,res)=>{
+      const c=await cases().findOne({_id:req.params.id,primaryGroup:{$exists:false}})
       ensure(c&&(area==='refunds'?c.refundStatus:c.assignee===req.authUser.id),403)
       const index=Number(req.query.item??0)
       ensure(Number.isSafeInteger(index)&&index>=0&&index<(c.items?.length??1),400)
@@ -379,7 +404,7 @@ export function moderationRouter(protect){
       }
       res.type(file.mime).send(Buffer.from(file.bytes.buffer))
     })
-    router.post('/admin/'+area+'/:id/manage',...scope,protect,(req,res,next)=>{
+    router.post('/'+area+'/:id/manage',...scope,protect,(req,res,next)=>{
       req.params.area=area
       return decide(req,res).catch(next)
     })

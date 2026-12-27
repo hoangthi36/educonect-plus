@@ -28,32 +28,31 @@ export function connectionsRouter(protect) {
     const items = await collection('connections').find(participant(req)).sort({ createdAt: -1 }).toArray()
     res.json({ items })
   })
-  router.post('/', protect, async (req,res)=>{const c=await sendRequest(req);req.app.locals.realtime?.change(c);res.status(201).json(c)})
+  router.post('/', protect, async (req, res) => res.status(201).json(await sendRequest(req)))
   router.post('/:id/actions', protect, async (req,res)=>{
     const c=await transition(req)
-    const io=req.app.locals.realtime
-    io?.change(c)
-    if(['propose','confirm','revise'].includes(req.body.action))io?.change(c,'proposal:changed')
-    if(req.body.action==='confirm')io?.change(c,'teaching:changed')
     res.json(c)
   })
   router.get('/:id/messages', async (req, res) => {
     const c = await getConnection(req)
     ensure(['chat','confirmed','closed'].includes(c.status), 403, 'Chat đang khóa.')
     const after = Number(req.query.after ?? 0)
-    ensure(Number.isSafeInteger(after) && after >= 0, 400)
-    const items = await collection('messages').find({ connectionId: c._id, sequence: { $gt: after } })
-      .sort({ sequence: 1 }).limit(100).toArray()
+    const before = req.query.before === undefined ? null : Number(req.query.before)
+    ensure(Number.isSafeInteger(after) && after >= 0 &&
+      (before === null || (Number.isSafeInteger(before) && before > 0 && !req.query.after)), 400)
+    const sequence = before ? { $lt: before } : { $gt: after }
+    const items = await collection('messages').find({ connectionId: c._id, sequence })
+      .sort({ sequence: before ? -1 : 1 }).limit(100).toArray()
+    if (before) items.reverse()
     res.json({ items })
   })
-  router.post('/:id/messages', protect, async (req,res)=>{const m=await sendMessage(req);req.app.locals.realtime?.message(m);res.json(m)})
+  router.post('/:id/messages', protect, async (req, res) => res.json(await sendMessage(req)))
   router.post('/:id/files', protect, async (req, res, next) => {
     const c = await getConnection(req)
     ensure(c.status === 'confirmed', 403, 'Chưa mở chia sẻ tệp.')
     next()
   }, raw({ type: 'application/octet-stream', limit: '3mb' }), async (req, res) => {
     const message = await sendMessage(req, { mime: await validateDocument('chat',req.body), bytes: req.body })
-    req.app.locals.realtime?.message(message)
     res.json({ id: message._id })
   })
   router.get('/:id/files/:file', async (req, res) => {

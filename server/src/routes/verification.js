@@ -1,8 +1,9 @@
+import { claimReview, decideReview } from '../services/verificationReview.js'
 import { Router, raw } from 'express'
 import { randomUUID } from 'node:crypto'
 import { requireAuth, requireRole, requirePermission } from '../middleware/auth.js'
-import { collection, ensure, requiredText, transaction, scheduleRankRefresh, notify } from '../services/domain.js'
-import { validateDocument, requiredKinds, extras, publishPortrait } from '../services/verification.js'
+import { collection, ensure, requiredText, transaction, scheduleRankRefresh } from '../services/domain.js'
+import { validateDocument, requiredKinds, extras, lockRequiredVerification } from '../services/verification.js'
 import { profileOf } from '../utils/safeUser.js'
 
 const types = ['verified','supplement','rejected']
@@ -11,11 +12,6 @@ function table(group) {
   return collection(group==='main'?'verification':'additionalVerification')
 }
 const key=(owner,group)=>group==='main'?owner:owner+':'+group
-
-async function logReview(row,actorId,action,before,session){
-  await collection('adminAudit').insertOne({_id:randomUUID(),area:'verifications',reference:row._id,actorId,
-    action,before,after:row.status,reason:row.reason??'',version:row.version,createdAt:new Date()},{session})
-}
 
 export function verificationRouter(protect) {
   const router=Router()
@@ -27,7 +23,10 @@ export function verificationRouter(protect) {
     const current=await table('main').findOne({_id:owner})
     const optional=await table('student').find({owner}).toArray()
     const draft=await collection('verificationDrafts').findOne({_id:owner})
-    res.json({current,optional,draft:draft?.files??{}})
+    const saved=await collection('verificationFiles').find({owner,_id:{$in:Object.values(draft?.files??{})}},
+      {projection:{kind:1,name:1,mime:1}}).toArray()
+    const draftDetails=Object.fromEntries(saved.map(file=>[file.kind,{name:file.name??null,mime:file.mime}]))
+    res.json({current,optional,draft:draft?.files??{},draftDetails})
   })
   router.get('/queue',reviewer,async(req,res)=>{
     const group=req.query.group??'main'
@@ -49,14 +48,26 @@ export function verificationRouter(protect) {
   router.post('/files/:kind',tutor,protect,raw({type:'application/octet-stream',limit:'3mb'}),async(req,res)=>{
     const kind=req.params.kind
     ensure([...requiredKinds,...extras].includes(kind),400)
-    const mime=await validateDocument(kind,req.body)
     const owner=req.authUser.id
+    const name=req.query.filename===undefined?null:requiredText(req.query.filename,'filename',255)
     const id=randomUUID()
     await transaction(async session=>{
-      await collection('verificationFiles').insertOne({_id:id,owner,kind,mime,bytes:req.body,createdAt:new Date()},{session})
+      if(requiredKinds.includes(kind))await lockRequiredVerification(owner,session)
+      const mime=await validateDocument(kind,req.body)
+      await collection('verificationFiles').insertOne({_id:id,owner,kind,mime,name,bytes:req.body,createdAt:new Date()},{session})
       await collection('verificationDrafts').updateOne({_id:owner},{$set:{['files.'+kind]:id}},{upsert:true,session})
     })
     res.status(201).json({id})
+  })
+  router.delete('/files/:kind',tutor,protect,async(req,res)=>{
+    const kind=req.params.kind
+    ensure([...requiredKinds,...extras].includes(kind),400)
+    await transaction(async session=>{
+      if(requiredKinds.includes(kind))await lockRequiredVerification(req.authUser.id,session)
+      // Unlink only the draft. Submitted records and review history retain their files.
+      await collection('verificationDrafts').updateOne({_id:req.authUser.id},{$unset:{['files.'+kind]:''}},{session})
+    })
+    res.json({ok:true})
   })
   router.get('/files/:id',async(req,res)=>{
     const admin=req.activeRole==='admin' && req.authUser.adminPermissions.includes('verification')
@@ -68,7 +79,7 @@ export function verificationRouter(protect) {
     if(admin) ensure(record?.status==='processing' && record.assignee===req.authUser.id,404)
     else ensure(file.owner===req.authUser.id && (record || await collection('verificationDrafts').findOne({
       _id:file.owner,['files.'+file.kind]:file._id})),404)
-    res.set('Content-Disposition',file.mime.startsWith('image/')?'inline':'attachment').type(file.mime).send(Buffer.from(file.bytes.buffer))
+    res.set('Content-Disposition','inline').type(file.mime).send(Buffer.from(file.bytes.buffer))
   })
 
   router.post('/',tutor,protect,async(req,res)=>{
@@ -76,10 +87,11 @@ export function verificationRouter(protect) {
     const records=table(group)
     const kinds=group==='main'?requiredKinds:[group]
     const files=req.body.files
-    ensure(Array.isArray(files)&&files.length===kinds.length&&files.every(id=>typeof id==='string'),400,'Thiếu giấy tờ bắt buộc.')
     const owner=req.authUser.id
     const profile=profileOf(req.authUser,'tutor')
     const current=await transaction(async session=>{
+      if(group==='main')await lockRequiredVerification(owner,session)
+      ensure(Array.isArray(files)&&files.length===kinds.length&&files.every(id=>typeof id==='string'),400,'Thiếu giấy tờ bắt buộc.')
       const draft=await collection('verificationDrafts').findOne({_id:owner},{session})
       ensure(kinds.every(k=>files.includes(draft?.files[k])),400,'Tệp không thuộc bản nháp hiện tại.')
       const prior=await records.findOne({_id:key(owner,group)},{session})
@@ -99,44 +111,12 @@ export function verificationRouter(protect) {
   router.post('/:id/claim',reviewer,protect,async(req,res)=>{
     const group=req.body?.group??'main'
     ensure(Number.isSafeInteger(req.body?.version),400)
-    const current=await transaction(async session=>{
-      const record=await table(group).findOneAndUpdate({_id:req.params.id,status:'pending',version:req.body.version},
-        {$set:{status:'processing',assignee:req.authUser.id,claimedAt:new Date()}},{session,returnDocument:'after'})
-      ensure(record)
-      await logReview(record,req.authUser.id,'claim','pending',session)
-      return record
-    })
+    const current=await claimReview(req.params.id,group,req.body.version,req.authUser.id)
     res.json({current})
   })
   router.post('/:id/decision',reviewer,protect,async(req,res)=>{
-    const {version,status,documents,reason,group='main'}=req.body??{}
-    ensure(types.includes(status)&&Array.isArray(documents),400)
-    const records=table(group)
-    const current=await transaction(async session=>{
-      const record=await records.findOne({_id:req.params.id,status:'processing',assignee:req.authUser.id},{session})
-      ensure(record&&record.version===version)
-      ensure(record.documents.length===documents.length,400)
-      const checked=record.documents.map(d=>{
-        const item=documents.find(i=>i?.id===d.id)
-        ensure(types.includes(item?.status)&&(status!=='verified'||item.status==='verified'),400,'Cần xét từng tài liệu.')
-        return {...d,status:item.status,reason:item.status==='verified'?'':requiredText(item.reason,'reason')}
-      })
-      const owner=record.owner??record._id
-      const decision={...record,owner,documents:checked,status,reviewer:req.authUser.id,decidedAt:new Date(),
-        reason:status==='verified'?'':requiredText(reason,'reason')}
-      if(group==='main'&&status==='verified'){
-        ensure(requiredKinds.every(k=>checked.some(d=>d.kind===k))&&req.body.portraitChecked===true,400,'Kiểm tra đủ hồ sơ và ảnh không chứa liên hệ.')
-        await publishPortrait(record,session)
-        decision.avatar=true
-      }
-      await records.replaceOne({_id:record._id},decision,{session})
-      const ref=record._id+':'+version
-      await collection('verificationHistory').insertOne({...decision,_id:ref},{session})
-      await logReview(decision,req.authUser.id,'decide','processing',session)
-      await notify('verification:'+ref,owner,status,ref,session,'tutor')
-      await scheduleRankRefresh(owner,'verification',session)
-      return decision
-    })
+    const group=req.body?.group??'main'
+    const current=await decideReview(req.params.id,group,req.body,req.authUser.id)
     if(group==='main')req.app.locals.realtime?.postsChanged()
     res.json({current})
   })

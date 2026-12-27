@@ -16,6 +16,12 @@ test('rewrite Vercel khôi phục API path và giữ query string', () => {
   assert.equal(req.url, '/api/auth/csrf?next=dashboard')
 })
 
+test('rewrite giữ dấu hai chấm trong mã hồ sơ, phiếu hỗ trợ và kết nối', () => {
+  const req = { url: '/api/index?__path=reports/profile%3A123/evidence&item=1' }
+  normalizeVercelApiRequest(req)
+  assert.equal(req.url, '/api/reports/profile:123/evidence?item=1')
+})
+
 test('rewrite Vercel không cho path nội bộ bất hợp lệ', () => {
   const req = { url: '/api/index?__path=../.env' }
   normalizeVercelApiRequest(req)

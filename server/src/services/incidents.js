@@ -38,9 +38,25 @@ export function incidentTotals(rows,role,asOf,existing=[]){
   return {summary,incidents}
 }
 
+// Adapt item-level decisions to the UC10 scoring contract without rewriting history.
+export function scoringCases(rows, role, asOf) {
+  const separate = rows.filter(row => row && typeof row.upheld === 'boolean' && !row.primaryGroup)
+  const { incidents } = incidentTotals(separate, role, asOf)
+  const result = rows.filter(row => row && (row.primaryGroup || typeof row.upheld !== 'boolean'))
+  for (const incident of incidents.values()) {
+    if (!incident.confirmed || !incident.points) continue
+    result.push({
+      incidentId: incident.id, subjectRole: role, decision: 'confirmed', penaltyPoints: incident.points,
+      durationDays: incident.days, effectiveAt: incident.at, decidedAt: incident.at,
+      expiresAt: incident.expiresAt, countsTowardK: incident.stopped,
+    })
+  }
+  return result
+}
+
 export async function impactOf(c,patch,session,commit){
   const {subjectAccountId:id,subjectRole:role}=c
-  const filter={subjectAccountId:id,subjectRole:role,decidedAt:{$exists:true},_id:{$ne:c._id}}
+  const filter={primaryGroup:{$exists:false},subjectAccountId:id,subjectRole:role,decidedAt:{$exists:true},_id:{$ne:c._id}}
   const rows=await collection('moderationCases').find(filter,{session,projection:{
     _id:1,decidedAt:1,original:1,items:1,upheld:1,verdicts:1,verdict:1,policyId:1,points:1,days:1
   }}).toArray()
@@ -48,6 +64,24 @@ export async function impactOf(c,patch,session,commit){
   const now=new Date()
   const prior=incidentTotals([...rows,c],role,now,existing)
   const next=incidentTotals([...rows,{...c,...patch}],role,now,existing?.filter(key=>!prior.incidents.has(key)))
+  // Include confirmed cases from the console in both previews without modifying their effects.
+  const other=await collection('moderationCases').find({primaryGroup:{$exists:true},subjectAccountId:id,
+    subjectRole:role,decision:'confirmed'},{session,projection:{incidentId:1,expiresAt:1,decidedAt:1,penaltyPoints:1,countsTowardK:1}}).toArray()
+  const active=new Map(),stopped=new Set()
+  for(const row of other){
+    const key=row.incidentId??row._id
+    if(row.expiresAt>now)active.set(key,Math.max(active.get(key)??0,row.penaltyPoints??0))
+    if(row.countsTowardK&&now-row.decidedAt<90*day)stopped.add(key)
+  }
+  const penalty=[...active.values()].reduce((total,points)=>total+points,0)
+  const surcharge=k=>k>=3?10:k===2?5:0
+  for(const {summary} of [prior,next]){
+    if(role==='parent')summary.C=Math.max(0,summary.C-penalty)
+    else{
+      summary.D+=penalty+surcharge(summary.K+stopped.size)-surcharge(summary.K)
+      summary.K+=stopped.size
+    }
+  }
   const keys=new Set([c._id,...[...(c.items??[]),...(patch.items??[])].map(d=>d.incidentId??c._id)])
   const changes=[]
   for(const key of keys){
@@ -81,7 +115,7 @@ export async function bindIncidents(c,items,input,verdicts,decidedAt,session){
       incidentId=c._id+'-'+i
     }else if(target!==c._id){
       const original=await collection('moderationCases').findOne({
-        _id:target,subjectRole:c.subjectRole,subjectAccountId:c.subjectAccountId,decidedAt:{$exists:true},
+        _id:target,primaryGroup:{$exists:false},subjectRole:c.subjectRole,subjectAccountId:c.subjectAccountId,decidedAt:{$exists:true},
         $or:[{'items.incidentId':target},{'items.incidentId':{$exists:false}}],original:{$in:[null]}
       },{session})
       ensure(original&&(!link||original.status==='done'),409,'Kiểm tra mã vụ gốc, trạng thái và người bị phản ánh.')

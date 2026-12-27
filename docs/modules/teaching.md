@@ -58,3 +58,9 @@ Thay hai vòng polling bằng WebSocket duy nhất, kiểm tra origin và phiên
 ## [19/12 · Kiểm thử tích hợp giao diện](../sessions/2026-12-19-ui-e2e.md)
 
 Chrome tách phiên trên DB replica set tạm, đăng ký hai vai trò Client, duyệt bằng Admin, tạo nhu cầu, gửi hai chiều, đóng và xác nhận, kết thúc, phiếu cuối, logout và chuyển vai trò. Kết quả ví khả dụng/giữ/dùng 2/0/0 → 1/1/0 → 2/0/0 → 1/1/0 → 1/0/1. Một lớp đã nghỉ, một phiếu cuối, năm dòng sổ tính cả mua trong test. Chưa chạy Atlas, deploy, WSS production, Vite proxy thực, camera thật, mất ACK có chủ đích, đo tải, mọi biến thể Admin hay kiểm ảnh bằng mắt. Admin còn thiếu thống kê/hiệu ứng UC10 chi tiết và gộp từng phần. API hồ sơ/bài đã bổ sung sau phiên Admin.
+
+## Tích hợp ngày 20/12/2026
+
+teachingRouter xác thực một lần rồi gắn teachingReviewsRouter. Chỉ phụ huynh của lớp đang hoạt động được gửi phiếu cho kỳ hiện tại. Cùng lớp, phụ huynh và kỳ chỉ có một bản ghi. Khi đã nghỉ, không nhận phiếu định kỳ. Phiếu cuối đi qua finalReviewInputs. TeachingPanel ở /connections#reviews dùng các API này.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).

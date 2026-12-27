@@ -1,5 +1,9 @@
 # UC2 · Trao đổi và kết nối
 
+## Cập nhật 27/12/2026 · Một nguồn bài đăng
+
+Client chỉ gửi yêu cầu từ `PostFeedPage` qua POST `/api/posts/:id/connect` với version/requestId. `sendRequest` kiểm tra một định dạng bài authorId/authorRole, published và deletedAt:null trong transaction. Yêu cầu mới ghi sourcePostId; body postId/postVersion và receipt postId cũ vẫn được đọc tương thích sau khi chuyển bài tại chỗ. Không sửa/xóa kết nối, biên nhận hoặc sổ Token đã có; Admin vẫn hiển thị được mã bài nguồn của kết nối cũ. Gửi yêu cầu không giữ Token. Xem [phiên thống nhất UC7](../sessions/2026-12-27-uc7-thong-nhat.md); phần tích hợp 20/12 bên dưới là lịch sử trước khi thống nhất.
+
 **Phụ trách** — Thi. [Yêu cầu UC2](../spec.md) · [Ký hiệu hiện có](../symbol-index.md)
 
 **Hiện trạng khi tiếp nhận** — DemoStore.jsx, demoReducer.js và DemoChatPanel.jsx chỉ mô phỏng.
@@ -13,6 +17,8 @@ Quản lý cặp, chat, đề xuất và quyền chia sẻ. Gọi UC5 khi cần 
 Chờ → từ chối hoặc trao đổi → chờ xác nhận → đã xác nhận. Trước xác nhận, đóng trao đổi trả khoản giữ. Sửa đề xuất thay phiên bản, quay lại trao đổi.
 
 ## Quy tắc bất biến
+
+26/12/2026: Có thể cấp số dư kiểm thử bằng VietQR sandbox UC4. Việc thanh toán không tự đồng ý yêu cầu đang chờ. Người nhận quay lại **Tin nhắn → Đồng ý trao đổi**; UC2 kiểm tra quyền và giữ 1 Token rồi mở chat theo logic hiện có. Thất bại do thiếu Token giữ nguyên yêu cầu/version để thử lại sau nạp. Namespace mặc định nhận Admin cho thông báo, nhưng `roomAccess` kiểm tra vai trò Client trước khi vào phòng chat. Chuông lấy bù thông báo theo lịch riêng, không polling lịch sử chat. [Biên bản](../sessions/2026-12-26-uc4-sandbox-thong-bao.md).
 
 Mỗi kết nối chỉ giữ một Token của gia sư. Chỉ người nhận được duyệt đề xuất hiện hành. Lọc cả nội dung đề xuất trước xác nhận, khóa file phía server.
 
@@ -83,3 +89,9 @@ Tiếp tục phần đang dở ngày 19/12. Người trong cặp chọn tin văn
 ## [20/12 · UC2 · Mất ACK, xét duyệt và phiên nhiều tab](../sessions/2026-12-20-uc2-ack.md)
 
 Ngắt đường truyền sau khi MongoDB commit, trước ACK, gửi lại cùng requestId và kiểm tra cả hai cửa sổ. Chặn vào phòng và phát tin cho phiên sai quyền. Giữ kết quả mới nhất khi đổi phòng, đăng xuất hoặc đổi vai trò. Phân biệt nhận xử lý với ghi quyết định, xác nhận HTTP và trạng thái verified trước khi thử kết nối. Giữ nguyên điều kiện cấp quyền và CSRF, không đổi schema. Chưa kiểm nhiều instance, WSS production, tải cao, quét malware hay outbox khi tiến trình dừng đột ngột.
+
+## Tích hợp ngày 20/12/2026
+
+Bài nhanh và bài có ảnh đều đi qua sendRequest với kiểm tra phiên bản, tác giả, trạng thái và biên nhận trong transaction. Một Socket.IO dùng phiên HTTP. LiveStatus hiển thị trạng thái, ChatMessages vào phòng, tải lịch sử trước hoặc sau sequence, giữ UUID khi chưa có ACK và cho chọn tin chữ làm chứng cứ. Tin mới và số dư được phát sau commit. Đổi vai trò hoặc đăng xuất phải dọn dữ liệu phòng cũ.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).

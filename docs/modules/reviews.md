@@ -72,3 +72,21 @@ Hiện tài khoản gia sư kể cả khi chưa có kết quả, trạng thái c
 ## [20/12 · Admin · Chống tạo trùng và bàn giao](../sessions/2026-12-20-admin-tao-moi.md)
 
 Tách thao tác tạo bài theo chủ, FAQ và bản nháp mã phản ánh. Dùng requestId giữ suốt một lần mở form và ghi adminCreationRequests cùng bản ghi nghiệp vụ và adminAudit trong một transaction. Lưu mã tham chiếu và dấu kiểm nội dung, không sao chép biểu mẫu hoặc mật khẩu. Gửi lại cùng khóa trả đúng id đã ghi, khác nội dung báo xung đột. Không tự cấp quyền công bố hay kích hoạt chính sách. Chưa đặt hạn xóa khóa. Client tích hợp riêng phải truyền requestId khi tạo ở ba API trên. Còn các giới hạn hạ tầng và quyết định ở phần bàn giao.
+
+## Tích hợp ngày 20/12/2026
+
+Hai loại vụ việc được phân biệt theo primaryGroup. Endpoint nhận bằng chứng kiểm tra phiên, vai trò và CSRF trước khi xác định loại. scoringCases quy đổi hai loại khi tính điểm, loại vụ đã đảo hoặc hết hiệu lực, tránh tính trùng cùng sự việc. Phiếu và thay đổi kiểm duyệt ghi rankingJobs trong transaction. ENABLE_REVIEW_WORKER mặc định tắt theo mục 4 của spec. Cờ này điều khiển nhắc đánh giá nền và tự tính lại điểm khi đọc, gửi hay kiểm duyệt. Vẫn có thao tác tính lại riêng cho Admin đủ quyền accounts và ranking. Không bật trên dữ liệu thật khi chưa chốt chính sách.
+
+Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
+
+## 27/12/2026 · UC10 · Thông báo, quyết định và giao diện
+
+`notifyCaseAdmins` lưu đúng một thông báo theo vụ/admin đang active trong cùng transaction của cả hai nhánh tố cáo. Socket.IO chỉ báo thay đổi sau commit; đăng nhập sau đọc lại DB. Chuông admin mở `/admin/cases/:id`. Hai loại bản ghi cũ/mới vẫn giữ schema và endpoint ghi tương ứng.
+
+`planCaseDecision` dùng chung cho xem trước và ban hành ở nhánh có `primaryGroup`; xem trước chi tiết bám lựa chọn có căn cứ, thay vì lấy `pending` thành mức 0. Tính D/K/C bằng các hàm ranking hiện có. Chỉ T02 có xác nhận dừng dạy trái thỏa thuận mới tính K. Mục Khác mức 0 không làm tăng bộ đếm khóa. Không có chính sách đã công bố phù hợp ngày xảy ra thì không ban hành; nhánh cũ kiểm tra bản chính sách tồn tại thật. Người quyết định phải là người nhận xử lý; khóa version giữ nguyên.
+
+`reportCatalog.js` là mẫu duy nhất theo UC10.7 cho T01–T07/P01–P06. Không sửa dữ liệu chính sách đã công bố. [Bảng chênh lệch đầy đủ](../sessions/2026-12-27-uc10.md).
+
+Form React ba bước Lý do → Bằng chứng → Xem lại dùng chung hai vai trò, lỗi dưới ô, chọn tin nhắn hoặc kéo thả JPG/PNG/PDF. Modal qua portal, header/footer cố định và chỉ cuộn thân. Phiếu định kỳ và cuối dùng cùng 5 dòng sao, chưa đủ cơ sở và lựa chọn chia sẻ. Hồ sơ hiển thị 5 tiêu chí với trạng thái chưa có dữ liệu; điểm ưu tiên chỉ chủ gia sư/admin đủ quyền đọc.
+
+Đã chạy test liên quan và kiểm tra Chrome 1366/390 cho phụ huynh, gia sư, admin trên DB cô lập; không bật công thức/worker hay công bố chính sách thật. Chi tiết lệnh và giới hạn ở [biên bản](../sessions/2026-12-27-uc10.md).

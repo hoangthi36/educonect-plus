@@ -2,6 +2,9 @@ import { useRef,useState } from 'react'
 import { useAuth } from './auth/AuthContext.jsx'
 import { useResource } from './auth/useResource.js'
 import Resource,{ Result } from '../components/Resource.jsx'
+import { shortCode } from '../utils/uc10.js'
+import FilePicker from '../components/FilePicker.jsx'
+import { useSearchParams } from 'react-router-dom'
 
 export function Report({record,selected,onClear}){
   const {mutate,upload}=useAuth()
@@ -63,6 +66,7 @@ const states={open:'Mới tiếp nhận',processing:'Đang xét',supplement:'Ch�
   proposed:'Đề xuất',draft:'Bản nháp',published:'Đã công bố',stopped:'Đã ngừng'}
 const refunds={requested:'Chờ xét bồi hoàn',executing:'Chờ thực thi',done:'Đã bồi hoàn',denied:'Đã bác bồi hoàn'}
 export function MyCases(){
+  const [params] = useSearchParams()
   const list=useResource('/api/reports')
   const {mutate,user,upload}=useAuth()
   const [error,set]=useState('')
@@ -78,8 +82,8 @@ export function MyCases(){
   }
   return <article className="dashboard-card"><h2>Vụ việc của tôi</h2>
     <p role="status">{error}</p><button type="button" onClick={list.reload}>Cập nhật vụ việc</button>
-    <Result resource={list} empty="Chưa có vụ việc.">{({items})=>items.map(r=><details key={r._id}>
-      <summary>{r.reasonCode} · {states[r.status]} · {r._id}</summary>
+    <Result resource={list} empty="Chưa có vụ việc.">{({items})=>items.map(r=><details key={r._id} open={params.get('case') === r._id ? true : undefined}>
+      <summary>{r.reasonCode} · {states[r.status]} · {shortCode(r._id)}</summary>
       {r.items?.map((d,i)=><p key={i}>{d.reasonCode} · {d.description} · {workflow[r.verdicts?.[i]]}</p>)}<p>{r.request} {r.decision}</p><p>{r.parentResponse} {r.tutorResponse}</p>
       {r.refundStatus&&<p>Bồi hoàn · {refunds[r.refundStatus]} · {r.refundReason}</p>}
       {!user.tutorLocked&&r.refundStatus==='requested'&&!r[user.role+'Confirmed']&&<button disabled={busy} onClick={()=>respond(r,'confirm')}>Xác nhận yêu cầu bồi hoàn</button>}
@@ -87,7 +91,7 @@ export function MyCases(){
         e.preventDefault();respond(r,r.status==='done'?'appeal':r.status==='supplement'?'supplement':'respond',e.currentTarget.elements.description.value,e.currentTarget.elements.attachment.files[0])
       }}>
         <label className="form-field">Nội dung<textarea name="description" required/></label>
-        <label className="form-field">Chứng cứ bổ sung, tối đa 3 MB<input type="file" accept="image/png,image/jpeg,application/pdf" name="attachment"/></label>
+        <div className="form-field">Chứng cứ bổ sung, tối đa 3 MB<FilePicker name="attachment" /></div>
         <button disabled={busy}>{r.status==='done'?'Khiếu nại quyết định':'Bổ sung và giải trình'}</button>
       </form>}
     </details>)}</Result>
