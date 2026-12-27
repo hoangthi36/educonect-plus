@@ -1,3 +1,4 @@
+import { localOcr } from './services/localOcr.js'
 import { createApp } from './app.js'
 import { connectDatabase } from './config/database.js'
 import { readConfig } from './config/env.js'
@@ -21,7 +22,7 @@ export function normalizeVercelApiRequest(req) {
 export function createVercelHandler({
   configReader = readConfig,
   databaseConnector = connectDatabase,
-  appFactory = createApp,
+  appFactory = options => createApp({ ...options, postOcrAdapter: localOcr }),
   logger = console,
 } = {}) {
   let appPromise

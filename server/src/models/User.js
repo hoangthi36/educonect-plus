@@ -49,6 +49,8 @@ const userSchema = new mongoose.Schema(
     otherProfile: profileSchema,
     adminPermissions: { type: [String], default: [] },
     tutorIncidents: { type: [String], default: [] },
+    deletedRoles: { type: [String], enum: ['parent', 'tutor'], default: [] },
+    roleDeletions: { type: mongoose.Schema.Types.Mixed, default: () => ({}) },
     resetDigest: { type: String, select: false },
     resetExpires: { type: Date, select: false },
     sessionVersion: { type: Number, default: 0 },

@@ -16,7 +16,7 @@ function AuthStatus({ title, children }) {
   )
 }
 
-export function RequireAuth({ children, roles }) {
+export function RequireAuth({ children, roles, loginPath = '/login' }) {
   const auth = useAuth()
   const location = useLocation()
 
@@ -28,7 +28,7 @@ export function RequireAuth({ children, roles }) {
   }
   if (!auth.user) {
     const next = `${location.pathname}${location.search}`
-    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
+    return <Navigate to={`${loginPath}?next=${encodeURIComponent(next)}`} replace />
   }
   if (roles && !roles.includes(auth.user.role)) {
     return <ForbiddenPage />

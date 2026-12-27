@@ -44,3 +44,39 @@ Khách và phụ huynh tìm gia sư từ hồ sơ đủ điều kiện. Gia sư 
 ## [18/12 · Gỡ nguồn minh họa](../sessions/2026-12-18-uc1-go-demo.md)
 
 App bỏ /demo và DemoProvider. Bỏ features/demo (store, persona, reducer, test, panel, chat, kịch bản, Token), DemoPage, FixtureNotice, publicData, filterTutors và test. Giữ danh mục subjects, chuyển CSS chat sang pair-chat. Bản sao 14 file đã so hash ở thư mục tạm ngoài repo. Không đổi DB. Chờ API danh mục và bài thật.
+
+## 18/12/2026 · UC3 Tác vụ 1 · API tìm kiếm công khai
+
+- **Đã triển khai:**
+  - `GET /api/tutors/featured`, `GET /api/tutors`, `GET /api/tutors/:id` tại [tutors.js](../../server/src/routes/tutors.js), gắn vào `/api/tutors` trong [app.js](../../server/src/app.js) và xử lý tại [services/tutors.js](../../server/src/services/tutors.js).
+  - Kiểm tra điều kiện hiển thị UC8 (`verification.status === 'verified'`, `User.accountStatus === 'active'`, `tutorIncidents.length < 4`).
+  - Lọc đồng thời môn – trình độ – mức phí tối thiểu/tối đa trên cùng dòng `offers`; đọc tương thích hồ sơ cũ (`subjects`, `sessionFee`, `sessionDurationMinutes`) và không suy diễn `level` khi lọc theo lớp/trình độ.
+  - Chuẩn hóa tìm kiếm tiếng Việt không dấu và chuyển `đ`/`Đ` → `d`.
+  - Xếp hạng nổi bật `9 + 1` theo ngày Việt Nam từ 01/01/2026 và điểm `X = 0,70 × A + 0,30 × P` (lấy từ `tutorStats` nếu có, mặc định nền `P = 68`, `N = 0`, `D = 0`, `ratingAvg = null`). Hỗ trợ tính khoảng cách Haversine khi có `coordinates`, đưa hồ sơ thiếu tọa độ xuống cuối khi `near=true` và loại khi có `radius`.
+  - Lọc thông tin liên hệ qua `hasContact`, ẩn toàn bộ dữ liệu riêng tư (`phone`, `email`, `address`, `birthYear`, `passwordHash`, `tutorIncidents`, `documents`, `P`, `D`, `T`, `X`, `coordinates`) và loại `identity` khỏi `verifiedDocuments`.
+- **Còn mở / giới hạn hiện tại:**
+  - `User.js` (`profileSchema`) chưa lưu `coordinates` của gia sư nên lọc/sắp xếp khoảng cách chỉ kích hoạt khi có dữ liệu tọa độ trong hồ sơ.
+  - Phân trang dùng `offset` mã hóa trong `cursor` trên bộ nhớ thay vì keyset query DB + index (cần tối ưu khi dữ liệu lớn).
+  - Giao diện UI (Tác vụ 2: bộ lọc tên/lớp/giá tối thiểu, chọn sắp xếp, ưu tiên gần, chip xóa từng lọc, phân trang cursor, bảng giá chi tiết, tỷ lệ đánh giá tốt/tiêu chí) và điều hướng theo vai trò `tutor` (Tác vụ 3) chưa sửa ở tác vụ này.
+- **Biên bản:** [2026-12-18 · UC3 Tác vụ 1 · API tìm kiếm công khai](../sessions/2026-12-18-uc3-api-tim-kiem.md).
+
+## 18/12/2026 · UC3 Tác vụ 2 · Nâng cấp UI tìm kiếm & hồ sơ công khai
+
+- **Đã triển khai:**
+  - Tạo helper định dạng và chip bộ lọc tại [tutorFormat.js](../../client/src/utils/tutorFormat.js) kèm unit test tại [tutorFormat.test.js](../../client/src/utils/tutorFormat.test.js).
+  - Nâng cấp [TutorCard.jsx](../../client/src/components/TutorCard.jsx): xử lý an toàn khi `rate` rỗng, hiển thị dòng học phí khớp (`matchedOffer`), nhãn minh chứng đã duyệt (`verifiedDocuments`, loại bỏ CCCD), khoảng cách (khi có) và `Chưa có đánh giá` khi `N = 0`.
+  - Nâng cấp [TutorsPage.jsx](../../client/src/pages/TutorsPage.jsx): bổ sung lọc từ khóa tên (`q`), môn (`subject`), lớp/trình độ (`level`), khu vực (`location`), học phí tối thiểu–tối đa (`minPrice`/`maxPrice`), lấy vị trí trình duyệt tùy chọn + bật "Ưu tiên gia sư gần" + bán kính (`radius`), dropdown sắp xếp (`relevance`, `price_asc`, `price_desc`, `distance`), `<details>` giải thích **Cách sắp xếp** (nêu rõ Token đóng góp tối đa 2/100 điểm ưu tiên), chip **xóa từng bộ lọc** cả ở danh sách và trạng thái rỗng, debounce + `AbortController` chống ghi đè kết quả cũ, nút **"Xem thêm"** phân trang theo `nextCursor`.
+  - Nâng cấp [TutorProfilePage.jsx](../../client/src/pages/TutorProfilePage.jsx): trả `NotFoundPage` khi API trả `404`, hiển thị bảng giá đầy đủ theo môn/lớp (`offers`, fallback hồ sơ cũ), minh chứng đã duyệt, tỷ lệ đánh giá tốt (`positiveRate`) & từng tiêu chí (`criteriaSummary`), và nút **"Gửi yêu cầu trao đổi"** (`POST /api/connections`) cho phụ huynh (khách → `/login?next=...`, chính chủ → `/account/profile`, gia sư → hướng dẫn chuyển vai trò).
+  - Bổ sung CSS responsive trong [pages.css](../../client/src/styles/pages.css).
+- **Còn mở (Tác vụ 3):** Ẩn/chuyển hướng tìm gia sư và gợi ý gia sư trên `SiteHeader`, `HomePage` và `TutorsPage` khi người dùng đang ở vai trò `tutor` (theo `spec.md` §3.2).
+- **Biên bản:** [2026-12-18 · UC3 Tác vụ 2 · Nâng cấp UI tìm kiếm & hồ sơ công khai](../sessions/2026-12-18-uc3-ui-tim-kiem.md).
+
+## 18/12/2026 · UC3 Tác vụ 3 · Phân tách vai trò & điều hướng tìm kiếm
+
+- **Đã triển khai:**
+  - Tạo helper [navigation.js](../../client/src/utils/navigation.js) (`canBrowseTutors`, `getPrimaryNavItems`, `getFooterExploreLinks`) kèm unit test tại [navigation.test.js](../../client/src/utils/navigation.test.js).
+  - Cập nhật [SiteHeader.jsx](../../client/src/components/SiteHeader.jsx) và [SiteFooter.jsx](../../client/src/components/SiteFooter.jsx): ẩn link `Tìm gia sư` và `Cách hoạt động` (header) khỏi menu/footer khi vai trò đang hoạt động là `tutor`, thay bằng `Nhu cầu học` (`/posts`), `Kết nối` (`/connections`) và `Token` (`/tutor/credits`); bổ sung `Kết nối` cho `parent`.
+  - Cập nhật [TutorsPage.jsx](../../client/src/pages/TutorsPage.jsx): chờ `auth.status !== 'loading'` trước khi gọi `/api/tutors`, và chuyển hướng `<Navigate to="/posts" replace />` khi `role === 'tutor'`.
+  - Cập nhật [HomePage.jsx](../../client/src/pages/HomePage.jsx): không gọi `/api/tutors/featured` khi `auth.status === 'loading'` hoặc `role === 'tutor'`; khi là `tutor`, ẩn ô tìm gia sư, chip môn trỏ `/tutors`, khối khám phá gia sư và nút thuê gia sư/đăng ký — thay bằng cụm lối vào nhanh `.hero-tutor-actions` trong [pages.css](../../client/src/styles/pages.css).
+- **Tổng kết UC3:** Đã hoàn tất cả 3/3 tác vụ theo lộ trình (Backend API UC3, UI lọc/sắp xếp/hồ sơ công khai, phân tách vai trò). Phần còn mở phụ thuộc các UC khác gồm trường tọa độ GPS trong `User.js` (UC1), API thật cho `/posts` (UC7) và bản tổng hợp `tutorStats` thật (UC10).
+- **Biên bản:** [2026-12-18 · UC3 Tác vụ 3 · Phân tách vai trò & điều hướng tìm kiếm](../sessions/2026-12-18-uc3-phan-tach-vai-tro.md).

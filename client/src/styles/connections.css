@@ -1,4 +1,38 @@
 .connection-page { overflow-wrap: anywhere; }
+.connection-page > p, .connection-page .pair-chat { margin: 0; }
+.connection-page .pair-chat:not(.has-room) { grid-template-columns: minmax(0, 1fr); }
+.connection-page .pair-chat:not(.has-room) .pair-chat__contacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  border: 0;
+  background: var(--surface);
+}
+.connection-page .pair-chat__contacts p { margin: 0; color: #526481; }
+.connection-page .pair-chat__contact {
+  min-height: var(--control-height);
+  border: 1px solid var(--border);
+  background: white;
+  text-align: left;
+  color: var(--navy);
+  cursor: pointer;
+}
+.connection-page .pair-chat__contact:is(:hover, [aria-pressed="true"]) {
+  background: var(--surface-soft);
+  border-color: var(--teal);
+}
+.connection-page .pair-chat__room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  padding: clamp(14px, 2vw, 22px);
+}
+.connection-page .pair-chat__room > :is(h2, p) { margin: 0; }
+.connection-page .pair-chat__room > .button { justify-self: start; }
+.connection-page .pair-chat__composer { padding: 14px 0 0; }
+.connection-page .pair-chat__composer .button { width: auto; min-width: 76px; }
+.connection-page .pair-chat__room .account-form { box-shadow: none; padding: 16px; }
+.connection-page dialog .button { margin: 4px; }
 .connection-page .pair-chat__contacts { display: flex; flex-direction: column; gap: 10px; }
 .connection-page .pair-chat__room, .connection-page .pair-chat__contacts, .connection-page input { min-width: 0; max-width: 100%; }
 .connection-page dialog { max-width: min(480px, 92vw); margin: auto; color: inherit; }

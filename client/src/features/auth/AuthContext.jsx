@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from './api.js'
+import { io } from 'socket.io-client'
 
 const AuthContext = createContext(null)
 
@@ -95,14 +96,41 @@ export function AuthProvider({ children }) {
     return user
   }, [mutate])
 
+  const { id, role, tutorLocked } = state.user ?? {}
+  const socket = useMemo(() => {
+    if (!id || !['parent', 'tutor'].includes(role) || (role === 'tutor' && tutorLocked)) return null
+    return io({ transports: ['websocket'], autoConnect: false, forceNew: true,
+      auth: { expectedId: id, expectedRole: role } })
+  }, [id, role, tutorLocked])
+
+  useEffect(() => {
+    if (!socket) return
+    function disconnected(reason) {
+      if (reason === 'io server disconnect') refresh()
+    }
+    function failed() {
+      if (!socket.active) refresh()
+    }
+    socket.on('disconnect', disconnected)
+    socket.on('connect_error', failed)
+    const start = setTimeout(() => socket.connect(), 0)
+    return () => {
+      clearTimeout(start)
+      socket.off('disconnect', disconnected)
+      socket.off('connect_error', failed)
+      socket.disconnect()
+    }
+  }, [socket, refresh])
+
   const value = useMemo(() => ({
     ...state,
+    socket,
     register,
     login,
     logout,
     refresh,
     updateProfile, changeRole, mutate, upload,
-  }), [state, changeRole, mutate, upload, register, login, logout, refresh, updateProfile])
+  }), [state, socket, changeRole, mutate, upload, register, login, logout, refresh, updateProfile])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -1,4 +1,5 @@
 import AccountControl from '../features/AccountControl.jsx'
+import TeachingPanel from '../features/TeachingPanel.jsx'
 import { Ledger } from './TutorCreditsPage.jsx'
 import Verification from '../features/Verification.jsx'
 import { useEffect, useState } from 'react'
@@ -42,14 +43,16 @@ function RealDashboardPage({ role }) {
       <div className="container account-page__inner">
         <div className="account-page__heading">
           <div>
-            <span className="eyebrow">Dashboard tài khoản thật</span>
+            <span className="eyebrow">Tổng quan tài khoản</span>
             <h1>Xin chào, {user.name}</h1>
-            <p>Vai trò do backend xác nhận: <strong>{roleLabels[user.role]}</strong>.</p>
+            <p>Vai trò hiện tại: <strong>{roleLabels[user.role]}</strong>.</p>
           </div>
-          <Link className="button button--outline" to="/account/profile">Chỉnh sửa hồ sơ</Link>
+          <div className="dashboard-actions">
+            <Link className="button button--outline" to="/account/profile">Chỉnh sửa hồ sơ</Link>
+            {!isAdmin && <Link className="button button--primary" to="/connections">Kết nối và tin nhắn</Link>}
+          </div>
         </div>
 
-        {!isAdmin && <Link className="button button--primary" to="/connections">Kết nối và tin nhắn</Link>}
         {isAdmin && <AdminSummary />}
         {isAdmin && user.permissions.includes('accounts') && <AccountControl />}
         {isAdmin && user.permissions.includes('tokens') && <Ledger audit />}
@@ -86,7 +89,7 @@ function RealDashboardPage({ role }) {
 
           {isTutor && (
             <article className="dashboard-card">
-              <span className="eyebrow">Token tài khoản thật</span>
+              <span className="eyebrow">Quản lý Token</span>
               <h2>Sổ giao dịch</h2>
               <p>Kiểm tra số dư, khoản đang giữ và lịch sử theo mã kết nối.</p>
               <Link className="button button--outline button--small" to="/tutor/credits">Xem trạng thái Token</Link>
@@ -101,6 +104,7 @@ function RealDashboardPage({ role }) {
             </article>
           )}
         </div>
+        {!isAdmin && <TeachingPanel />}
       </div>
     </section>
   )

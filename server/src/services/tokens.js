@@ -1,4 +1,4 @@
-import { collection, ensure, requiredText, scheduleRankRefresh } from './domain.js'
+import { afterCommit, collection, ensure, requiredText, scheduleRankRefresh } from './domain.js'
 
 const changes = {
   purchase: { available: 2, purchased: 2 },
@@ -49,6 +49,7 @@ export async function postTokens({ tutorId, type, reference, parentId, caseId },
   if (parentId) entry.parentId = parentId
   if (caseId) entry.caseId = caseId
   await ledger.insertOne(entry, { session })
+  afterCommit(session, 'token:changed', { tutorId })
   if (type === 'purchase' || type === 'refund') await scheduleRankRefresh(tutorId, type, session)
   return entry
 }

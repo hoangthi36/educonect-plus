@@ -1,4 +1,4 @@
-import { collection, ensure, notify, requiredText, transaction } from './domain.js'
+import { afterCommit, collection, ensure, notify, requiredText, scheduleRankRefresh, transaction } from './domain.js'
 import { participant } from './connections.js'
 
 const criteria = ['clarity', 'preparation', 'commitment', 'support', 'progress']
@@ -26,6 +26,7 @@ async function queueFinal(record, input, session) {
     _id: record._id, teachingId: record._id, parentId: record.parentId, tutorId: record.tutorId,
     periodKey: 'FINAL', submittedAt: new Date(), ...response,
   }, { session })
+  await scheduleRankRefresh(record.tutorId, 'final_review', session)
 }
 
 export function endTeaching(req) {
@@ -46,6 +47,7 @@ export function endTeaching(req) {
       $unset: { nextReminderAt: '' },
     }, { session })
     ensure(result.modifiedCount === 1)
+    afterCommit(session, 'teaching:changed', record)
     await collection('connections').updateOne({ _id: record.connectionId }, { $set: { endedAt } }, { session })
     await notify('end:' + record._id, byParent ? record.tutorId : record.parentId, 'teachingEnded', record._id, session, byParent ? 'tutor' : 'parent')
     if (!byParent) await notify('final:' + record._id, record.parentId, 'finalReviewRequested', record._id, session, 'parent')
@@ -59,6 +61,7 @@ export function submitFinal(req) {
     ensure(record, 404, 'Không tìm thấy lớp.')
     ensure(record.status === 'ended' && record.finalRequested)
     await queueFinal(record, req.body, session)
+    afterCommit(session, 'teaching:changed', record)
     await collection('teachingRecords').updateOne({ _id: record._id }, { $set: { finalRequested: false } }, { session })
   })
 }

@@ -1,0 +1,145 @@
+.tutor-verification h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.tutor-verification form > p {
+  margin: 4px 0 14px;
+  color: #425573;
+  font-size: var(--label-font);
+}
+
+.verification-files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.verification-file,
+.verification-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.verification-file {
+  flex-wrap: wrap;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--label-font);
+}
+
+.verification-file__info {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.verification-file__info a {
+  display: block;
+  font-size: 0.8125rem;
+}
+
+.verification-file img {
+  width: 56px;
+  height: 68px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.verification-camera {
+  width: 100%;
+}
+
+.verification-camera video {
+  width: 100%;
+  max-height: 260px;
+  border-radius: 8px;
+}
+
+.verification-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.verification-footer .verification-buttons {
+  flex-shrink: 0;
+}
+
+.tutor-verification form > [role="status"] {
+  margin: 10px 0 0;
+}
+
+.tutor-verification form > [role="status"]:empty {
+  display: none;
+}
+
+.verification-required {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--teal-deep);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.verification-file small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+}
+
+.verification-file [role="alert"] {
+  white-space: normal;
+  color: var(--danger);
+}
+
+.verification-file .button {
+  flex: none;
+}
+
+.verification-picker {
+  position: relative;
+  overflow: hidden;
+}
+
+.verification-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.verification-picker:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.verification-footer {
+  justify-content: space-between;
+  margin-top: 14px;
+  color: #425573;
+}
+
+.verification-footer .button {
+  min-width: 144px;
+}
+
+@media (max-width: 800px) {
+  .verification-files { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+  .verification-footer .button { flex: 1; min-width: 110px; }
+  .verification-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .verification-file { padding: 5px 8px 5px 10px; }
+  .verification-file .button { padding-inline: 10px; }
+}
