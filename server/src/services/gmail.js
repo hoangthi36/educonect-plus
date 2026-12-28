@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer'
 
+// Giữ adapter SMTP gốc. createApp tạm ngắt lời gọi khi ENABLE_EMAIL_OTP=false.
 export function createGmailDelivery(config, { transport } = {}) {
   if (!config) return null
   const smtp = transport ?? nodemailer.createTransport({

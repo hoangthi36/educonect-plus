@@ -13,6 +13,7 @@
   "scripts": {
     "mail:verify": "node server/scripts/verifyGmail.mjs",
     "test:ui:auth": "node server/scripts/authUi.mjs",
+    "test:ui:otp": "node server/scripts/authUi.mjs --otp",
     "dev": "concurrently --kill-others --names client,server \"npm run dev --workspace @educonect/client\" \"npm run dev --workspace @educonect/server\"",
     "build": "npm run build --workspace @educonect/client",
     "preview": "npm run preview --workspace @educonect/client",

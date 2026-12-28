@@ -25,7 +25,9 @@ Client có ba góc nhìn gồm khách, phụ huynh và gia sư. Chỉ phụ huyn
 
 Người dùng đăng ký, đăng nhập, đăng xuất, khôi phục mật khẩu và cập nhật hồ sơ. Nếu muốn thêm vai trò Client, người dùng hoàn thiện hồ sơ tương ứng trên tài khoản hiện có. Khi chuyển vai trò, hệ thống giữ đúng chủ sở hữu của bài đăng, yêu cầu, lịch sử và số dư Token. Một tài khoản không thể tự kết nối với chính mình.
 
-Bổ sung và điều chỉnh 28/12/2026: chỉ dùng OTP 6 số qua Gmail khi đăng ký Client lần đầu. OTP dùng một lần, hạn 10 phút, tối đa 5 lần nhập sai; gửi lại sau 60 giây và hủy mã cũ. Đăng ký hoàn tất rồi thì đăng nhập chỉ bằng email/mật khẩu, không gửi hoặc yêu cầu OTP. Tài khoản cũ tiếp tục đăng nhập bình thường, kể cả chưa có mốc xác thực email. Đăng ký mới đang dở phải hoàn tất OTP tại trang Đăng ký trước khi dùng tài khoản. Admin nội bộ giữ luồng riêng. Liên kết khôi phục mật khẩu qua Gmail vẫn có thể hoàn tất xác thực địa chỉ.
+Điều chỉnh hiện hành 28/12/2026 để thử deploy theo yêu cầu người dùng: tạm tắt OTP và gửi email, bỏ tích hợp Brevo HTTPS. `ENABLE_EMAIL_OTP=false` là mặc định ở cả development và production. Email vẫn phải đúng định dạng, nhưng không cần hộp thư thật; đăng ký trả tài khoản rồi chuyển về đăng nhập bằng email/mật khẩu, không tự đăng nhập. Không gán mốc xác thực email giả. Tài khoản cũ đang chờ OTP được bỏ trạng thái chờ khi đăng nhập đúng mật khẩu, không thay hồ sơ hoặc mật khẩu. Khôi phục mật khẩu qua email tạm không khả dụng khi chưa bật lại kênh gửi. Admin nội bộ và các quyền nghiệp vụ giữ nguyên.
+
+Mã OTP Gmail SMTP được giữ lại kèm comment để bật sau bằng `ENABLE_EMAIL_OTP=true` và cấu hình Gmail. Khi bật, OTP chỉ dùng cho đăng ký Client mới: 6 số, dùng một lần, hạn 10 phút, tối đa 5 lần sai, gửi lại sau 60 giây. Login vẫn chỉ dùng mật khẩu; tài khoản đã tạo trong đợt thử không bị yêu cầu OTP hồi tố. SMTP cần môi trường hosting cho phép kết nối ra ngoài.
 
 #### Biểu mẫu đăng ký và hồ sơ
 

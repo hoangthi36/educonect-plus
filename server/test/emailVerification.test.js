@@ -29,7 +29,7 @@ async function pending(agent = request.agent(app)) {
 before(async () => {
   mongo = await MongoMemoryServer.create()
   config = {
-    nodeEnv: 'test', production: false, mongoUri: mongo.getUri('email_verification'),
+    nodeEnv: 'test', production: false, emailOtpEnabled: true, mongoUri: mongo.getUri('email_verification'),
     sessionSecret: 'otp-test-secret-longer-than-thirty-two-characters', appOrigin: ORIGIN,
     sessionTtlHours: 1, loginRateLimitMax: 100, registerRateLimitMax: 100, sessionCookieName: 'otp.sid',
   }

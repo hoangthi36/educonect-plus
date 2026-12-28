@@ -14,14 +14,13 @@ const PASSWORD = 'MatKhauRatManh!123'
 let mongoServer
 let app
 let config
-const otpCodes = new Map()
 
 async function csrf(agent) {
   const response = await agent.get('/api/auth/csrf').expect(200)
   return response.body.csrfToken
 }
 
-async function register(agent, input, expectedStatus = 202) {
+async function register(agent, input, expectedStatus = 201) {
   const token = await csrf(agent)
   const response = await agent
     .post('/api/auth/register')
@@ -29,10 +28,6 @@ async function register(agent, input, expectedStatus = 202) {
     .set('x-csrf-token', token)
     .send(input)
     .expect(expectedStatus)
-  if (expectedStatus === 202) {
-    await agent.post('/api/auth/verify-email').set('Origin', ORIGIN).set('x-csrf-token', token)
-      .send({ challengeId: response.body.challengeId, code: otpCodes.get(response.body.email) }).expect(200)
-  }
   return response
 }
 
@@ -63,7 +58,7 @@ before(async () => {
   }
   await connectDatabase(mongoUri)
   await User.syncIndexes()
-  app = createApp({ config, serveClient: false, deliverOtp: async (email, code) => { otpCodes.set(email, code) } })
+  app = createApp({ config, serveClient: false })
 })
 
 after(async () => {
@@ -99,14 +94,15 @@ test('đăng ký chỉ nhận parent/tutor, reject field nhạy cảm, hash mậ
     password: PASSWORD,
     role: 'parent',
   })
-  assert.equal(created.body.verificationRequired, true)
-  assert.equal(created.body.email, 'parent@example.com')
-  assert.equal('user' in created.body, false)
+  assert.equal(created.body.user.email, 'parent@example.com')
+  assert.equal(created.body.user.emailVerified, false)
+  assert.equal('challengeId' in created.body, false)
 
   const stored = await User.findOne({ emailNormalized: 'parent@example.com' }).select('+passwordHash')
   assert.notEqual(stored.passwordHash, PASSWORD)
   assert.equal(await verifyPassword(stored.passwordHash, PASSWORD), true)
-  assert.ok(stored.emailVerifiedAt)
+  assert.equal(stored.emailVerifiedAt, undefined)
+  assert.equal(stored.registrationPending, false)
 
   await register(agent, {
     name: 'Trùng Email',

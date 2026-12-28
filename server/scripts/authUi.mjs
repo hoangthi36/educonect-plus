@@ -16,12 +16,13 @@ const mongo = await MongoMemoryServer.create()
 const server = createServer()
 const artifacts = await mkdtemp(join(tmpdir(), 'educonect-otp-ui-'))
 const password = randomUUID()
+const otpEnabled = process.argv.includes('--otp')
 let browser
 try {
   await connectDatabase(mongo.getUri('auth_ui'))
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   const origin = `http://127.0.0.1:${server.address().port}`
-  const config = { nodeEnv: 'test', production: false, appOrigin: origin, sessionSecret: randomUUID(),
+  const config = { nodeEnv: 'test', production: false, emailOtpEnabled: otpEnabled, appOrigin: origin, sessionSecret: randomUUID(),
     sessionTtlHours: 1, sessionCookieName: 'auth.ui', loginRateLimitMax: 100, registerRateLimitMax: 100 }
   const delivered = new Map()
   let deliveryCount = 0
@@ -49,6 +50,7 @@ try {
     await page.getByLabel('Email', { exact: true }).fill(email)
     await page.locator('[name=password]').fill(password)
     await page.getByRole('button', { name: 'Đăng ký', exact: true }).click()
+    if (otpEnabled) {
     await page.getByRole('heading', { name: 'Xác thực email' }).waitFor()
     await page.getByText(email, { exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: /Gửi lại mã sau/ }).isDisabled(), true)
@@ -74,6 +76,7 @@ try {
     await page.getByRole('heading', { name: 'Xác thực email' }).waitFor()
     await page.locator('[name=code]').fill(delivered.get(email))
     await page.getByRole('button', { name: 'Xác thực email', exact: true }).click()
+    }
     await page.waitForURL(url => url.pathname === '/login')
     await page.getByText('Đăng ký thành công. Hãy đăng nhập.').waitFor()
     const sentBeforeLogin = deliveryCount
@@ -84,12 +87,14 @@ try {
     assert.equal(deliveryCount, sentBeforeLogin, 'login must not send OTP')
     assert.equal(await page.getByRole('heading', { name: 'Xác thực email' }).count(), 0)
     const user = await User.findOne({ emailNormalized: email })
-    assert.ok(user.emailVerifiedAt)
+    assert.equal(Boolean(user.emailVerifiedAt), otpEnabled)
+    assert.equal(user.registrationPending, false)
+    if (!otpEnabled) assert.equal(delivered.has(email), false)
     await page.reload()
     await page.locator('.site-header').waitFor()
     await check(page, `authenticated-${width}`)
     await context.close()
-    console.log(`PASS: registration-only OTP, cooldown, wrong code, resume registration and password-only login at ${width}px`)
+    console.log(`PASS: ${otpEnabled ? 'registration OTP' : 'registration without OTP or email delivery'}, password login and reload at ${width}px`)
   }
 
   const legacyEmail = 'legacy-auth@example.test'
@@ -116,12 +121,19 @@ try {
   await failurePage.getByLabel('Email', { exact: true }).fill('delivery-error@example.test')
   await failurePage.locator('[name=password]').fill(password)
   await failurePage.getByRole('button', { name: 'Đăng ký', exact: true }).click()
-  await failurePage.getByRole('alert').filter({ hasText: 'Không gửi được email' }).waitFor()
-  await check(failurePage, 'delivery-error-390')
+  if (otpEnabled) {
+    await failurePage.getByRole('alert').filter({ hasText: 'Không gửi được email' }).waitFor()
+    await check(failurePage, 'delivery-error-390')
+  } else {
+    await failurePage.waitForURL(url => url.pathname === '/login')
+    await failurePage.getByText('Đăng ký thành công. Hãy đăng nhập.').waitFor()
+    assert.equal(delivered.has('delivery-error@example.test'), false)
+    await check(failurePage, 'no-delivery-required-390')
+  }
   assert.equal(await failurePage.getByRole('heading', { name: 'Xác thực email' }).count(), 0)
   await failedContext.close()
   assert.deepEqual(errors, [])
-  console.log('PASS: legacy password-only login and registration delivery error UI. No browser exceptions.')
+  console.log(`PASS: legacy login and ${otpEnabled ? 'delivery error' : 'registration while delivery is unavailable'}. No browser exceptions.`)
   console.log(`UI screenshots: ${artifacts}`)
 } finally {
   await browser?.close()

@@ -24,7 +24,11 @@ function RegisterPage() {
     setError('')
     setFields({})
     try {
-      setChallenge(await auth.register(form))
+      const result = await auth.register(form)
+      // OTP tạm tắt ở server: dùng lại luồng đăng ký → đăng nhập cũ.
+      // Giữ màn OTP để có thể bật lại Gmail SMTP sau này.
+      if (result.verificationRequired) setChallenge(result)
+      else navigate(form.role==='tutor'?'/login?next=/tutor/dashboard':'/login', { replace: true, state: { registered: true } })
     } catch (requestError) {
       setError(requestError.message)
       setFields(requestError.fields || {})
@@ -39,7 +43,7 @@ function RegisterPage() {
         <div className="auth-page__intro">
           <span className="eyebrow">Đăng ký thật</span>
           <h1>Tạo tài khoản Educonect+</h1>
-          <p>Dùng email bạn có thể nhận thư để đăng ký và xác thực OTP. Đăng ký công khai dành cho phụ huynh và gia sư.</p>
+          <p>Đăng ký công khai chỉ dành cho phụ huynh và gia sư. Tài khoản quản trị không thể tạo từ biểu mẫu này.</p>
         </div>
         {challenge ? <EmailVerification challenge={challenge} onChallenge={setChallenge}
           onBack={() => { setChallenge(null); setError('') }}
@@ -73,7 +77,7 @@ function RegisterPage() {
           </label>
           {form.role==='tutor' && <p>Bước 1 · Tạo tài khoản. Bước 2 · Đăng nhập để lưu ảnh chân dung, hai mặt CCCD và CV rồi gửi Admin xét duyệt.</p>}
           <button className="button button--primary" type="submit" disabled={submitting || auth.status === 'loading'}>
-            {submitting ? 'Đang gửi mã OTP…' : 'Đăng ký'}
+            {submitting ? 'Đang tạo tài khoản…' : 'Đăng ký'}
           </button>
           <p className="auth-card__footnote">Đã có tài khoản? <Link to="/login">Đăng nhập</Link>.</p>
         </form>}

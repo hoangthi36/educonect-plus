@@ -2,6 +2,10 @@
 
 ## 28/12/2026 · Xác thực email Client
 
+Điều chỉnh hiện hành để thử deploy: OTP/email tạm tắt mặc định bằng `ENABLE_EMAIL_OTP=false`, bỏ Brevo API. Đăng ký tạo user chưa xác minh, pending=false; đăng nhập đúng mật khẩu bỏ pending/challenge cũ nếu tài khoản từng đăng ký dở. Không tự gán emailVerifiedAt, không bỏ qua mật khẩu, khóa tài khoản, quyền, CSRF hoặc guard phiên. Gmail SMTP được giữ lại nhưng không được nối khi cờ false; recovery trả 503 do chưa có delivery. Không cập nhật DB thật hoặc chạy migration. [Bàn giao](../sessions/2026-12-28-uc1-tat-otp.md).
+
+Đoạn sau mô tả nhánh OTP được giữ lại để bật sau bằng `ENABLE_EMAIL_OTP=true`:
+
 OTP chỉ thuộc đăng ký lần đầu. `authenticate` từ chối phiên có `registrationPending=true` với `401 REGISTRATION_INCOMPLETE`; Socket.IO dùng cùng guard. Login không gửi hoặc trả challenge OTP; tài khoản cũ giữ đăng nhập bằng email/mật khẩu. Đăng ký mới gán pending=true, xác thực hoặc khôi phục thành công đặt false; giá trị mặc định false giữ tương thích dữ liệu cũ. Không suy diễn mốc emailVerifiedAt cho tài khoản cũ. OTP lưu HMAC cùng challenge ngẫu nhiên, không xuất qua safeUser hoặc log; hạn 10 phút, 5 lần thử, resend 60 giây được kiểm tra nguyên tử trên MongoDB. CSRF/Origin và rate limit IP áp dụng cho đăng ký/xác thực/gửi lại. Logger che App Password Gmail; lỗi SMTP trả thông báo chung. [Vận hành và kiểm chứng](accounts.md#28122026--email-thật-và-otp-qua-gmail).
 
 ## 27/12/2026 · Log vận hành backend

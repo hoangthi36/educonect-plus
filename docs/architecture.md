@@ -2,11 +2,15 @@
 
 [Đặc tả](spec.md) · [Quy tắc và prompt](agent.md) · [API và hàm](symbol-index.md) · [Module](modules/) · [Biên bản](sessions/)
 
+## CI/CD · 28/12/2026
+
+`.github/workflows/ci.yml` kiểm tra push/PR của `integration` và `main`: lockfile install, lint, tests với DB tạm, React build và production smoke. `render.yaml` định nghĩa Web Service Node Free Singapore trên nhánh `integration`, chỉ auto-deploy code khi CI checks đạt. OTP/email, payment sandbox và review worker giữ false; DB online nhập trực tiếp vào Render, session secret sinh trên nền tảng. Production dùng URL Render cung cấp khi không có APP_ORIGIN; APP_ORIGIN rõ ràng vẫn ưu tiên cho tên miền riêng. Lần tạo service đầu tiên và manual/Blueprint deploy được xác nhận riêng. [Thiết lập và vận hành](modules/deployment.md).
+
 ## Kiến trúc mục tiêu 18/12/2026
 
 React + Vite và React Router có ba nhánh PublicLayout, ClientLayout theo vai trò và AdminLayout độc lập. Giữ npm workspaces, Node 22, Express, Mongoose, MongoDB và phiên máy chủ. UC2 trên Node dùng [Socket.IO](modules/connections.md). Kiểm kê mã local trước khi triển khai.
 
-28/12/2026 · UC1 dùng Nodemailer gửi OTP đăng ký và liên kết khôi phục qua Gmail SMTP TLS cổng 465. `createApp` tạo adapter từ `config.gmail` cho cả Node và Vercel; không cần worker riêng. Bí mật Gmail chỉ nằm trong biến môi trường server. `User.registrationPending=true` chỉ được gán ở đăng ký mới, chặn dùng tài khoản trước khi hoàn tất đăng ký; OTP thành công ghi `emailVerifiedAt` và đặt pending=false. Giá trị mặc định false giữ tương thích tài khoản cũ, không tự gán chúng đã xác thực. Login không gọi dịch vụ OTP. `emailVerification` giữ challenge ngẫu nhiên, HMAC của OTP, hạn và lượt thử, bị ẩn khỏi truy vấn mặc định. Cấp mã, giới hạn gửi lại và tiêu thụ mã dùng cập nhật MongoDB nguyên tử trên một document. Giới hạn IP trong bộ nhớ chỉ bổ sung; cooldown/lượt thử mỗi tài khoản được dùng chung qua MongoDB. Không cấu hình Gmail thì các thao tác cần gửi thư trả 503; đăng nhập vẫn chỉ cần email/mật khẩu. Xem [vận hành Gmail](modules/accounts.md).
+28/12/2026 · UC1 tạm chạy luồng không OTP để thử deploy: `ENABLE_EMAIL_OTP=false` mặc định cho mọi môi trường. Register trả 201 user chưa xác minh và chuyển về login; không gửi email hoặc tạo challenge. Login đúng mật khẩu mở tài khoản đăng ký dở bằng cách bỏ `registrationPending` và challenge cũ, không gán `emailVerifiedAt`. Guard tài khoản khóa, quyền, phiên, CSRF và giới hạn đăng ký/đăng nhập giữ nguyên. Mã Gmail SMTP/Nodemailer được khôi phục và giữ lại kèm comment trong `services/gmail.js`, `services/emailVerification.js`, `routes/authRoutes.js` và `app.js`. Chỉ khi cờ true mới đọc cấu hình Gmail, tạo adapter, đăng ký endpoint OTP và chạy luồng 202/challenge; `config.gmail=null` khi tắt. Delivery recovery cũng không được tự nối khi tắt nên không gửi thư thật. Không còn adapter hoặc cấu hình Brevo HTTPS. Không đổi schema/DB thật. Xem [chế độ thử deploy và bật lại SMTP](modules/accounts.md).
 
 ~~~mermaid
 flowchart TD

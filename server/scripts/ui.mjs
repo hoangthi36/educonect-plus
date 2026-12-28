@@ -50,8 +50,7 @@ try {
   }
   const config={nodeEnv:'test',production:false,paymentSandbox:false,appOrigin:origin,sessionSecret:randomUUID(),sessionTtlHours:1,
     sessionCookieName:'qa.sid',loginRateLimitMax:100,registerRateLimitMax:100}
-  const otpCodes=new Map()
-  const app=createApp({config,serveClient:!vite,deliverOtp:async(email,code)=>{otpCodes.set(email,code)}})
+  const app=createApp({config,serveClient:!vite})
   server.on('request',app)
   io=await attachRealtime(server,app,config)
   browser=await chromium.launch({channel:'chrome',headless:true})
@@ -119,9 +118,7 @@ try {
     await page.fill('[name=password]',password)
     const registered=page.waitForResponse(r=>r.url().endsWith('/api/auth/register')&&r.request().method()==='POST')
     await page.click('form button[type=submit]')
-    assert.equal((await registered).status(),202,'Register '+role)
-    await page.locator('[name=code]').fill(otpCodes.get(email))
-    await page.getByRole('button',{name:'Xác thực email',exact:true}).click()
+    assert.equal((await registered).status(),201,'Register '+role)
     await page.getByText('Đăng ký thành công. Hãy đăng nhập.').waitFor()
     assert.equal(new URL(page.url()).searchParams.get('next'),role==='tutor'?'/tutor/dashboard':null)
     await page.fill('[name=email]',email)

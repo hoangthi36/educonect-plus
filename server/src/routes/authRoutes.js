@@ -35,6 +35,7 @@ export function createAuthRouter({ config, mutationProtection, deliverReset, del
   const router = Router()
   const loginLimiter = createLoginLimiter(config.loginRateLimitMax)
   const registerLimiter = createRegisterLimiter(config.registerRateLimitMax)
+  const emailOtpEnabled = config.emailOtpEnabled === true
   const emailLimiter = createEmailLimiter()
   const verification = createEmailVerification({ secret: config.sessionSecret, deliverOtp })
 
@@ -74,22 +75,26 @@ export function createAuthRouter({ config, mutationProtection, deliverReset, del
     res.status(204).end()
   }))
 
-  router.post('/verify-email', mutationProtection, emailLimiter, asyncHandler(async (req, res) => {
-    res.json(await verification.verify(req.body?.challengeId, req.body?.code))
-  }))
+  // OTP email tạm tắt. Giữ nguyên hai endpoint trong nhánh bật lại SMTP.
+  if (emailOtpEnabled) {
+    router.post('/verify-email', mutationProtection, emailLimiter, asyncHandler(async (req, res) => {
+      res.json(await verification.verify(req.body?.challengeId, req.body?.code))
+    }))
 
-  router.post('/resend-verification', mutationProtection, emailLimiter, asyncHandler(async (req, res) => {
-    res.status(202).json(await verification.resend(req.body?.challengeId))
-  }))
+    router.post('/resend-verification', mutationProtection, emailLimiter, asyncHandler(async (req, res) => {
+      res.status(202).json(await verification.resend(req.body?.challengeId))
+    }))
+  }
 
-  router.post('/register', mutationProtection, registerLimiter, emailLimiter, asyncHandler(async (req, res) => {
+  router.post('/register', mutationProtection, registerLimiter, ...(emailOtpEnabled ? [emailLimiter] : []), asyncHandler(async (req, res) => {
     const input = validateRegistration(req.body)
-    verification.requireDelivery()
+    // Không gửi OTP khi thử deploy; nhánh SMTP cũ chỉ chạy khi bật cờ.
+    if (emailOtpEnabled) verification.requireDelivery()
     const existing = await User.findOne({ emailNormalized: input.email }).select('+passwordHash')
     if (existing) {
       // A delivery failure must allow retrying with the original credentials,
       // without allowing registration to overwrite an account's password/profile.
-      if (existing.role !== 'admin' && existing.accountStatus === 'active' && existing.registrationPending &&
+      if (emailOtpEnabled && existing.role !== 'admin' && existing.accountStatus === 'active' && existing.registrationPending &&
           await verifyPassword(existing.passwordHash, input.password)) {
         return res.status(202).json(await verification.issue(existing.id, { allowExisting: true }))
       }
@@ -101,10 +106,12 @@ export function createAuthRouter({ config, mutationProtection, deliverReset, del
       emailNormalized: input.email,
       passwordHash: await hashPassword(input.password),
       role: input.role,
-      registrationPending: true,
+      registrationPending: emailOtpEnabled,
     })
 
-    res.status(202).json(await verification.issue(user.id, { allowExisting: true }))
+    if (emailOtpEnabled) return res.status(202).json(await verification.issue(user.id, { allowExisting: true }))
+    // Luồng cũ: tạo tài khoản, chuyển về đăng nhập; không gán emailVerifiedAt giả.
+    res.status(201).json({ user: toSafeUser(user) })
   }))
 
   router.post('/login', mutationProtection, loginLimiter, asyncHandler(async (req, res) => {
@@ -116,8 +123,15 @@ export function createAuthRouter({ config, mutationProtection, deliverReset, del
     if (!matches || user.accountStatus !== 'active' || availableRoles.length === 0 || (req.get('x-admin-login') === '1' && user.role !== 'admin')) {
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.')
     }
-    if (user.registrationPending) {
+    if (emailOtpEnabled && user.registrationPending) {
       throw new HttpError(403, 'REGISTRATION_INCOMPLETE', 'Bạn chưa hoàn tất đăng ký. Hãy quay lại trang Đăng ký để xác thực email lần đầu.')
+    }
+    // Tài khoản đăng ký dở trước đây chỉ được mở sau khi đúng mật khẩu.
+    // Không sửa mật khẩu/hồ sơ và không đánh dấu email là đã xác minh.
+    if (!emailOtpEnabled && user.registrationPending) {
+      user.registrationPending = false
+      user.emailVerification = undefined
+      await user.save()
     }
 
     const activeRole = availableRoles.includes(user.role) ? user.role : availableRoles[0]

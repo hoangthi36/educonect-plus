@@ -103,7 +103,8 @@ export function createApp({ config, deliverReset, deliverOtp, sessionStore, post
   app.use(app.locals.sessionMiddleware)
 
   const mutationProtection = createMutationProtection(config.appOrigin)
-  const gmail = createGmailDelivery(config.gmail)
+  // Tạm ngắt gửi OTP/recovery; giữ adapter Gmail SMTP để bật lại sau.
+  const gmail = config.emailOtpEnabled === true ? createGmailDelivery(config.gmail) : null
   app.use('/api/auth', createAuthRouter({ config, mutationProtection,
     deliverReset: deliverReset ?? gmail?.deliverReset,
     deliverOtp: deliverOtp ?? gmail?.deliverOtp,

@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomInt } from 'node:crypto'
 import User from '../models/User.js'
 import { HttpError, validationError } from '../utils/httpError.js'
 
+// Giữ toàn bộ logic OTP để dùng lại; router không gọi khi ENABLE_EMAIL_OTP=false.
 const OTP_TTL_MS = 10 * 60_000
 const RESEND_WAIT_MS = 60_000
 const MAX_ATTEMPTS = 5

@@ -95,9 +95,23 @@ AuthProvider dùng duy nhất một BroadcastChannel edu-session cho mỗi tab. 
 
 Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
 
-## 28/12/2026 · Email thật và OTP qua Gmail
+## 28/12/2026 · Thử deploy không OTP
 
-Đã triển khai đăng ký → nhận OTP → xác thực email → đăng nhập. `/api/auth/register` trả `202` cùng `verificationRequired`, `challengeId`, `email`, `expiresAt`, `resendAt`; chưa trả user hoặc tạo phiên đăng nhập. Chỉ RegisterPage dùng EmailVerification với nhập mã, thời gian chờ, gửi lại, lỗi và quay lại. Tải lại trang có thể tiếp tục bằng đăng ký lại với email/mật khẩu ban đầu.
+Theo yêu cầu mới, đã gỡ Brevo HTTPS và khôi phục mã Gmail SMTP, tạm ngắt toàn bộ phần gửi OTP/recovery bằng `ENABLE_EMAIL_OTP=false` (mặc định kể cả production). Có thể đăng ký bằng email thử nghiệm đúng định dạng như `user@example.test`, không cần nhận thư. `POST /api/auth/register` trả 201 `{user}`, `registrationPending=false`, không có challenge và không tạo phiên; giao diện chuyển về login như trước khi thêm OTP. Không gán `emailVerifiedAt` hoặc hiển thị giả rằng email đã xác minh.
+
+Tài khoản từng đăng ký dở ở bước OTP có thể đăng nhập bằng mật khẩu gốc. Sau khi kiểm tra đúng mật khẩu, trạng thái active và vai trò hợp lệ, server bỏ pending và challenge cũ, giữ nguyên hồ sơ/mật khẩu. Mật khẩu sai hoặc tài khoản khóa không làm thay đổi dữ liệu này. Không chạy migration hay sửa DB dự án trong phiên; cập nhật chỉ xảy ra khi chủ tài khoản đăng nhập.
+
+Hai endpoint verify-email/resend-verification không được mount khi tắt (404). Recovery qua email thiếu delivery trả 503 thay vì giả gửi thành công. Không có API key email hoặc Gmail App Password nào cần thiết cho đăng ký/đăng nhập ở chế độ thử này. Mã OTP, UI và SMTP được giữ lại, có comment đánh dấu để bật lại sau. Hướng dẫn trong phần dưới chỉ áp dụng khi bật `ENABLE_EMAIL_OTP=true`.
+
+Trên Render: chọn Web Service, nhánh `integration`, Root Directory để trống, build `npm ci --include=dev && npm run build`, start `npm start`, health `/api/ready`. Đặt `NODE_ENV=production`, `APP_ORIGIN=https://<ten-dich-vu>.onrender.com`, `MONGODB_URI` tới MongoDB hỗ trợ transaction, `SESSION_SECRET` ít nhất 32 ký tự và `ENABLE_EMAIL_OTP=false`; để Render cấp `PORT`. PayOS và quyền gia sư vẫn cần cấu hình/duyệt theo module tương ứng. Chưa thêm Docker Compose/Caddy hoặc deploy hosting trong tác vụ này.
+
+Kiểm chứng và bàn giao hiện hành: [tạm tắt OTP](../sessions/2026-12-28-uc1-tat-otp.md).
+
+CI/CD và lần tạo Render đầu tiên: [triển khai](deployment.md). Production trên Render có thể để trống APP_ORIGIN để dùng RENDER_EXTERNAL_URL do nền tảng cấp; không sao chép origin localhost từ `.env` local lên hosting.
+
+### Mã Gmail SMTP giữ lại (tạm tắt)
+
+Khi bật lại cờ, luồng đăng ký → nhận OTP → xác thực email → đăng nhập được kích hoạt. `/api/auth/register` trả `202` cùng `verificationRequired`, `challengeId`, `email`, `expiresAt`, `resendAt`; chưa trả user hoặc tạo phiên đăng nhập. Chỉ RegisterPage dùng EmailVerification với nhập mã, thời gian chờ, gửi lại, lỗi và quay lại. Tải lại trang có thể tiếp tục bằng đăng ký lại với email/mật khẩu ban đầu.
 
 Theo điều chỉnh UX của người dùng, `/login` chỉ nhận email/mật khẩu và không gửi/hiển thị OTP. Client cũ thiếu `emailVerifiedAt` vẫn đăng nhập được. Chỉ đăng ký mới gán `registrationPending=true`; trước khi hoàn tất OTP, login trả `403 REGISTRATION_INCOMPLETE` với liên kết về trang Đăng ký, phiên chưa hoàn tất cũng bị từ chối. OTP thành công đặt pending=false và ghi emailVerifiedAt; các lần đăng nhập sau không có OTP. Tài khoản có sẵn không được tự đánh dấu email đã xác thực. Email có thể thuộc các nhà cung cấp khác; Gmail là tài khoản gửi, không giới hạn miền người nhận.
 
@@ -105,7 +119,9 @@ OTP 6 số ngẫu nhiên, hạn 10 phút, tối đa 5 lần nhập sai; resend c
 
 Khi SMTP lỗi, trả `503 MAIL_SEND_FAILED`, mã vừa cấp bị hủy; tài khoản vẫn đang đăng ký dở. Có thể đăng ký lại bằng mật khẩu ban đầu để nhận mã. Đăng ký trùng không thể thay mật khẩu/hồ sơ cũ. Không cấu hình Gmail trả `503 MAIL_UNAVAILABLE` trước khi tạo tài khoản mới. Liên kết khôi phục gửi qua Gmail vẫn dùng một lần/hạn 15 phút và tăng sessionVersion; đặt lại mật khẩu cũng ghi `emailVerifiedAt`, đặt pending=false và hủy OTP đang chờ.
 
-### Kích hoạt Gmail
+### Bật lại Gmail sau khi thử deploy
+
+Đặt `ENABLE_EMAIL_OTP=true` trên server, bỏ comment hai biến Gmail trong `.env.example` nếu sao chép mẫu, rồi thực hiện các bước dưới. Không cần sửa lại mã nguồn hoặc bật Brevo. `npm run test:ui:auth` kiểm chế độ không OTP; `npm run test:ui:otp` kiểm nhánh OTP bằng delivery giả lập.
 
 1. Dùng tài khoản Gmail gửi thư, bật Xác minh 2 bước trong phần Bảo mật của Google.
 2. Mở [Mật khẩu ứng dụng](https://myaccount.google.com/apppasswords), đặt tên `Educonect`, tạo và sao chép mật khẩu ứng dụng 16 ký tự. Xem [hướng dẫn chính thức Google](https://support.google.com/accounts/answer/185833?hl=vi). Nếu không có mục này, kiểm tra chính sách tài khoản tổ chức, Bảo vệ nâng cao hoặc cấu hình chỉ dùng khóa bảo mật.
@@ -119,4 +135,4 @@ Kiểm thử và tình trạng kích hoạt: [biên bản OTP Gmail](../sessions
 
 Điều chỉnh hiện hành: [OTP chỉ khi đăng ký lần đầu](../sessions/2026-12-28-uc1-otp-dang-ky.md).
 
-Kết quả cuối phiên: Gmail trong `.env` local đã được người dùng cấu hình; `npm run mail:verify` đạt. Đã gửi một OTP thử tới chính địa chỉ Gmail gửi, SMTP chấp nhận thư và luồng register→verify→login trên DB tạm đạt. Chưa kiểm tra hộp thư của người dùng hoặc triển khai hosting. Khởi động lại ứng dụng để nạp cấu hình local hiện tại.
+Lịch sử phiên Gmail trước khi tạm tắt: `mail:verify` và một lượt gửi OTP SMTP đã đạt ở local. Phiên hiện tại không gửi lại email thật; `.env` đã đặt `ENABLE_EMAIL_OTP=false`. Khởi động lại ứng dụng để nạp cấu hình không OTP hiện hành.

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [integration, main]
+  pull_request:
+    branches: [integration, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, tests, build and production smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      ENABLE_EMAIL_OTP: 'false'
+      PAYMENT_SANDBOX: 'false'
+      ENABLE_REVIEW_WORKER: 'false'
+      # Test fixtures only. Each integration test creates its own temporary DB.
+      MONGODB_URI: mongodb://127.0.0.1:27017/educonect_ci
+      SESSION_SECRET: ci-fixture-secret-not-used-in-any-deployed-environment
+      APP_ORIGIN: http://127.0.0.1:3000
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: Build React
+        run: npm run build
+
+      - name: Production smoke test
+        run: npm run test:production

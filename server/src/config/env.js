@@ -66,12 +66,17 @@ export function readGmail(env) {
 export function readConfig(env = process.env) {
   const nodeEnv = env.NODE_ENV?.trim() || 'development'
   const production = nodeEnv === 'production'
+  // OTP email tạm tắt để thử deploy với email không cần hộp thư thật.
+  // Giữ Gmail SMTP bên dưới; chỉ bật lại bằng ENABLE_EMAIL_OTP=true.
+  const emailOtpEnabled = env.ENABLE_EMAIL_OTP === 'true'
   if (production && env.PAYMENT_SANDBOX === 'true') {
     throw new Error('PAYMENT_SANDBOX không được bật trong production.')
   }
   const mongoUri = required(env, 'MONGODB_URI')
   const sessionSecret = required(env, 'SESSION_SECRET')
-  const appOriginValue = required(env, 'APP_ORIGIN')
+  // Render cấp URL sau khi tạo service; vẫn ưu tiên APP_ORIGIN cho tên miền riêng.
+  const appOriginValue = env.APP_ORIGIN?.trim() || (production ? env.RENDER_EXTERNAL_URL?.trim() : '')
+  if (!appOriginValue) throw new Error('Thiếu biến môi trường bắt buộc: APP_ORIGIN')
 
   if (sessionSecret.length < 32) {
     throw new Error('SESSION_SECRET phải có ít nhất 32 ký tự.')
@@ -110,7 +115,8 @@ export function readConfig(env = process.env) {
     vietQR: readVietQR(env),
     payos: readPayos(env),
     paymentSandbox: !production && env.PAYMENT_SANDBOX === 'true',
-    gmail: readGmail(env),
+    emailOtpEnabled,
+    gmail: emailOtpEnabled ? readGmail(env) : null,
     supportPhone: /^\+?\d{8,15}$/.test(env.SUPPORT_PHONE?.trim()) ? env.SUPPORT_PHONE.trim() : '',
   }
 }

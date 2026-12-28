@@ -41,3 +41,24 @@ test('cấu hình Mongo pool có mặc định an toàn và nhận override hợ
     /Giá trị cấu hình số không hợp lệ/,
   )
 })
+
+test('OTP is disabled by default even in production and SMTP config is only read when explicitly enabled', () => {
+  const base = { NODE_ENV: 'production', MONGODB_URI: 'mongodb://fixture.invalid/educonect',
+    SESSION_SECRET: 'fixture-secret-longer-than-thirty-two-characters', APP_ORIGIN: 'https://educonect.example' }
+  assert.equal(readConfig(base).emailOtpEnabled, false)
+  assert.equal(readConfig({ ...base, GMAIL_USER: 'invalid', GMAIL_APP_PASSWORD: 'invalid' }).gmail, null)
+  const enabled = readConfig({ ...base, ENABLE_EMAIL_OTP: 'true', GMAIL_USER: 'sender@gmail.com', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' })
+  assert.equal(enabled.emailOtpEnabled, true)
+  assert.equal(enabled.gmail.user, 'sender@gmail.com')
+})
+
+test('production on Render uses its public URL and still prefers an explicit APP_ORIGIN', () => {
+  const base = { NODE_ENV: 'production', MONGODB_URI: 'mongodb://fixture.invalid/educonect',
+    SESSION_SECRET: 'fixture-secret-longer-than-thirty-two-characters', RENDER_EXTERNAL_URL: 'https://educonect-fixture.onrender.com' }
+  assert.equal(readConfig(base).appOrigin, base.RENDER_EXTERNAL_URL)
+  assert.equal(readConfig({ ...base, APP_ORIGIN: 'https://educonect.example' }).appOrigin, 'https://educonect.example')
+  assert.throws(() => readConfig({ ...base, RENDER_EXTERNAL_URL: 'http://fixture.example' }), /HTTPS/)
+  assert.throws(() => readConfig({ ...base, RENDER_EXTERNAL_URL: 'https://fixture.example/path' }), /origin/)
+  assert.throws(() => readConfig({ ...base, NODE_ENV: 'development' }), /APP_ORIGIN/)
+  assert.throws(() => readConfig({ ...base, RENDER_EXTERNAL_URL: '' }), /APP_ORIGIN/)
+})
