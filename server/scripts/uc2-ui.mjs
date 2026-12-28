@@ -36,7 +36,7 @@ try {
   const req = (user, body, id) => ({ authUser: { id: user.id }, activeRole: user.role, body, params: { id } })
 
   async function account(role) {
-    return User.create({ name: role === 'parent' ? 'Phụ huynh kiểm thử' : 'Gia sư kiểm thử', role,
+    return User.create({ emailVerifiedAt: new Date(), name: role === 'parent' ? 'Phụ huynh kiểm thử' : 'Gia sư kiểm thử', role,
       emailNormalized: randomUUID() + '@example.test', passwordHash,
       profile: { location: 'Quận 3', offers: [{ subject: 'Toán', level: '10', fee: 300000, minutes: 90 }] } })
   }

@@ -65,14 +65,14 @@ after(async () => {
 })
 
 test('UC10.7-10.8 Admin /api/admin/report-policies: quyền, mẫu chuẩn, khóa editVersion, bất biến khi công bố, sao chép & ngừng áp dụng', async () => {
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Không Quyền Policies',
     emailNormalized: 'no-policies@example.test',
     passwordHash,
     role: 'admin',
     adminPermissions: ['posts'],
   })
-  const policiesAdmin = await User.create({
+  const policiesAdmin = await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Cấu Hình Tố Cáo',
     emailNormalized: 'policies-admin@example.test',
     passwordHash,

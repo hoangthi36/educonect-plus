@@ -37,7 +37,7 @@ before(async () => {
     loginRateLimitMax: 100, registerRateLimitMax: 100, sessionCookieName: 'educonect.sid' }
   app = createApp({ config, serveClient: false })
   const passwordHash = await hashPassword(password)
-  const make = (name, role, extra = {}) => User.create({ name, role, emailNormalized: name + '@example.test', passwordHash, ...extra })
+  const make = (name, role, extra = {}) => User.create({ emailVerifiedAt: new Date(), name, role, emailNormalized: name + '@example.test', passwordHash, ...extra })
   admin = await make('admin', 'admin', { adminPermissions: ['cases', 'policies'] })
   otherAdmin = await make('reviewer', 'admin', { adminPermissions: ['cases'] })
   disabled = await make('disabled', 'admin', { accountStatus: 'disabled' })

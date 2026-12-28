@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { apiRequest } from '../../features/auth/api.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
 import { formatVnd } from '../../utils/tutorFormat.js'
+import TokenPricingPanel from './TokenPricingPanel.jsx'
 
 const TABS = [
   { key: 'payments', label: 'Đơn mua Token' },
@@ -15,6 +16,9 @@ const PAYMENT_STATUS_LABELS = Object.freeze({
   reconciling: 'Chờ đối soát',
   review: 'Cần kiểm tra',
   paid: 'Đã ghi có',
+  cancelled: 'Đã hủy',
+  expired: 'Đã hết hạn',
+  failed: 'Thanh toán thất bại',
 })
 
 const LEDGER_TYPE_LABELS = Object.freeze({
@@ -208,6 +212,7 @@ function AdminTokensPage() {
 
   return (
     <div className="admin-stack">
+      <TokenPricingPanel />
       {review && <PaymentReview order={review} onClose={() => setReview(null)} onSaved={({ code, status }) => {
         setNotice('Đơn ' + code + (status === 'paid' ? ' đã ghi có 2 Token.' : ' cần kiểm tra. Chưa cộng Token.'))
         setReview(null)
@@ -346,7 +351,10 @@ function AdminTokensPage() {
                 <tbody>
                   {state.items.map((item) => (
                     <tr key={item.id}>
-                      <td data-label="Mã đơn"><code>{item.id}</code>{item.sandbox && <div className="admin-badge">Sandbox · Giả lập</div>}</td>
+                      <td data-label="Mã đơn"><code>{item.id}</code>{item.sandbox && <div className="admin-badge">Sandbox · Giả lập</div>}
+                        {item.provider === 'payos' && <div className="admin-badge">PayOS</div>}
+                        {item.provider === 'free' && <div className="admin-badge">Miễn phí · 0đ</div>}
+                      </td>
                       <td data-label="Gia sư">
                         <strong>{item.tutorName || item.tutorId}</strong>
                         <div><code>{item.tutorId}</code></div>
@@ -360,7 +368,7 @@ function AdminTokensPage() {
                         <span className={`admin-badge admin-badge--${item.status === 'paid' ? 'published' : item.status === 'review' ? 'rejected' : 'pending'}`}>
                           {PAYMENT_STATUS_LABELS[item.status] || item.status}
                         </span>
-                        {!item.sandbox && ['pending', 'reconciling', 'review'].includes(item.status) && (
+                        {!item.sandbox && !['payos', 'free'].includes(item.provider) && ['pending', 'reconciling', 'review'].includes(item.status) && (
                           <div className="payment-review-action"><button type="button" className="button button--outline button--small"
                             onClick={() => { setNotice(''); setReview(item) }}>Đối soát</button></div>
                         )}

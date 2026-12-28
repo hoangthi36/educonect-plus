@@ -30,6 +30,9 @@ export async function authenticate(req) {
   if (user.accountStatus !== 'active') {
     throw new HttpError(403, 'ACCOUNT_DISABLED', 'Tài khoản đang bị vô hiệu hóa.')
   }
+  if (user.registrationPending) {
+    throw new HttpError(401, 'REGISTRATION_INCOMPLETE', 'Hãy hoàn tất xác thực email ở bước đăng ký để tiếp tục.')
+  }
 
   req.activeRole = req.session.activeRole ?? user.role
   if (!activeRolesOf(user).includes(req.activeRole)) {

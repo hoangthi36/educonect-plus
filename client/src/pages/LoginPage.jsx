@@ -20,6 +20,7 @@ function LoginPage({admin=false}) {
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [registrationIncomplete, setRegistrationIncomplete] = useState(false)
 
   if (auth.status === 'authenticated') {
     const next = safeNextPath(searchParams.get('next'), landing(auth.user.role))
@@ -32,10 +33,12 @@ function LoginPage({admin=false}) {
     event.preventDefault()
     setSubmitting(true)
     setError('')
+    setRegistrationIncomplete(false)
     try {
       await auth.login(form)
     } catch (requestError) {
       setError(requestError.message)
+      setRegistrationIncomplete(requestError.code === 'REGISTRATION_INCOMPLETE')
     } finally {
       setSubmitting(false)
     }
@@ -53,6 +56,7 @@ function LoginPage({admin=false}) {
           <h2>Chào mừng bạn trở lại</h2>
           {location.state?.registered && <div className="form-message form-message--success">Đăng ký thành công. Hãy đăng nhập.</div>}
           {error && <div className="form-message form-message--error" role="alert">{error}</div>}
+          {registrationIncomplete && <Link to="/register" className="text-link">Hoàn tất đăng ký</Link>}
           <label className="form-field">
             <span>Email</span>
             <input name="email" type="email" autoComplete="email" required maxLength="254" value={form.email} onChange={update} />

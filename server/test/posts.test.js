@@ -67,7 +67,7 @@ after(async () => {
 
 test('UC7 xóa bản nháp: chỉ chủ bài, đúng phiên bản và không xóa bài công khai', async()=>{
   const email='draft-delete@example.test',otherEmail='other-draft-delete@example.test'
-  for(const emailNormalized of [email,otherEmail])await User.create({name:'Phụ huynh kiểm thử',emailNormalized,passwordHash,role:'parent',profile:{location:'Hà Nội'}})
+  for(const emailNormalized of [email,otherEmail])await User.create({ emailVerifiedAt: new Date(),name:'Phụ huynh kiểm thử',emailNormalized,passwordHash,role:'parent',profile:{location:'Hà Nội'}})
   const owner=await loginAgent(email),other=await loginAgent(otherEmail)
   const input={title:'Tìm gia sư môn Toán',content:'Cần ôn tập kiến thức môn Toán',subject:'Toán',level:'Lớp 9',location:'Hà Nội',fee:150000,saveAsDraft:true}
   const draft=(await owner.post('/',input).expect(201)).body.post
@@ -123,28 +123,28 @@ test('UC10.4 ranking bài đăng: công thức F = 0.6*P + 0.4*L, giới hạn 1
 })
 
 test('UC7 /api/posts: đăng/sửa/đóng bài, C=79 vs C=80, chặn hasContact, UC8 gia sư, xếp hạng F, kết nối UC2 và phân trang', async () => {
-  const parent1 = await User.create({
+  const parent1 = await User.create({ emailVerifiedAt: new Date(),
     name: 'Phụ huynh Trần Mai',
     emailNormalized: 'parent1-uc7@example.test',
     passwordHash,
     role: 'parent',
     profile: { location: 'Hà Nội' },
   })
-  const parent2 = await User.create({
+  const parent2 = await User.create({ emailVerifiedAt: new Date(),
     name: 'Phụ huynh Lê Bảo',
     emailNormalized: 'parent2-uc7@example.test',
     passwordHash,
     role: 'parent',
     profile: { location: 'TP.HCM' },
   })
-  const unverifiedTutor = await User.create({
+  const unverifiedTutor = await User.create({ emailVerifiedAt: new Date(),
     name: 'Gia sư Chưa Duyệt',
     emailNormalized: 'tutor-unverified-uc7@example.test',
     passwordHash,
     role: 'tutor',
     profile: { location: 'Hà Nội' },
   })
-  const verifiedTutor = await User.create({
+  const verifiedTutor = await User.create({ emailVerifiedAt: new Date(),
     name: 'Gia sư Phạm Đức',
     emailNormalized: 'tutor-verified-uc7@example.test',
     passwordHash,

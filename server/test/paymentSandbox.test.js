@@ -28,7 +28,7 @@ after(async () => { await disconnectDatabase(); await repl?.stop() })
 
 async function actor(role, { application = app, verified = true, permissions = [] } = {}) {
   const email = randomUUID() + '@example.test'
-  const user = await User.create({ role, name: 'Sandbox QA', emailNormalized: email, passwordHash: hash,
+  const user = await User.create({ emailVerifiedAt: new Date(), role, name: 'Sandbox QA', emailNormalized: email, passwordHash: hash,
     adminPermissions: permissions, profile: { location: 'QA', offers: [{ subject: 'Toán', level: '9', fee: 200000, minutes: 90 }] } })
   if (role === 'tutor' && verified) await collection('verification').insertOne({ _id: user.id, status: 'verified' })
   const agent = request.agent(application)

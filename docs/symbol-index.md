@@ -1,5 +1,21 @@
 # Hợp đồng mục tiêu 18/12/2026
 
+## UC1 · OTP Gmail · 28/12/2026
+
+| Điểm định nghĩa / caller | Hợp đồng |
+|---|---|
+| `config/env.js`: `readGmail`, `readConfig`; `app.js`: `createApp` | `GMAIL_USER` + `GMAIL_APP_PASSWORD` → `config.gmail`; thiếu cả hai là null, thiếu một/sai định dạng gây lỗi cấu hình không in giá trị. `createApp` nối adapter Gmail cho Node/Vercel, vẫn cho inject `deliverOtp`/`deliverReset` trong test. |
+| `services/gmail.js`: `createGmailDelivery` | Nodemailer SMTP Gmail TLS 465, `deliverOtp(email,code)`, `deliverReset(email,link)`, `verify()`. Không chấp nhận kết quả gửi bị reject. |
+| `services/emailVerification.js`: `createEmailVerification`, `validateChallengeId` | Chỉ nhận tài khoản registrationPending=true. `issue`, `resend`, `verify` cập nhật `User.emailVerification` nguyên tử; OTP 6 số, HMAC, 10 phút, 5 lần thử, resend 60s; tiêu thụ mã ghi `emailVerifiedAt`, pending=false và xóa challenge. |
+| `routes/authRoutes.js`: `POST /api/auth/register` | `{name,email,password,role}` → 202 `{verificationRequired,challengeId,email,expiresAt,resendAt}`. Không tạo phiên/user response trước xác thực. 400 validation, 409 email trùng, 429 giới hạn, 503 thiếu Gmail/lỗi gửi. Retry pending phải đúng mật khẩu cũ, không ghi đè thông tin. |
+| `routes/authRoutes.js`: `POST /api/auth/login` | Email/mật khẩu hợp lệ → 200 user và rotate session, không gửi OTP kể cả tài khoản cũ thiếu emailVerifiedAt. Đăng ký mới đang dở → 403 REGISTRATION_INCOMPLETE, không trả challenge. |
+| `routes/authRoutes.js`: `POST /api/auth/verify-email`, `/resend-verification` | `{challengeId,code}` → 200 `{verified:true}` / `{challengeId}` → 202 challenge mới. CSRF/Origin/rate limit IP; 400 INVALID_OTP/VALIDATION_ERROR, 429 OTP_COOLDOWN/RATE_LIMITED, 503 MAIL_UNAVAILABLE/MAIL_SEND_FAILED. Xác thực thành công chưa tạo session. |
+| `routes/authRoutes.js`: `POST /api/auth/reset`; `middleware/auth.js`: `authenticate` | Reset từ liên kết thư cũng ghi emailVerifiedAt, pending=false, xóa OTP, tăng sessionVersion. Phiên registrationPending=true → 401 REGISTRATION_INCOMPLETE. User.registrationPending mặc định false cho tài khoản cũ. `safeUser.toSafeUser` chỉ thêm boolean emailVerified. |
+| `features/auth/EmailVerification.jsx`; `AuthContext.login`; `RegisterPage`/`LoginPage` | Chỉ RegisterPage nhận challenge, nhập OTP/gửi lại, lỗi và cooldown; xác thực xong về login. LoginPage chỉ đăng nhập email/mật khẩu, có link Hoàn tất đăng ký khi server trả REGISTRATION_INCOMPLETE; không render OTP. |
+| `scripts/verifyGmail.mjs`, `scripts/authUi.mjs` | `npm run mail:verify` kiểm tra SMTP không gửi thư; `npm run test:ui:auth` kiểm thử desktop/mobile với DB và delivery adapter cô lập. |
+
+[Biên bản](sessions/2026-12-28-uc1-gmail-otp.md).
+
 > C?p nh?t 27/12/2026: `/admin/*` ch? d?ng `ConsoleLayout` + `AdminSectionPage`; ?? g? `client/src/layouts/AdminLayout.jsx`. `/admin/console/*` l? chuy?n h??ng t??ng th?ch gi? query/hash. C?c m?c nh?c `AdminLayout` b?n d??i l? ghi ch? l?ch s? tr??c khi b? giao di?n v?n h?nh.
 
 ## UC7 UI/UX · 27/12/2026

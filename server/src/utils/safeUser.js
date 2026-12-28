@@ -22,6 +22,7 @@ export function toSafeUser(user, role = user.role) {
   const profile = profileOf(user, role)
   return {
     id: user.id, name: user.name, email: user.emailNormalized,
+    emailVerified: Boolean(user.emailVerifiedAt),
     role, roles: activeRolesOf(user), accountStatus: user.accountStatus,
     permissions: role === 'admin' ? user.adminPermissions : [],
     tutorLocked: role === 'tutor' && user.tutorIncidents.length >= 4,

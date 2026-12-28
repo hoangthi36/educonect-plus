@@ -65,28 +65,28 @@ after(async () => {
 })
 
 test('UC7 Admin /api/admin/posts: kiểm tra quyền, tác giả, lọc liên hệ, sửa giữ firstPublishedAt, xóa mềm & khôi phục', async () => {
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Không Quyền Posts',
     emailNormalized: 'no-posts@example.test',
     passwordHash,
     role: 'admin',
     adminPermissions: ['accounts'],
   })
-  const postsAdmin = await User.create({
+  const postsAdmin = await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Bài Đăng',
     emailNormalized: 'posts-admin@example.test',
     passwordHash,
     role: 'admin',
     adminPermissions: ['posts'],
   })
-  const parent = await User.create({
+  const parent = await User.create({ emailVerifiedAt: new Date(),
     name: 'Phụ huynh Đỗ Lan',
     emailNormalized: 'parent-post@example.test',
     passwordHash,
     role: 'parent',
     profile: { location: 'Đà Nẵng' },
   })
-  const tutor = await User.create({
+  const tutor = await User.create({ emailVerifiedAt: new Date(),
     name: 'Gia sư Trần Minh',
     emailNormalized: 'tutor-post@example.test',
     passwordHash,

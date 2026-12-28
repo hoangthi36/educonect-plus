@@ -1,5 +1,9 @@
 # UC8 · Phân quyền và xác minh
 
+## 28/12/2026 · Xác thực email Client
+
+OTP chỉ thuộc đăng ký lần đầu. `authenticate` từ chối phiên có `registrationPending=true` với `401 REGISTRATION_INCOMPLETE`; Socket.IO dùng cùng guard. Login không gửi hoặc trả challenge OTP; tài khoản cũ giữ đăng nhập bằng email/mật khẩu. Đăng ký mới gán pending=true, xác thực hoặc khôi phục thành công đặt false; giá trị mặc định false giữ tương thích dữ liệu cũ. Không suy diễn mốc emailVerifiedAt cho tài khoản cũ. OTP lưu HMAC cùng challenge ngẫu nhiên, không xuất qua safeUser hoặc log; hạn 10 phút, 5 lần thử, resend 60 giây được kiểm tra nguyên tử trên MongoDB. CSRF/Origin và rate limit IP áp dụng cho đăng ký/xác thực/gửi lại. Logger che App Password Gmail; lỗi SMTP trả thông báo chung. [Vận hành và kiểm chứng](accounts.md#28122026--email-thật-và-otp-qua-gmail).
+
 ## 27/12/2026 · Log vận hành backend
 
 `createApp` gắn log request trước JSON parser và middleware phiên để thấy cả JSON sai, request bị chặn và lỗi session store. Mỗi request có `X-Request-Id` do server tạo, dùng chung trong log bắt đầu/kết thúc và stack trace lỗi máy chủ. Response lỗi giữ nguyên nội dung an toàn, chỉ terminal nhận stack. Log HTTP bỏ query, body và headers; log Socket.IO không ghi payload chat hoặc session ID. Logger che MongoDB URI, mật khẩu URL HTTP và session secret cấu hình. Không đổi quyền, CSRF, schema hoặc dữ liệu nghiệp vụ. [Phiên kiểm chứng](../sessions/2026-12-27-backend-log.md).

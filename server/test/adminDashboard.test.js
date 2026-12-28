@@ -52,7 +52,7 @@ before(async () => {
     serveClient: false,
   })
 
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Phụ huynh Hai Vai Trò',
     emailNormalized: 'dual@example.test',
     passwordHash,
@@ -64,7 +64,7 @@ before(async () => {
     },
   })
 
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Gia sư Bị Khóa Tài Khoản',
     emailNormalized: 'disabled-tutor@example.test',
     passwordHash,
@@ -73,7 +73,7 @@ before(async () => {
     profile: { location: 'Hà Nội' },
   })
 
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Gia sư Bị Khóa 4 Vụ',
     emailNormalized: 'locked-tutor@example.test',
     passwordHash,
@@ -83,7 +83,7 @@ before(async () => {
     profile: { location: 'Đà Nẵng' },
   })
 
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Không Token',
     emailNormalized: 'admin-basic@example.test',
     passwordHash,
@@ -91,7 +91,7 @@ before(async () => {
     adminPermissions: ['accounts', 'verification'],
   })
 
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Tài Chính',
     emailNormalized: 'admin-finance@example.test',
     passwordHash,

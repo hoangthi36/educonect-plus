@@ -20,7 +20,7 @@ try {
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  const origin='http://127.0.0.1:'+server.address().port
  const password=randomUUID(),email=randomUUID()+'@example.test'
- await User.create({name:'Phụ huynh kiểm thử',role:'parent',emailNormalized:email,passwordHash:await hashPassword(password),profile:{location:'Hà Nội'}})
+ await User.create({ emailVerifiedAt: new Date(),name:'Phụ huynh kiểm thử',role:'parent',emailNormalized:email,passwordHash:await hashPassword(password),profile:{location:'Hà Nội'}})
  server.on('request',createApp({config:{nodeEnv:'test',appOrigin:origin,sessionSecret:randomUUID(),sessionTtlHours:1,sessionCookieName:'post.sid',loginRateLimitMax:50,registerRateLimitMax:50},serveClient:true}))
  browser=await chromium.launch({channel:'chrome',headless:true})
  const page=await browser.newPage()

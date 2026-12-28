@@ -1400,6 +1400,10 @@
   color: var(--color-navy, #132852);
 }
 
+.email-verification__address {
+  overflow-wrap: anywhere;
+}
+
 .form-field input:not([type="checkbox"], [type="radio"]),
 .form-field select,
 .form-field textarea {

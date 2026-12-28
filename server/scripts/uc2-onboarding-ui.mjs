@@ -36,7 +36,7 @@ try {
   const image = await sharp({ create: { width: 240, height: 320, channels: 3, background: '#dcebe8' } }).png().toBuffer()
   const document = await PDFDocument.create(); document.addPage(); const pdf = Buffer.from(await document.save())
   async function account(role, width) {
-    return User.create({ role, name: `Kiểm thử ${role} ${width}`, emailNormalized: randomUUID() + '@example.test', passwordHash,
+    return User.create({ emailVerifiedAt: new Date(), role, name: `Kiểm thử ${role} ${width}`, emailNormalized: randomUUID() + '@example.test', passwordHash,
       adminPermissions: role === 'admin' ? ['verification'] : [], profile: role === 'parent' ? { location: 'Quận 3' } : {} })
   }
   async function open(user, width) {

@@ -32,11 +32,13 @@ import { sandboxReceiver } from './services/payments.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { createLogger } from './utils/logger.js'
 import { requestLogger } from './middleware/requestLogger.js'
+import { createPayosClient, receivePayosWebhook } from './services/payos.js'
+import { createGmailDelivery } from './services/gmail.js'
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url))
 const defaultClientDirectory = path.resolve(currentDirectory, '../../client/dist')
 
-export function createApp({ config, deliverReset, sessionStore, postOcrAdapter = null, serveClient = config.production, clientDirectory = defaultClientDirectory, logger = createLogger({ enabled: config.nodeEnv !== 'test', secrets: [config.mongoUri, config.sessionSecret] }) }) {
+export function createApp({ config, deliverReset, deliverOtp, sessionStore, postOcrAdapter = null, payosClient = createPayosClient(config.payos), serveClient = config.production, clientDirectory = defaultClientDirectory, logger = createLogger({ enabled: config.nodeEnv !== 'test', secrets: [config.mongoUri, config.sessionSecret, config.gmail?.appPassword, ...Object.values(config.payos ?? {})] }) }) {
   const app = express()
   app.locals.logger = logger
   app.use(requestLogger(logger))
@@ -78,6 +80,11 @@ export function createApp({ config, deliverReset, sessionStore, postOcrAdapter =
     res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready' })
   })
 
+  app.post('/api/payments/payos/webhook', asyncHandler(async (req, res) => {
+    await receivePayosWebhook(req.body, payosClient)
+    res.json({ received: true })
+  }))
+
   app.locals.sessionMiddleware = session({
     name: config.sessionCookieName,
     secret: config.sessionSecret,
@@ -96,7 +103,11 @@ export function createApp({ config, deliverReset, sessionStore, postOcrAdapter =
   app.use(app.locals.sessionMiddleware)
 
   const mutationProtection = createMutationProtection(config.appOrigin)
-  app.use('/api/auth', createAuthRouter({ config, mutationProtection, deliverReset }))
+  const gmail = createGmailDelivery(config.gmail)
+  app.use('/api/auth', createAuthRouter({ config, mutationProtection,
+    deliverReset: deliverReset ?? gmail?.deliverReset,
+    deliverOtp: deliverOtp ?? gmail?.deliverOtp,
+  }))
   mountDiscovery(app, mutationProtection)
   app.use('/api/me/profile', createProfileRouter({ mutationProtection }))
   const supportClient = [requireAuth, requireRole('parent', 'tutor')]
@@ -126,7 +137,8 @@ export function createApp({ config, deliverReset, sessionStore, postOcrAdapter =
   }))
   app.use('/api/verification', verificationRouter(mutationProtection))
   const paymentSandbox = config.paymentSandbox === true && !config.production && config.nodeEnv !== 'production'
-  app.use('/api/tokens', tokenRouter(mutationProtection, paymentSandbox ? sandboxReceiver : config.vietQR, paymentSandbox))
+  app.use('/api/tokens', tokenRouter(mutationProtection, paymentSandbox ? sandboxReceiver : config.vietQR,
+    !payosClient && paymentSandbox, { payos: payosClient, appOrigin: config.appOrigin }))
   app.use('/api/notifications', notificationsRouter(mutationProtection))
   app.use('/api/connections', connectionsRouter(mutationProtection))
   app.use('/api/teaching', teachingRouter(mutationProtection))
@@ -134,7 +146,7 @@ export function createApp({ config, deliverReset, sessionStore, postOcrAdapter =
   app.use('/api/reports', reportsRouter(mutationProtection))
   app.use('/api/tutors', tutorsRouter())
   app.use('/api/posts', postsRouter(mutationProtection, { postOcrAdapter }))
-  app.use('/api/admin', createAdminRouter(mutationProtection, { postOcrAdapter }))
+  app.use('/api/admin', createAdminRouter(mutationProtection, { postOcrAdapter, payosConfigured: Boolean(payosClient) }))
   app.use('/api', moderationRouter(mutationProtection))
   app.use('/api', directoryRouter(mutationProtection))
   app.use('/api', notFoundApi)

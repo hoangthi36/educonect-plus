@@ -32,10 +32,10 @@ try {
   server.on('request', app)
   realtime = await attachRealtime(server, app, config)
   const password = randomUUID(), passwordHash = await hashPassword(password)
-  const parent = await User.create({ name: 'Phụ huynh kiểm thử UC10', role: 'parent', emailNormalized: 'parent-uc10@example.test', passwordHash, profile: { location: 'Hà Nội' } })
-  const tutor = await User.create({ name: 'Gia sư kiểm thử Nguyễn An', role: 'tutor', emailNormalized: 'tutor-uc10@example.test', passwordHash,
+  const parent = await User.create({ emailVerifiedAt: new Date(), name: 'Phụ huynh kiểm thử UC10', role: 'parent', emailNormalized: 'parent-uc10@example.test', passwordHash, profile: { location: 'Hà Nội' } })
+  const tutor = await User.create({ emailVerifiedAt: new Date(), name: 'Gia sư kiểm thử Nguyễn An', role: 'tutor', emailNormalized: 'tutor-uc10@example.test', passwordHash,
     profile: { location: 'Hà Nội', headline: 'Gia sư kiểm thử trong cơ sở dữ liệu cô lập', offers: [{ subject: 'Toán', level: 'Lớp 9', fee: 150000, minutes: 90, availability: 'Thứ hai' }] } })
-  const admin = await User.create({ name: 'Quản trị kiểm thử UC10', role: 'admin', emailNormalized: 'admin-uc10@example.test', passwordHash,
+  const admin = await User.create({ emailVerifiedAt: new Date(), name: 'Quản trị kiểm thử UC10', role: 'admin', emailNormalized: 'admin-uc10@example.test', passwordHash,
     adminPermissions: ['cases', 'policies', 'accounts', 'ranking', 'support', 'dashboard'] })
   await collection('verification').insertOne({ _id: tutor.id, status: 'verified', version: 1, documents: [] })
   await collection('reportPolicies').insertMany(['tutor', 'parent'].map(subjectRole => ({ _id: 'policy-ui-' + subjectRole,

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { QRPay } from 'vietnam-qr-pay'
 import QRCode from 'qrcode'
 import { afterCommit, collection, ensure, notify, requiredText, transaction } from './domain.js'
@@ -6,8 +6,9 @@ import User from '../models/User.js'
 import { tokenPurchaseEligibility } from './verification.js'
 import { recordAdminAudit } from './adminAudit.js'
 import { postTokens } from './tokens.js'
+import { readTokenPackage, tokenPackage } from './tokenPricing.js'
 
-export const tokenPackage = Object.freeze({ amount: 300000, quantity: 2, currency: 'VND' })
+export { tokenPackage } from './tokenPricing.js'
 export const sandboxReceiver = Object.freeze({
   bankBin: '970422', bankNumber: '0000000000', accountName: 'EDUCONECT SANDBOX', bankName: 'MB · Giả lập',
 })
@@ -20,7 +21,17 @@ export function transferPayload(order) {
 export async function tutorOrder(order, receiver, sandbox = false) {
   const { _id, amount, quantity, status, createdAt, updatedAt } = order
   const view = { _id, amount, quantity, status, createdAt, updatedAt,
-    sandbox: order.sandbox === true, canConfirmSandbox: sandbox && order.sandbox === true }
+    provider: order.provider ?? 'manual', sandbox: order.sandbox === true,
+    canConfirmSandbox: sandbox && order.sandbox === true }
+  if (status === 'pending' && order.provider === 'payos' && order.payos?.checkoutUrl)
+    view.checkoutUrl = order.payos.checkoutUrl
+  if (status === 'pending' && order.provider === 'payos' && order.payos?.qrCode) {
+    view.receiver = order.payos.receiver
+    view.description = order.payos.description
+    view.checkoutUrl = order.payos.checkoutUrl
+    view.qr = await QRCode.toDataURL(order.payos.qrCode, { width: 320, margin: 4 })
+    return view
+  }
   if (status === 'pending' && order.receiver && receiver &&
       order.receiver.bankBin === receiver.bankBin && order.receiver.bankNumber === receiver.bankNumber) {
     view.receiver = receiver
@@ -29,20 +40,32 @@ export async function tutorOrder(order, receiver, sandbox = false) {
   return view
 }
 
-export function createOrder(tutorId, requestId, receiver, { sandbox = false } = {}) {
+export function createOrder(tutorId, requestId, receiver, { sandbox = false, provider, checkout = false, pricingVersion } = {}) {
   requiredText(tutorId, 'tutorId', 64)
   requiredText(requestId, 'requestId', 100)
   const key = tutorId + ':' + requestId
   return transaction(async session => {
     const requests = collection('paymentRequests')
-    if (receiver) await tokenPurchaseEligibility(tutorId, session, { required: true })
+    if (receiver || provider || checkout) await tokenPurchaseEligibility(tutorId, session, { required: true })
     const prior = await requests.findOne({ _id: key }, { session })
     if (prior) return collection('payments').findOne({ _id: prior.code }, { session })
     const code = 'EC' + randomUUID().replaceAll('-', '').slice(0, 20).toUpperCase()
-    const order = { _id: code, tutorId, ...tokenPackage, sandbox, status: 'pending', createdAt: new Date() }
-    if (receiver) order.receiver = receiver
+    const pricing = await readTokenPackage(session)
+    ensure(pricingVersion === undefined || pricingVersion === pricing.version, 409, 'Giá Token vừa thay đổi. Hãy kiểm tra giá mới và mua lại.')
+    const free = pricing.amount === 0
+    ensure(!checkout || free || receiver || provider === 'payos', 503, 'Chưa cấu hình PayOS để nhận chuyển khoản.')
+    const order = { _id: code, tutorId, amount: pricing.amount, quantity: pricing.quantity,
+      currency: pricing.currency, unitPrice: pricing.unitPrice, pricingVersion: pricing.version, sandbox: !free && sandbox,
+      provider: free ? 'free' : provider ?? (sandbox ? 'sandbox' : 'manual'), status: 'pending', createdAt: new Date() }
+    if (receiver && !free && provider !== 'payos') order.receiver = receiver
+    if (order.provider === 'payos') {
+      order.payosOrderCode = randomInt(1, 281474976710655)
+      await collection('payosOrders').insertOne({ _id: order.payosOrderCode, code }, { session })
+    }
     await requests.insertOne({ _id: key, code }, { session })
     await collection('payments').insertOne(order, { session })
+    if (free) return reconcileInSession({ transferId: 'FREE/' + code, code, amount: 0,
+      currency: order.currency, confirmed: true }, null, session)
     afterCommit(session, 'payment:changed', { tutorId })
     return order
   })
@@ -53,6 +76,7 @@ export function reportTransfer(tutorId, code) {
     const order = await collection('payments').findOne({ _id: code, tutorId }, { session })
     ensure(order, 404, 'Không tìm thấy đơn của bạn.')
     ensure(!order.sandbox, 409, 'Đơn sandbox cần xác nhận bằng chức năng giả lập.')
+    ensure(!['payos', 'free'].includes(order.provider), 409, 'Đơn này được hệ thống tự động xác nhận.')
     if (order.status === 'reconciling') return order
     ensure(order.status === 'pending' && order.receiver)
     const updated = await collection('payments').findOneAndUpdate({ _id: code, tutorId, status: 'pending' },
@@ -83,7 +107,7 @@ export function confirmSandboxPayment(tutorId, code, { enabled = false } = {}) {
     const order = await collection('payments').findOne({ _id: code, tutorId }, { session })
     ensure(order, 404, 'Không tìm thấy đơn của bạn.')
     ensure(order.sandbox === true, 409, 'Chỉ được giả lập đơn tạo trong sandbox.')
-    ensure(order.amount === tokenPackage.amount && order.quantity === tokenPackage.quantity &&
+    ensure(Number.isSafeInteger(order.amount) && order.amount > 0 && order.quantity === tokenPackage.quantity &&
       order.currency === tokenPackage.currency, 409, 'Đơn không khớp gói Token.')
     await tokenPurchaseEligibility(tutorId, session, { required: true })
     ensure(['pending', 'reconciling', 'paid'].includes(order.status))
@@ -104,7 +128,8 @@ async function reconcileInSession({ transferId, code, amount, currency, confirme
     ensure(!order?.sandbox || sandboxActor === order.tutorId, 409, 'Đơn sandbox chỉ được xác nhận qua giả lập.')
     if (adminId) {
       ensure(order, 404, 'Không tìm thấy đơn.')
-      ensure(order.currency === tokenPackage.currency && order.amount === tokenPackage.amount &&
+      ensure(!['payos', 'free'].includes(order.provider), 409, 'Đơn này được hệ thống tự động xác nhận.')
+      ensure(order.currency === tokenPackage.currency && Number.isSafeInteger(order.amount) && order.amount > 0 &&
         order.quantity === tokenPackage.quantity, 409, 'Đơn không khớp gói Token.')
       ensure(['pending', 'reconciling', 'review'].includes(order.status) ||
         (prior?.status === 'paid' && order.transferId === transferId), 409, 'Đơn đã được xử lý.')

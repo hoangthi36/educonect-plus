@@ -39,8 +39,8 @@ describe('UC2 pre-confirmation service guards', () => {
   before(async () => {
     repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
     await connectDatabase(repl.getUri('uc2_guards'))
-    parent = await User.create({ name: 'Phụ huynh UC2', role: 'parent', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only' })
-    tutor = await User.create({ name: 'Gia sư UC2', role: 'tutor', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only',
+    parent = await User.create({ emailVerifiedAt: new Date(), name: 'Phụ huynh UC2', role: 'parent', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only' })
+    tutor = await User.create({ emailVerifiedAt: new Date(), name: 'Gia sư UC2', role: 'tutor', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only',
       profile: { location: 'Quận 3', offers: [{ subject: 'Toán', level: '10', fee: 300000, minutes: 90 }] } })
     await collection('verification').insertOne({ _id: tutor.id, status: 'verified' })
   })
@@ -50,7 +50,7 @@ describe('UC2 pre-confirmation service guards', () => {
     const _id = randomUUID()
     let tutorId = tutor.id
     if (otherTutor) {
-      const other = await User.create({ name: 'Gia sư khác', role: 'tutor', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only',
+      const other = await User.create({ emailVerifiedAt: new Date(), name: 'Gia sư khác', role: 'tutor', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only',
         profile: { location: 'Quận 3', offers: [{ subject: 'Toán', level: '10', fee: 300000, minutes: 90 }] } })
       tutorId = other.id
       await collection('verification').insertOne({ _id: tutorId, status: 'verified' })

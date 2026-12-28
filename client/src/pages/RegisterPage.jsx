@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { dashboardPathForRole, useAuth } from '../features/auth/AuthContext.jsx'
+import EmailVerification from '../features/auth/EmailVerification.jsx'
 
 function RegisterPage() {
   const auth = useAuth()
@@ -9,6 +10,7 @@ function RegisterPage() {
   const [error, setError] = useState('')
   const [fields, setFields] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const [challenge, setChallenge] = useState(null)
 
   if (auth.status === 'authenticated') {
     return <Navigate to={dashboardPathForRole(auth.user.role)} replace />
@@ -22,8 +24,7 @@ function RegisterPage() {
     setError('')
     setFields({})
     try {
-      await auth.register(form)
-      navigate(form.role==='tutor'?'/login?next=/tutor/dashboard':'/login', { replace: true, state: { registered: true } })
+      setChallenge(await auth.register(form))
     } catch (requestError) {
       setError(requestError.message)
       setFields(requestError.fields || {})
@@ -38,9 +39,12 @@ function RegisterPage() {
         <div className="auth-page__intro">
           <span className="eyebrow">Đăng ký thật</span>
           <h1>Tạo tài khoản Educonect+</h1>
-          <p>Đăng ký công khai chỉ dành cho phụ huynh và gia sư. Tài khoản quản trị không thể tạo từ biểu mẫu này.</p>
+          <p>Dùng email bạn có thể nhận thư để đăng ký và xác thực OTP. Đăng ký công khai dành cho phụ huynh và gia sư.</p>
         </div>
-        <form className="auth-card" onSubmit={submit}>
+        {challenge ? <EmailVerification challenge={challenge} onChallenge={setChallenge}
+          onBack={() => { setChallenge(null); setError('') }}
+          onVerified={() => navigate(form.role==='tutor'?'/login?next=/tutor/dashboard':'/login', { replace: true, state: { registered: true } })} />
+          : <form className="auth-card" onSubmit={submit}>
           <h2>Thông tin cơ bản</h2>
           {error && <div className="form-message form-message--error" role="alert">{error}</div>}
           <label className="form-field">
@@ -69,10 +73,10 @@ function RegisterPage() {
           </label>
           {form.role==='tutor' && <p>Bước 1 · Tạo tài khoản. Bước 2 · Đăng nhập để lưu ảnh chân dung, hai mặt CCCD và CV rồi gửi Admin xét duyệt.</p>}
           <button className="button button--primary" type="submit" disabled={submitting || auth.status === 'loading'}>
-            {submitting ? 'Đang tạo tài khoản…' : 'Đăng ký'}
+            {submitting ? 'Đang gửi mã OTP…' : 'Đăng ký'}
           </button>
           <p className="auth-card__footnote">Đã có tài khoản? <Link to="/login">Đăng nhập</Link>.</p>
-        </form>
+        </form>}
       </div>
     </section>
   )

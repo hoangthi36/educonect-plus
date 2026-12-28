@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { useResource } from '../features/auth/useResource.js'
 import '../styles/credits.css'
@@ -49,7 +49,8 @@ function Entries({ path }) {
 function Package() {
   const { mutate } = useAuth()
   const { data, error, reload } = useResource('/api/tokens/package')
-  const [code, setCode] = useState('')
+  const [searchParams] = useSearchParams()
+  const [code, setCode] = useState(() => searchParams.get('payment') || '')
   const [issue, setIssue] = useState('')
   const [busy, setBusy] = useState(false)
   const requestId = useRef(null)
@@ -62,11 +63,11 @@ function Package() {
     setIssue('')
     requestId.current ??= crypto.randomUUID()
     try {
-      const result = await mutate('/api/tokens/orders', { requestId: requestId.current })
+      const result = await mutate('/api/tokens/orders', { requestId: requestId.current, pricingVersion: data.version })
       setCode(result.code)
       requestId.current = null
       reload()
-    } catch (err) { setIssue(err.message); reload() }
+    } catch (err) { if (err.status === 409) requestId.current = null; setIssue(err.message); reload() }
     finally { lock.current = false; setBusy(false) }
   }
 
@@ -77,10 +78,12 @@ function Package() {
     <div className="credit-row">
       <div>
         <h2>Gói {data.quantity} Token – {data.amount.toLocaleString('vi-VN')}đ</h2>
-        {data.sandbox && <p role="status">Sandbox thanh toán · Dùng QR mẫu để kiểm thử, không chuyển tiền thật.</p>}
+        {data.provider === 'free' && <p role="status">Gói miễn phí · Token được cộng ngay khi nhận gói.</p>}
+        {data.provider === 'payos' && <p>Chuyển khoản qua PayOS. Token tự động được cộng khi giao dịch được xác nhận.</p>}
+        {data.sandbox && <p role="status">Sandbox cũ đang bật. Admin có thể đặt giá Token về 0đ để thử gói miễn phí.</p>}
         {data.missing?.length > 0 && <ul className="credit-requirements">{data.missing.map(item => <li key={item.code}>{item.label} <Link className="text-link" to={item.href}>Xem điều kiện</Link></li>)}</ul>}
         <button className="button button--primary credit-buy" onClick={buy} disabled={busy || !data.enabled || !data.eligible}>
-          {busy ? 'Đang tạo đơn…' : 'Mua gói Token'}
+          {busy ? 'Đang tạo đơn…' : data.amount === 0 ? 'Nhận gói miễn phí' : 'Mua gói Token'}
         </button>
       </div>
       <details className="credit-advanced"><summary>Nâng cao · Kiểm tra đơn</summary><form className="account-lookup" onSubmit={e => { e.preventDefault(); setCode(e.currentTarget.elements.code.value.trim()) }}>
@@ -96,35 +99,29 @@ function Package() {
 }
 
 function Order({ code }) {
-  const { mutate } = useAuth()
   const path = '/api/tokens/orders/' + encodeURIComponent(code)
   const { data, error, reload } = useResource(path)
-  const [busy, setBusy] = useState(false)
-  const [issue, setIssue] = useState('')
-  const [reported, setReported] = useState(false)
-  const lock = useRef(false)
-  const labels = { pending: 'Chờ thanh toán', reconciling: 'Chờ đối soát', review: 'Cần kiểm tra', paid: 'Đã ghi có' }
-
-  async function report() {
-    if (lock.current || reported) return
-    lock.current = true
-    setBusy(true)
-    setIssue('')
-    try {
-      await mutate(path + (data.order.canConfirmSandbox ? '/sandbox-confirm' : '/report'), {})
-      setReported(true)
-      reload()
-      window.dispatchEvent(new Event('edu:tokens-updated'))
-    } catch (err) { setIssue(err.message) }
-    finally { lock.current = false; setBusy(false) }
-  }
+  const notified = useRef(false)
+  const status = data?.order?.status
+  const labels = { pending: 'Chờ thanh toán', reconciling: 'Chờ đối soát', review: 'Cần kiểm tra', paid: 'Đã ghi có',
+    cancelled: 'Đã hủy', expired: 'Đã hết hạn', failed: 'Thanh toán thất bại' }
+  useEffect(() => {
+    if (!['pending', 'reconciling', 'review'].includes(status) || data?.order?.provider !== 'payos') return
+    const timer = setInterval(() => { if (!document.hidden) reload() }, 5000)
+    return () => clearInterval(timer)
+  }, [status, data?.order?.provider, reload])
+  useEffect(() => {
+    if (status !== 'paid' || notified.current) return
+    notified.current = true
+    window.dispatchEvent(new Event('edu:tokens-updated'))
+  }, [status])
 
   if (error) return <div className="credit-result" role="alert">{error}
     <button className="button button--outline button--small" onClick={reload}>Thử lại</button>
   </div>
   if (!data) return <p role="status">Đang tải đơn…</p>
   const { order } = data
-  const { receiver, status } = order
+  const { receiver } = order
   return <section className="credit-order">
     <div className="dashboard-card__heading">
       <h3>Đơn {code}</h3>
@@ -138,22 +135,23 @@ function Order({ code }) {
           <dt>Ngân hàng</dt><dd>{receiver.bankName}</dd>
           <dt>Tài khoản</dt><dd>{receiver.bankNumber} · {receiver.accountName}</dd>
           <dt>Số tiền</dt><dd>{order.amount.toLocaleString('vi-VN')} đồng</dd>
-          <dt>Nội dung</dt><dd>{code}</dd>
+          <dt>Nội dung</dt><dd>{order.description || code}</dd>
         </dl>
-        <p>{order.sandbox ? 'Bấm Đã thanh toán để xác nhận giao dịch thử, cộng Token và thông báo cho Admin.'
-          : 'Kiểm tra người nhận và giữ nguyên mã đơn. Admin sẽ đối chiếu sao kê trước khi cộng Token.'}</p>
-        {(!order.sandbox || order.canConfirmSandbox) && <button className="button button--outline" disabled={busy || reported} onClick={report}>
-          {busy ? 'Đang xử lý…' : reported ? 'Đã gửi xác nhận' : 'Đã thanh toán'}
-        </button>}
+        <p>{order.provider === 'payos' ? 'Quét QR bằng ứng dụng ngân hàng, giữ nguyên số tiền và nội dung. Hệ thống tự cập nhật sau khi PayOS xác nhận.'
+          : order.sandbox ? 'Đơn giả lập cũ. Để thử miễn phí, đặt giá Token về 0đ trong trang quản trị rồi tạo đơn mới.'
+            : 'Kiểm tra người nhận và giữ nguyên mã đơn. Admin sẽ đối chiếu sao kê trước khi cộng Token.'}</p>
       </div>
     </div>}
-    {status === 'pending' && !order.qr && <p>Đơn chưa có QR khả dụng. Liên hệ hỗ trợ trước khi chuyển tiền.</p>}
-    {status === 'reconciling' && <p>Đã nhận thông báo của bạn. Vui lòng chờ Admin kiểm tra, không chuyển thêm tiền.</p>}
+    {status === 'pending' && order.checkoutUrl && <a className="button button--primary" href={order.checkoutUrl}
+      target="_blank" rel="noopener noreferrer">Thanh toán qua PayOS</a>}
+    {status === 'pending' && !order.qr && !order.checkoutUrl && <p>Đơn chưa có QR khả dụng. Liên hệ hỗ trợ trước khi chuyển tiền.</p>}
+    {status === 'reconciling' && <p>Giao dịch đang được đối soát. Vui lòng chờ, không chuyển thêm tiền.</p>}
     {status === 'review' && <p>Giao dịch cần kiểm tra thêm. Vui lòng liên hệ hỗ trợ kèm mã đơn.</p>}
     {status === 'paid' && <p>Đã cộng {order.quantity} Token vào ví.</p>}
+    {status === 'paid' && order.provider === 'free' && <p>Gói miễn phí 0đ · Không phát sinh chuyển khoản ngân hàng.</p>}
+    {['cancelled', 'expired', 'failed'].includes(status) && <p>Đơn đã đóng, chưa cộng Token. Bạn có thể tạo đơn mới để tiếp tục.</p>}
     {status === 'paid' && <p>Quay lại Tin nhắn và đồng ý trao đổi để giữ 1 Token, mở chat theo điều kiện kết nối.</p>}
-    {order.sandbox && !order.canConfirmSandbox && status !== 'paid' && <p>Sandbox đang tắt. Bật lại ở môi trường phát triển để tiếp tục đơn thử.</p>}
-    {issue && <p role="alert">{issue}</p>}
+    {order.sandbox && !order.canConfirmSandbox && status !== 'paid' && <p>Đây là đơn sandbox cũ. Để tiếp tục kiểm thử, đặt giá Token về 0đ trong trang quản trị rồi tạo đơn mới.</p>}
   </section>
 }
 

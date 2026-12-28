@@ -5,7 +5,7 @@ import { DASHBOARD_TIMEZONE, monthStartUtc, shiftYearMonth } from './adminDashbo
 import { collection } from './domain.js'
 import { decodeCursor, encodeCursor, normalizeText } from './tutors.js'
 
-export const PAYMENT_STATUSES = new Set(['pending', 'reconciling', 'review', 'paid'])
+export const PAYMENT_STATUSES = new Set(['pending', 'reconciling', 'review', 'paid', 'cancelled', 'expired', 'failed'])
 export const LEDGER_TYPES = new Set(['purchase', 'hold', 'release', 'consume', 'refund'])
 
 const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/
@@ -160,6 +160,7 @@ export async function listAdminPayments(query = {}) {
       quantity: doc.quantity ?? 0,
       currency: doc.currency || 'VND',
       sandbox: doc.sandbox === true,
+      provider: doc.provider ?? 'manual',
       status: doc.status || 'pending',
       transferId,
       createdAt: doc.createdAt ?? null,
@@ -180,7 +181,7 @@ export async function listAdminPayments(query = {}) {
   }
 
   for (const item of baseMatched) {
-    if (item.status === 'paid' && item.currency === 'VND' && Number.isFinite(item.amount) && item.amount > 0) {
+    if (item.status === 'paid' && item.currency === 'VND' && Number.isFinite(item.amount) && item.amount >= 0) {
       summary.paidOrders += 1
       summary.paidAmountVnd += item.amount
     } else if (item.status === 'review') {
@@ -204,6 +205,7 @@ export async function listAdminPayments(query = {}) {
     quantity: item.quantity,
     currency: item.currency,
     sandbox: item.sandbox,
+    provider: item.provider,
     status: item.status,
     transferId: item.transferId || null,
     createdAt: item.createdAt,

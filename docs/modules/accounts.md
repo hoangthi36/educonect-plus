@@ -42,13 +42,13 @@ Thẻ chỉ cần R và N. Trang chi tiết dùng criteriaSummary với mẫu s�
 
 Đã tách hồ sơ theo phiên. User.role và profile gốc giữ nguyên. otherProfile chỉ dành cho Client còn lại. Hồ sơ cũ giữ giá đơn, bảng offers mới không tự suy diễn. Thêm hồ sơ cần khu vực, gia sư thêm dòng giá. Chặn tự cấp Admin, hai lệnh tạo cùng lúc chỉ một thành công.
 
-Còn mở — Chờ kênh gửi liên kết khôi phục, ảnh đại diện, dữ liệu xếp hạng UC10 và phê duyệt chính sách.
+Còn mở tại 18/12 — Chờ kênh gửi liên kết khôi phục, ảnh đại diện, dữ liệu xếp hạng UC10 và phê duyệt chính sách. Kênh Gmail được bổ sung ngày 28/12 bên dưới.
 
 ## 18/12/2026 · [Phiên UC1](../sessions/2026-12-18-uc1-khoi-phuc.md)
 
 Thêm luồng khôi phục có điều kiện, mã ngẫu nhiên dùng một lần, lưu digest và hạn 15 phút, thu hồi phiên cũ bằng sessionVersion. Dashboard ưu tiên bảng giá. UC2 sửa regex tránh chặn câu kế tiếp.
 
-Còn mở — Chưa có nhà cung cấp email, không gửi thư thật.
+Còn mở tại 18/12 — Chưa có nhà cung cấp email, không gửi thư thật. Đã có adapter Gmail từ 28/12; cần thông tin tài khoản gửi để kích hoạt.
 
 
 ## [18/12/2026 · Yêu cầu triển khai UI thật](../sessions/2026-12-18-ui-realtime.md)
@@ -94,3 +94,29 @@ assignedRolesOf giữ vai trò đã gán cho thao tác khôi phục. rolesOf và
 AuthProvider dùng duy nhất một BroadcastChannel edu-session cho mỗi tab. Đăng nhập, đăng xuất và chuyển vai trò cập nhật tab đang thao tác rồi thông báo các tab khác nạp lại phiên. Tab gửi không tự xóa phiên hay ngắt kết nối vừa tạo.
 
 Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
+
+## 28/12/2026 · Email thật và OTP qua Gmail
+
+Đã triển khai đăng ký → nhận OTP → xác thực email → đăng nhập. `/api/auth/register` trả `202` cùng `verificationRequired`, `challengeId`, `email`, `expiresAt`, `resendAt`; chưa trả user hoặc tạo phiên đăng nhập. Chỉ RegisterPage dùng EmailVerification với nhập mã, thời gian chờ, gửi lại, lỗi và quay lại. Tải lại trang có thể tiếp tục bằng đăng ký lại với email/mật khẩu ban đầu.
+
+Theo điều chỉnh UX của người dùng, `/login` chỉ nhận email/mật khẩu và không gửi/hiển thị OTP. Client cũ thiếu `emailVerifiedAt` vẫn đăng nhập được. Chỉ đăng ký mới gán `registrationPending=true`; trước khi hoàn tất OTP, login trả `403 REGISTRATION_INCOMPLETE` với liên kết về trang Đăng ký, phiên chưa hoàn tất cũng bị từ chối. OTP thành công đặt pending=false và ghi emailVerifiedAt; các lần đăng nhập sau không có OTP. Tài khoản có sẵn không được tự đánh dấu email đã xác thực. Email có thể thuộc các nhà cung cấp khác; Gmail là tài khoản gửi, không giới hạn miền người nhận.
+
+OTP 6 số ngẫu nhiên, hạn 10 phút, tối đa 5 lần nhập sai; resend có cooldown 60 giây. Chỉ lưu HMAC gắn với challengeId và SESSION_SECRET, không lưu OTP rõ hoặc ghi mã vào log/API. MongoDB cập nhật nguyên tử bảo đảm gửi lại đồng thời chỉ cấp một challenge và mã đúng chỉ dùng một lần. Gửi lại vô hiệu challenge cũ. Rate limit 30 yêu cầu/15 phút/IP dùng cho đăng ký, xác thực và gửi lại; đăng nhập giữ giới hạn cũ theo IP+email. Giới hạn IP nằm trong bộ nhớ từng instance; hạn/lượt thử/cooldown theo tài khoản nằm trong MongoDB.
+
+Khi SMTP lỗi, trả `503 MAIL_SEND_FAILED`, mã vừa cấp bị hủy; tài khoản vẫn đang đăng ký dở. Có thể đăng ký lại bằng mật khẩu ban đầu để nhận mã. Đăng ký trùng không thể thay mật khẩu/hồ sơ cũ. Không cấu hình Gmail trả `503 MAIL_UNAVAILABLE` trước khi tạo tài khoản mới. Liên kết khôi phục gửi qua Gmail vẫn dùng một lần/hạn 15 phút và tăng sessionVersion; đặt lại mật khẩu cũng ghi `emailVerifiedAt`, đặt pending=false và hủy OTP đang chờ.
+
+### Kích hoạt Gmail
+
+1. Dùng tài khoản Gmail gửi thư, bật Xác minh 2 bước trong phần Bảo mật của Google.
+2. Mở [Mật khẩu ứng dụng](https://myaccount.google.com/apppasswords), đặt tên `Educonect`, tạo và sao chép mật khẩu ứng dụng 16 ký tự. Xem [hướng dẫn chính thức Google](https://support.google.com/accounts/answer/185833?hl=vi). Nếu không có mục này, kiểm tra chính sách tài khoản tổ chức, Bảo vệ nâng cao hoặc cấu hình chỉ dùng khóa bảo mật.
+3. Điền `GMAIL_USER` và `GMAIL_APP_PASSWORD` trong `.env` ở root, theo `.env.example`. Có thể dán App Password có khoảng trắng; server tự bỏ khoảng trắng. Dùng App Password, không dùng mật khẩu đăng nhập Gmail. Không đưa biến này vào `VITE_*` hoặc commit giá trị thật.
+4. Chạy `npm run mail:verify` để kiểm tra kết nối TLS/xác thực SMTP; lệnh này không gửi thư và không cần kết nối DB. Sau đó khởi động lại `npm run dev`, đăng ký bằng email thật và kiểm tra hộp thư/Thư rác để nhập OTP.
+5. Trên Vercel hoặc dịch vụ Node: thêm hai biến vào môi trường triển khai rồi redeploy/restart. Cần kết nối outbound tới `smtp.gmail.com:465`. Gmail có giới hạn và có thể từ chối đăng nhập/gửi thư theo chính sách Google; tham khảo [Nodemailer Gmail](https://nodemailer.com/usage/using-gmail/).
+
+Email giả đã tồn tại không thể nhận OTP. Không tự đổi email hoặc đánh dấu các tài khoản cũ đã xác thực; cần dùng địa chỉ thật khi đăng ký. Không sửa dữ liệu DB hiện có trong phiên triển khai mã nguồn này.
+
+Kiểm thử và tình trạng kích hoạt: [biên bản OTP Gmail](../sessions/2026-12-28-uc1-gmail-otp.md).
+
+Điều chỉnh hiện hành: [OTP chỉ khi đăng ký lần đầu](../sessions/2026-12-28-uc1-otp-dang-ky.md).
+
+Kết quả cuối phiên: Gmail trong `.env` local đã được người dùng cấu hình; `npm run mail:verify` đạt. Đã gửi một OTP thử tới chính địa chỉ Gmail gửi, SMTP chấp nhận thư và luồng register→verify→login trên DB tạm đạt. Chưa kiểm tra hộp thư của người dùng hoặc triển khai hosting. Khởi động lại ứng dụng để nạp cấu hình local hiện tại.

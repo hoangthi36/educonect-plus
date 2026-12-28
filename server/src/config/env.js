@@ -44,6 +44,25 @@ export function readVietQR(env) {
   return { bankBin, bankNumber, accountName, bankName: bank.shortName }
 }
 
+export function readPayos(env) {
+  const credentials = { clientId: env.PAYOS_CLIENT_ID?.trim(), apiKey: env.PAYOS_API_KEY?.trim(),
+    checksumKey: env.PAYOS_CHECKSUM_KEY?.trim() }
+  const count = Object.values(credentials).filter(Boolean).length
+  if (count && count !== 3) throw new Error('Cần đủ PAYOS_CLIENT_ID, PAYOS_API_KEY và PAYOS_CHECKSUM_KEY.')
+  return count === 3 ? credentials : null
+}
+
+export function readGmail(env) {
+  const user = env.GMAIL_USER?.trim().toLowerCase()
+  const appPassword = env.GMAIL_APP_PASSWORD?.replace(/\s/g, '')
+  if (!user && !appPassword) return null
+  if (!user || !appPassword) throw new Error('Cần đủ GMAIL_USER và GMAIL_APP_PASSWORD.')
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(user) || !/^[a-zA-Z]{16}$/.test(appPassword)) {
+    throw new Error('GMAIL_USER phải là email hợp lệ; GMAIL_APP_PASSWORD phải là Mật khẩu ứng dụng Google 16 ký tự.')
+  }
+  return { user, appPassword }
+}
+
 export function readConfig(env = process.env) {
   const nodeEnv = env.NODE_ENV?.trim() || 'development'
   const production = nodeEnv === 'production'
@@ -89,7 +108,9 @@ export function readConfig(env = process.env) {
     sessionCookieName: 'educonect.sid',
     reviewWorker: env.ENABLE_REVIEW_WORKER === 'true',
     vietQR: readVietQR(env),
+    payos: readPayos(env),
     paymentSandbox: !production && env.PAYMENT_SANDBOX === 'true',
+    gmail: readGmail(env),
     supportPhone: /^\+?\d{8,15}$/.test(env.SUPPORT_PHONE?.trim()) ? env.SUPPORT_PHONE.trim() : '',
   }
 }

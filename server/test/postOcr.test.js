@@ -82,21 +82,21 @@ after(async () => {
 })
 
 test('UC7 Tác vụ 2: tải ảnh bài đăng, kiểm tra 4 nhánh OCR (pending_ocr, flagged, failed, clean), chặn ảnh chưa duyệt và hàng chờ Admin', async () => {
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Phụ huynh Ảnh Một',
     emailNormalized: 'parent-img-1@example.test',
     passwordHash,
     role: 'parent',
     profile: { location: 'Hà Nội' },
   })
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Phụ huynh Ảnh Hai',
     emailNormalized: 'parent-img-2@example.test',
     passwordHash,
     role: 'parent',
     profile: { location: 'Đà Nẵng' },
   })
-  const postsAdmin = await User.create({
+  const postsAdmin = await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Duyệt Ảnh',
     emailNormalized: 'admin-img@example.test',
     passwordHash,

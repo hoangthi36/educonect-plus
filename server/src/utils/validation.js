@@ -1,6 +1,6 @@
 import { validationError } from './httpError.js'
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_PATTERN = /^[^\s@<>,;:"\\]+@[^\s@<>,;:"\\]+\.[^\s@<>,;:"\\]+$/
 const ROLES = new Set(['parent', 'tutor'])
 
 export function normalizeEmail(value) {

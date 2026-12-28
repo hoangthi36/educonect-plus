@@ -38,6 +38,18 @@ const userSchema = new mongoose.Schema(
       maxlength: 254,
     },
     passwordHash: { type: String, required: true, select: false },
+    emailVerifiedAt: Date,
+    registrationPending: { type: Boolean, default: false },
+    emailVerification: {
+      type: new mongoose.Schema({
+        challengeId: String,
+        digest: String,
+        expiresAt: Date,
+        resendAt: Date,
+        attempts: Number,
+      }, { _id: false }),
+      select: false,
+    },
     role: { type: String, required: true, enum: ['parent', 'tutor', 'admin'], immutable: true },
     accountStatus: {
       type: String,
@@ -60,6 +72,8 @@ const userSchema = new mongoose.Schema(
     minimize: false,
   },
 )
+
+userSchema.index({ 'emailVerification.challengeId': 1 }, { unique: true, sparse: true })
 
 const User = mongoose.models.User || mongoose.model('User', userSchema)
 

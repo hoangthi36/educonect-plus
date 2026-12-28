@@ -27,7 +27,7 @@ before(async () => {
 after(async () => { await disconnectDatabase(); await repl?.stop() })
 
 async function actor(role, profile = {}) {
-  const user = await User.create({ role, name: 'UC2 ' + role, emailNormalized: randomUUID() + '@example.test', passwordHash,
+  const user = await User.create({ emailVerifiedAt: new Date(), role, name: 'UC2 ' + role, emailNormalized: randomUUID() + '@example.test', passwordHash,
     adminPermissions: role === 'admin' ? ['verification'] : [], profile })
   const agent = request.agent(app)
   let csrf = (await agent.get('/api/auth/csrf')).body.csrfToken

@@ -61,21 +61,21 @@ after(async () => {
 })
 
 test('Admin /api/admin/audit: quyền audit, lọc dữ liệu nhạy cảm, tổng hợp 3 nguồn, lọc và phân trang cursor', async () => {
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Không Quyền Audit',
     emailNormalized: 'no-audit@example.test',
     passwordHash,
     role: 'admin',
     adminPermissions: ['cases'],
   })
-  const auditAdmin = await User.create({
+  const auditAdmin = await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Kiểm Toán',
     emailNormalized: 'audit-admin@example.test',
     passwordHash,
     role: 'admin',
     adminPermissions: ['audit'],
   })
-  const tutor = await User.create({
+  const tutor = await User.create({ emailVerifiedAt: new Date(),
     name: 'Gia sư Hồ Sơ',
     emailNormalized: 'tutor-audit@example.test',
     passwordHash,

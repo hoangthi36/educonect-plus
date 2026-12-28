@@ -1,5 +1,27 @@
 # UC4 · Mua gói Token
 
+## 28/12/2026 · PayOS và cấu hình giá Token
+
+Trang `/admin/tokens` có **Cấu hình giá Token**, yêu cầu quyền `tokens`. Giá mỗi Token là số VND nguyên từ 0 đến 1.000.000.000; gói vẫn gồm 2 Token. Mặc định 150.000đ/Token, tức 300.000đ/gói. Cấu hình lưu MongoDB, có phiên bản chống ghi đè và audit `update_token_pricing`. Đơn giữ nguyên giá tại thời điểm tạo, kể cả khi Admin đổi cấu hình.
+
+Giá **0đ** cho phép nhận gói miễn phí ngay cả khi chưa cấu hình PayOS. Máy chủ tạo đơn `provider: free`, ghi `paid`, sổ UC5 và thông báo trong cùng transaction; không gửi đơn 0đ tới ngân hàng. Vẫn yêu cầu gia sư đủ điều kiện và mỗi mã yêu cầu chỉ cộng một lần. Đơn miễn phí được đếm là đơn thành công với doanh thu 0đ.
+
+Giá dương và PayOS đã cấu hình: server lưu đơn và mã PayOS duy nhất, rồi gọi SDK chính thức `@payos/node`. Giao diện hiển thị QR, người nhận, nội dung và liên kết **Thanh toán qua PayOS**. Đã bỏ nút **Đã thanh toán** khỏi giao diện gia sư. Tham số URL quay về không dùng để ghi có.
+
+Webhook `POST /api/payments/payos/webhook` dùng `webhooks.verify()` của SDK, kiểm tra mã đơn, paymentLinkId, số tiền và tiền tệ trước khi gọi UC5. Sai tiền/tiền tệ chuyển `review`; chữ ký sai bị từ chối. Callback trùng hoặc callback đồng thời với đồng bộ trạng thái không cộng Token lần nữa. Giao diện nhận sự kiện realtime và kiểm tra trạng thái mỗi 5 giây khi đang chờ. Server chỉ đồng bộ PayOS tối đa một lần/15 giây cho mỗi đơn, dùng phản hồi đã được SDK xác minh để khôi phục khi webhook chậm và cập nhật hủy/hết hạn.
+
+Sandbox VietQR cũ chỉ giữ cho API kiểm thử hồi quy; `.env` local đã tắt `PAYMENT_SANDBOX`. PayOS được ưu tiên khi có cấu hình. Admin vẫn đối soát thủ công đơn VietQR cũ; không cho tự xác nhận đơn PayOS hoặc đơn miễn phí.
+
+### Cấu hình chạy PayOS
+
+1. Điền `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` từ kênh thanh toán trên `my.payos.vn` vào `.env` phía server. Không đưa khóa vào frontend. Nếu cấu hình một khóa thì phải cấu hình đủ ba khóa.
+2. Đặt `APP_ORIGIN` đúng origin giao diện. PayOS quay về `/tutor/credits?payment=<mã đơn>` sau thanh toán hoặc hủy.
+3. Đăng ký webhook HTTPS công khai `https://<backend>/api/payments/payos/webhook` tại kênh PayOS. Khi test local, cần URL HTTPS công khai trỏ tới backend; PayOS không gọi được địa chỉ loopback trên máy phát triển.
+4. Khởi động lại server. Trang quản trị hiển thị trạng thái PayOS đã cấu hình.
+5. Để test miễn phí: **Quản trị → Thanh toán và Token → Cấu hình giá Token**, nhập **0**, lưu; vào tài khoản gia sư đã được duyệt, mở **Token của tôi → Nhận gói miễn phí**. Không cần khóa PayOS cho bước này. Đặt lại giá dương khi thử chuyển khoản thật.
+
+Kiểm thử: `server/test/payosPayments.test.js` bao phủ quyền/CSRF, giá 0, đổi giá, retry/cạnh tranh, chữ ký sai, sai tiền/tiền tệ, rollback, khôi phục link sau timeout, callback trùng và hủy. `npm run test:ui:payments` chạy Chrome với DB và PayOS giả lập, kiểm tra giá Admin, nhận miễn phí, QR/liên kết PayOS, ví cập nhật và bố cục 390/1440px. Không phát sinh giao dịch ngân hàng thật trong các kiểm thử này.
+
 **Phụ trách** — Thi. [Yêu cầu UC4](../spec.md) · [Ký hiệu hiện có](../symbol-index.md)
 
 **Hiện trạng khi tiếp nhận** — TutorCreditsPage.jsx, TokenStatusPanel.jsx. Chưa có đối soát thật.

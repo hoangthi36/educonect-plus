@@ -65,6 +65,7 @@ import {
 import { getAdminConnection, listAdminConnections } from '../services/adminConnections.js'
 import { listAdminLedger, listAdminPayments } from '../services/adminTokens.js'
 import { confirmManualPayment } from '../services/payments.js'
+import { readTokenPackage, updateTokenPricing } from '../services/tokenPricing.js'
 import { getTutorRankingView, recalculateTutorStats } from '../services/ranking.js'
 import { listAdminReviews, moderateAdminReview } from '../services/reviews.js'
 import {
@@ -76,7 +77,7 @@ import {
   replyAdminSupportTicket,
 } from '../services/adminSupport.js'
 
-export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
+export function createAdminRouter(protect, { postOcrAdapter = null, payosConfigured = false } = {}) {
   const router = Router()
 
   router.use(requireAuth, requireRole('admin'))
@@ -90,7 +91,13 @@ export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
 
   const overview = asyncHandler(async (req, res) => {
     ensure(req.authUser.adminPermissions.some(key => ['dashboard', 'accounts', 'tokens', 'cases'].includes(key)), 403)
-    res.json(await getAdminDashboard(req.query, req.authUser))
+    const result = await getAdminDashboard(req.query, req.authUser)
+    if (result.revenue && !result.revenue.restricted) result.revenue.integrationStatus = {
+      reconciliationConfigured: payosConfigured,
+      message: payosConfigured ? 'PayOS tự động đối soát. Doanh thu tính theo các đơn đã ghi có; đơn miễn phí có giá trị 0đ.'
+        : 'Chưa cấu hình PayOS. Doanh thu chỉ tính các đơn đã xác thực trong hệ thống; đơn miễn phí có giá trị 0đ.',
+    }
+    res.json(result)
   })
   router.get('/overview', requirePermission('dashboard'), overview)
   router.get('/dashboard', (req, res, next) => {
@@ -329,12 +336,20 @@ export function createAdminRouter(protect, { postOcrAdapter = null } = {}) {
   }))
 
   const tokens = requirePermission('tokens')
+  router.get('/tokens/pricing', tokens, asyncHandler(async (_req, res) => {
+    res.json({ package: await readTokenPackage(), payosConfigured })
+  }))
+  router.patch('/tokens/pricing', tokens, protect, asyncHandler(async (req, res) => {
+    res.json({ package: await updateTokenPricing(req.body, req.authUser.id), payosConfigured })
+  }))
   router.post('/tokens/payments/:code/confirm', tokens, protect, asyncHandler(async (req, res) => {
     const order = await confirmManualPayment(req.params.code, req.body, req.authUser.id)
     res.json({ status: order.status, code: order._id })
   }))
   router.get('/tokens/payments', tokens, asyncHandler(async (req, res) => {
-    res.json(await listAdminPayments(req.query))
+    const result = await listAdminPayments(req.query)
+    result.integrationStatus.reconciliationConfigured = payosConfigured
+    res.json(result)
   }))
   router.get('/tokens/ledger', tokens, asyncHandler(async (req, res) => {
     res.json(await listAdminLedger(req.query))

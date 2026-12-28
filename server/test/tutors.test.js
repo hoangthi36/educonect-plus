@@ -37,7 +37,7 @@ async function seedTutor({
   ],
   stats = null,
 }) {
-  const user = await User.create({
+  const user = await User.create({ emailVerifiedAt: new Date(),
     name,
     emailNormalized: email,
     passwordHash,

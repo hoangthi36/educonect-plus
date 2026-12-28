@@ -15,7 +15,7 @@ let shuttingDown = false
 
 try {
   const config = readConfig()
-  logger = createLogger({ secrets: [config.mongoUri, config.sessionSecret] })
+  logger = createLogger({ secrets: [config.mongoUri, config.sessionSecret, config.gmail?.appPassword] })
   logger.info('Server starting', { environment: config.nodeEnv, port: config.port })
   stage = 'MongoDB connection'
   logger.info('Connecting to MongoDB')

@@ -127,7 +127,7 @@ export function aggregateMonthlyRevenue(orders, rangeKeys) {
 
   for (const order of orders) {
     if (!order || order.status !== 'paid' || order.currency !== 'VND') continue
-    if (!Number.isFinite(order.amount) || order.amount <= 0) continue
+    if (!Number.isFinite(order.amount) || order.amount < 0) continue
 
     const id = String(order._id ?? '')
     if (id && seen.has(id)) continue

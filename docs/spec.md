@@ -25,6 +25,8 @@ Client có ba góc nhìn gồm khách, phụ huynh và gia sư. Chỉ phụ huyn
 
 Người dùng đăng ký, đăng nhập, đăng xuất, khôi phục mật khẩu và cập nhật hồ sơ. Nếu muốn thêm vai trò Client, người dùng hoàn thiện hồ sơ tương ứng trên tài khoản hiện có. Khi chuyển vai trò, hệ thống giữ đúng chủ sở hữu của bài đăng, yêu cầu, lịch sử và số dư Token. Một tài khoản không thể tự kết nối với chính mình.
 
+Bổ sung và điều chỉnh 28/12/2026: chỉ dùng OTP 6 số qua Gmail khi đăng ký Client lần đầu. OTP dùng một lần, hạn 10 phút, tối đa 5 lần nhập sai; gửi lại sau 60 giây và hủy mã cũ. Đăng ký hoàn tất rồi thì đăng nhập chỉ bằng email/mật khẩu, không gửi hoặc yêu cầu OTP. Tài khoản cũ tiếp tục đăng nhập bình thường, kể cả chưa có mốc xác thực email. Đăng ký mới đang dở phải hoàn tất OTP tại trang Đăng ký trước khi dùng tài khoản. Admin nội bộ giữ luồng riêng. Liên kết khôi phục mật khẩu qua Gmail vẫn có thể hoàn tất xác thực địa chỉ.
+
 #### Biểu mẫu đăng ký và hồ sơ
 
 Đăng ký hoặc thêm vai trò gia sư đều phải qua cùng quy trình. Email và mật khẩu cho phép quay lại hồ sơ đang làm. Quyền hành nghề trên nền tảng do UC8 kiểm tra riêng. Người đã được duyệt không phải tải lại hồ sơ mỗi lần đăng nhập.

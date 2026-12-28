@@ -67,35 +67,35 @@ after(async () => {
 })
 
 test('UC10 & UC5 Admin /api/admin/cases & /api/admin/refunds: quyền, vòng đời vụ việc, applyTutorIncident, đảo quyết định, gộp trùng và hoàn Token UC5', async () => {
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Chỉ Cases',
     emailNormalized: 'cases-only@example.test',
     passwordHash,
     role: 'admin',
     adminPermissions: ['cases'],
   })
-  await User.create({
+  await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Chỉ Refunds',
     emailNormalized: 'refunds-only@example.test',
     passwordHash,
     role: 'admin',
     adminPermissions: ['refunds'],
   })
-  const opsAdmin = await User.create({
+  const opsAdmin = await User.create({ emailVerifiedAt: new Date(),
     name: 'Admin Tổng Hợp Ops',
     emailNormalized: 'ops-admin@example.test',
     passwordHash,
     role: 'admin',
     adminPermissions: ['cases', 'refunds', 'tokens', 'policies'],
   })
-  const tutor = await User.create({
+  const tutor = await User.create({ emailVerifiedAt: new Date(),
     name: 'Gia sư Vũ Hải',
     emailNormalized: 'tutor-case@example.test',
     passwordHash,
     role: 'tutor',
     profile: { location: 'Hà Nội', subjects: ['Toán'] },
   })
-  const parent = await User.create({
+  const parent = await User.create({ emailVerifiedAt: new Date(),
     name: 'Phụ huynh Nguyễn Hà',
     emailNormalized: 'parent-case@example.test',
     passwordHash,
