@@ -31,6 +31,7 @@ async function loginAgent(email) {
     agent,
     get: (path) => agent.get('/api/admin' + path),
     post: (path, body) => agent.post('/api/admin' + path).set('Origin', ORIGIN).set('x-csrf-token', csrf).send(body),
+    postApi: (path, body) => agent.post('/api' + path).set('Origin', ORIGIN).set('x-csrf-token', csrf).send(body),
   }
 }
 
@@ -103,6 +104,8 @@ test('UC10 & UC5 Admin /api/admin/cases & /api/admin/refunds: quyền, vòng đ�
   const casesOnly = await loginAgent('cases-only@example.test')
   const refundsOnly = await loginAgent('refunds-only@example.test')
   const ops = await loginAgent('ops-admin@example.test')
+  const tutorAgent = await loginAgent('tutor-case@example.test')
+  const parentAgent = await loginAgent('parent-case@example.test')
 
   // 1. Tách quyền cases vs refunds
   await casesOnly.get('/refunds').expect(403)
@@ -293,33 +296,35 @@ test('UC10 & UC5 Admin /api/admin/cases & /api/admin/refunds: quyền, vòng đ�
   }).expect(201)).body.refund
   assert.equal(refund1.status, 'pending')
 
-  // Duyệt thiếu 1 cờ (evidenceVerified: false) -> execute lỗi 403, giữ pending_execution và tăng attempts
-  const partialApprove = await refundsOnly.post(`/refunds/${refund1._id}/approve`, {
+  // Chưa có xác nhận của 2 bên -> duyệt bị chặn 409
+  await refundsOnly.post(`/refunds/${refund1._id}/approve`, {
     version: refund1.version,
+    reason: 'Thử duyệt trước khi hai bên tự xác nhận',
+    evidenceVerified: true,
+  }).expect(409)
+
+  // Chính phụ huynh và gia sư tự xác nhận hoàn Token qua /api/reports/refunds/:id/confirm
+  await parentAgent.postApi(`/reports/refunds/${refund1._id}/confirm`, {}).expect(204)
+  await tutorAgent.postApi(`/reports/refunds/${refund1._id}/confirm`, {}).expect(204)
+
+  const confirmedRefund1 = (await refundsOnly.get(`/refunds/${refund1._id}`).expect(200)).body.refund
+  assert.equal(confirmedRefund1.parentConfirmed, true)
+  assert.equal(confirmedRefund1.tutorConfirmed, true)
+
+  // Thiếu đối chiếu bằng chứng (evidenceVerified: false) -> chặn duyệt 409
+  await refundsOnly.post(`/refunds/${refund1._id}/approve`, {
+    version: confirmedRefund1.version,
     reason: 'Đang chờ đối chiếu ảnh bằng chứng cuối',
-    parentConfirmed: true,
-    tutorConfirmed: true,
     evidenceVerified: false,
-  }).expect(200)
-  assert.equal(partialApprove.body.refund.status, 'pending_execution')
+  }).expect(409)
 
-  await refundsOnly.post(`/refunds/${refund1._id}/execute`, {
-    version: partialApprove.body.refund.version,
-  }).expect(403)
-
-  const afterFailDetail = await refundsOnly.get(`/refunds/${refund1._id}`).expect(200)
-  assert.equal(afterFailDetail.body.refund.status, 'pending_execution')
-  assert.equal(afterFailDetail.body.refund.attempts, 1)
-  assert.ok(afterFailDetail.body.refund.lastError)
-
-  // Duyệt lại đủ 3 cờ -> execute thành công qua UC5, trả ledgerEntryId, gọi lần 2 idempotent
+  // Duyệt đủ 2 bên tự xác nhận + đối chiếu bằng chứng -> execute thành công qua UC5, trả ledgerEntryId, gọi lần 2 idempotent
   const fullApprove = await refundsOnly.post(`/refunds/${refund1._id}/approve`, {
-    version: afterFailDetail.body.refund.version,
+    version: confirmedRefund1.version,
     reason: 'Đủ xác nhận phụ huynh, gia sư và bằng chứng hợp lệ',
-    parentConfirmed: true,
-    tutorConfirmed: true,
     evidenceVerified: true,
   }).expect(200)
+  assert.equal(fullApprove.body.refund.status, 'pending_execution')
 
   const execRes = await refundsOnly.post(`/refunds/${refund1._id}/execute`, {
     version: fullApprove.body.refund.version,
@@ -334,22 +339,27 @@ test('UC10 & UC5 Admin /api/admin/cases & /api/admin/refunds: quyền, vòng đ�
   const wallet = await readWallet(tutor.id)
   assert.deepEqual([wallet.available, wallet.held, wallet.used, wallet.refunded], [2, 0, 1, 1])
 
-  // Tạo yêu cầu khác cùng connectionId -> UC5 khóa trùng trả 409, không cộng thêm Token
+  // Tạo yêu cầu khác cùng connectionId -> sau khi 2 bên xác nhận & duyệt, UC5 khóa trùng trả 409, giữ pending_execution và tăng attempts
   const refundDup = (await refundsOnly.post('/refunds', {
     caseId: dupTarget._id,
     teachingId: 'teach-refund-1',
     note: 'Thử hoàn trùng cùng kết nối cho vụ khác',
   }).expect(201)).body.refund
+  await parentAgent.postApi(`/reports/refunds/${refundDup._id}/confirm`, {}).expect(204)
+  await tutorAgent.postApi(`/reports/refunds/${refundDup._id}/confirm`, {}).expect(204)
+  const confirmedDup = (await refundsOnly.get(`/refunds/${refundDup._id}`).expect(200)).body.refund
   const approveDup = (await refundsOnly.post(`/refunds/${refundDup._id}/approve`, {
-    version: refundDup.version,
+    version: confirmedDup.version,
     reason: 'Thử nghiệm khóa trùng UC5',
-    parentConfirmed: true,
-    tutorConfirmed: true,
     evidenceVerified: true,
   }).expect(200)).body.refund
   await refundsOnly.post(`/refunds/${refundDup._id}/execute`, {
     version: approveDup.version,
   }).expect(409)
+  const afterFailDetail = await refundsOnly.get(`/refunds/${refundDup._id}`).expect(200)
+  assert.equal(afterFailDetail.body.refund.status, 'pending_execution')
+  assert.equal(afterFailDetail.body.refund.attempts, 1)
+  assert.ok(afterFailDetail.body.refund.lastError)
   assert.equal((await readWallet(tutor.id)).refunded, 1)
 
   // 8. Kiểm tra adminAudit & dashboard đồng bộ số liệu thật

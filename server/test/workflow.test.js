@@ -44,13 +44,17 @@ test('UC8: private files, scope, stale decision, reversal and disabled sessions'
   const reviewer = await actor('admin', ['verification'])
   await (await actor('admin')).get('verification/queue').expect(403)
   const file = (await owner.post('verification/files/identity', Buffer.from('%PDF-1.4 fixture')).expect(201)).body.id
-  const body = { files: [file], version: 0 }
+  const portrait = (await owner.post('verification/files/portrait', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])).expect(201)).body.id
+  const cv = (await owner.post('verification/files/cv', Buffer.from('%PDF-1.4 cv fixture')).expect(201)).body.id
+  const files = [file, portrait, cv]
+  await owner.post('verification', { files: [file], version: 0 }).expect(400)
+  const body = { files, version: 0 }
   await other.post('verification', body).expect(400)
   await owner.post('verification', body).expect(201)
   await owner.get('verification/files/' + file).expect(200)
   await other.get('verification/files/' + file).expect(404)
   await reviewer.get('verification/files/' + file).expect(200)
-  const decision = { version: 1, status: 'verified', documents: [{ id: file, status: 'verified' }] }
+  const decision = { version: 1, status: 'verified', documents: files.map(id => ({ id, status: 'verified' })) }
   const path = 'verification/' + owner.id + '/decision'
   await reviewer.post(path, { ...decision, status: 'supplement' }).expect(400)
   await reviewer.post(path, decision).expect(200)
@@ -123,7 +127,7 @@ test('UC4: pending, wrong reference/amount, concurrent callbacks, no public cred
   assert.equal(await collection('tokenLedger').countDocuments({ reference: order._id }), 1)
   assert.equal((await t.get('tokens/orders/' + order._id)).body.order.status, 'paid')
   await (await actor('tutor')).get('tokens/orders/' + order._id).expect(404)
-  await t.post('tokens/orders', event).expect(404)
+  await t.post('tokens/orders', event).expect(503)
   assert.equal((await t.get('tokens/package')).body.enabled, false)
 })
 
