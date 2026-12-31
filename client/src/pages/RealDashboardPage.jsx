@@ -14,7 +14,7 @@ function RealDashboardPage({ role }) {
   return (
     <section className={'account-page' + (isTutor ? ' onboarding-page' : '')}>
       <div className="container account-page__inner">
-        {isTutor && !user.tutorLocked && <Verification />}
+        {isTutor && !user.tutorLocked && <div id="verification"><Verification /></div>}
         <div className="account-page__heading">
           <div>
             <span className="eyebrow">Tổng quan</span>

@@ -23,7 +23,7 @@
 .support-page summary {
   cursor: pointer;
   color: var(--navy);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .support-page details p {

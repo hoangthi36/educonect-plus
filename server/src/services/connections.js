@@ -238,6 +238,9 @@ export function sendMessage(req, attachment) {
     ensure(updated)
     message.sequence = updated.messageCount
     await collection('messages').insertOne(message, { session })
+    const recipientRole = req.activeRole === 'parent' ? 'tutor' : 'parent'
+    const recipientId = recipientRole === 'tutor' ? c.tutorId : c.parentId
+    await notify('message:' + id, recipientId, 'messageReceived', c._id, session, recipientRole)
     afterCommit(session, 'message:created', message)
     return message
   })

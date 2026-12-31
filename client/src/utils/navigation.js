@@ -1,5 +1,5 @@
 export function canBrowseTutors(role) {
-  return role !== 'tutor'
+  return ['parent', 'tutor', 'admin', undefined, null].includes(role)
 }
 
 export function getPrimaryNavItems(role) {
@@ -7,6 +7,7 @@ export function getPrimaryNavItems(role) {
     return [
       { label: 'Khám phá', to: '/' },
       { label: 'Bảng tin', to: '/posts' },
+      { label: 'Tìm gia sư', to: '/tutors' },
       { label: 'Bài của tôi', to: '/posts?tab=mine' },
       { label: 'Kết nối', to: '/connections' },
       { label: 'Token', to: '/tutor/credits' },

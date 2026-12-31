@@ -77,6 +77,7 @@ export function AuthProvider({ children }) {
       body,
     })
     if(state.user?.role==='admin')window.dispatchEvent(new Event('edu:admin-updated'))
+    if (/^\/api\/(?:reviews\/|admin\/reviews\/|teaching\/[^/]+\/(?:reviews\/|end$|final$))/.test(path)) window.dispatchEvent(new Event('edu:reviews-updated'))
     return payload
   }, [getCsrfToken, state.user])
 

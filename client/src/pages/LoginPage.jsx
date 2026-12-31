@@ -49,7 +49,7 @@ function LoginPage({admin=false}) {
       <div className="container auth-page__grid">
         <div className="auth-page__intro">
           <span className="eyebrow">Tài khoản thật</span>
-          <h1>Đăng nhập {admin?"quản trị":"Educonect+"}</h1>
+          <h1>Đăng nhập {admin?"quản trị":"Educonnect+"}</h1>
           <p>Đăng nhập bằng email đã đăng ký để tiếp tục.</p>
         </div>
         <form className="auth-card" onSubmit={submit}>

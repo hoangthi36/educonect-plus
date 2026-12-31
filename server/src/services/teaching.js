@@ -1,9 +1,10 @@
 import { afterCommit, collection, ensure, notify, requiredText, scheduleRankRefresh, transaction } from './domain.js'
 import { participant } from './connections.js'
+import { ingestFinalReviewInputs } from './ranking.js'
 
 const criteria = ['clarity', 'preparation', 'commitment', 'support', 'progress']
 
-// Capture responses for UC10. Scoring, moderation and publication belong to its policy worker.
+// Rating is recorded immediately; only exceptional public text needs moderation.
 export function finalResponse(input) {
   ensure(input?.formVersion === 'criteria-v2', 409, 'Biểu mẫu đã thay đổi.')
   const answers = input.answers
@@ -15,7 +16,8 @@ export function finalResponse(input) {
   ensure(!input.noLesson || criteria.every(key => answers[key] === null), 400, 'Chưa học thì chưa thể chấm sao.')
   const comment = input.comment ? requiredText(input.comment, 'comment') : ''
   const explanation = input.explanation ? requiredText(input.explanation, 'explanation') : ''
-  ensure(comment || explanation, 400, 'Cần nhận xét hoặc lý do chưa thể đánh giá.')
+  const scoredCount = criteria.filter(key => Number.isInteger(answers[key])).length
+  ensure(scoredCount >= 3 || comment || explanation, 400, 'Cần nhận xét hoặc lý do chưa thể đánh giá.')
   return { formVersion: 'criteria-v2', answers, comment, explanation, noLesson: input.noLesson === true,
     shareComment: Boolean(comment && input.shareComment === true) }
 }
@@ -27,6 +29,7 @@ async function queueFinal(record, input, session) {
     periodKey: 'FINAL', submittedAt: new Date(), ...response,
   }, { session })
   await scheduleRankRefresh(record.tutorId, 'final_review', session)
+  await ingestFinalReviewInputs(record.tutorId, session)
 }
 
 export function endTeaching(req) {

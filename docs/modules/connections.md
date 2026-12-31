@@ -18,6 +18,8 @@ Chờ → từ chối hoặc trao đổi → chờ xác nhận → đã xác nh�
 
 ## Quy tắc bất biến
 
+30/12/2026 · Tin văn bản và tệp mới lưu thành công đồng thời tạo notifications cho phía nhận đúng vai trò. Khóa message:<messageId> và nhánh messageRequests hiện có bảo đảm retry không lặp. notification:changed phát sau commit tới phòng người nhận, không phụ thuộc việc đang mở chat; offline đọc lại DB khi vào app. Chuông hiện Bạn có tin nhắn mới, bấm mở /connections?id=<connectionId> và đánh dấu riêng thông báo đã đọc. Không đưa nội dung văn bản, liên hệ hoặc byte tệp vào payload chuông; không đổi read receipt của chat hay quy tắc Token. Lưu notification lỗi thì rollback cả tin/receipt/sequence, không phát sự kiện. Không tạo bù thông báo cho tin cũ. [Kiểm chứng](../sessions/2026-12-30-uc2-chuong-tin-nhan.md).
+
 26/12/2026: Có thể cấp số dư kiểm thử bằng VietQR sandbox UC4. Việc thanh toán không tự đồng ý yêu cầu đang chờ. Người nhận quay lại **Tin nhắn → Đồng ý trao đổi**; UC2 kiểm tra quyền và giữ 1 Token rồi mở chat theo logic hiện có. Thất bại do thiếu Token giữ nguyên yêu cầu/version để thử lại sau nạp. Namespace mặc định nhận Admin cho thông báo, nhưng `roomAccess` kiểm tra vai trò Client trước khi vào phòng chat. Chuông lấy bù thông báo theo lịch riêng, không polling lịch sử chat. [Biên bản](../sessions/2026-12-26-uc4-sandbox-thong-bao.md).
 
 Mỗi kết nối chỉ giữ một Token của gia sư. Chỉ người nhận được duyệt đề xuất hiện hành. Lọc cả nội dung đề xuất trước xác nhận, khóa file phía server.
@@ -95,3 +97,7 @@ Ngắt đường truyền sau khi MongoDB commit, trước ACK, gửi lại cùn
 Bài nhanh và bài có ảnh đều đi qua sendRequest với kiểm tra phiên bản, tác giả, trạng thái và biên nhận trong transaction. Một Socket.IO dùng phiên HTTP. LiveStatus hiển thị trạng thái, ChatMessages vào phòng, tải lịch sử trước hoặc sau sequence, giữ UUID khi chưa có ACK và cho chọn tin chữ làm chứng cứ. Tin mới và số dư được phát sau commit. Đổi vai trò hoặc đăng xuất phải dọn dữ liệu phòng cũ.
 
 Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
+
+## 30/12/2026 · Đề xuất theo vòng đời hội thoại
+
+Chỉ ghim đề xuất khi status=chat và còn proposal; người nhận giữ Xác nhận học/Cần sửa. Sau confirmed, bỏ ghim và thẻ đề xuất lặp, hiện mốc xác nhận cùng liên kết Xem lớp học lọc đúng connectionId. Lớp đã kết thúc hiện nhãn riêng và liên kết lịch sử. Thao tác báo cáo/đóng chuyển sang ActionMenu, tái sử dụng modal và handler. Giữ WebSocket, ACK, requestId, kiểm tra version/proposalId, bộ lọc liên hệ, tệp 3MB và sổ Token.

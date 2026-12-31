@@ -1,3 +1,6 @@
+import { formatAdminReference } from '../../utils/adminFormat.js'
+import Drawer from '../../components/Drawer.jsx'
+import ActionMenu from '../../components/ActionMenu.jsx'
 import { formatAdminDateTime as formatVnDateTime } from '../../utils/adminFormat.js'
 import { io } from 'socket.io-client'
 import FaqEditor from './FaqEditor.jsx'
@@ -544,10 +547,10 @@ function AdminSupportPage() {
                   </thead>
                   <tbody>
                     {state.items.map((item) => (
-                      <tr key={item.id} className={selectedId === item.id ? 'is-selected' : ''}>
+                      <tr key={item.id} className={selectedId === item.id ? 'is-selected' : ''} data-openable="true" tabIndex={0} aria-label="Xem chi tiết" onClick={event => { if (!event.target.closest('button, a, input, select, textarea, summary')) (() => loadDetail(item.id))(event) }} onKeyDown={event => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); (() => loadDetail(item.id))(event) } }}>
                         <td data-label="Mã &amp; Tiêu đề">
                           <strong>{item.subject}</strong>
-                          <div><code>{item.id}</code></div>
+                          <div><code>{formatAdminReference(item.id)}</code></div>
                         </td>
                         <td data-label="Người gửi">
                           {item.requesterName || item.requesterId}
@@ -560,7 +563,7 @@ function AdminSupportPage() {
                         </td>
                         <td data-label="Phụ trách">{item.assigneeName || 'Chưa nhận'}</td>
                         <td data-label="Cập nhật">{formatVnDateTime(item.updatedAt)}</td>
-                        <td data-label="Thao tác">
+                        <td data-label="Thao tác"><ActionMenu label="Thao tác">
                           <button
                             type="button"
                             className="button button--outline button--small"
@@ -568,7 +571,7 @@ function AdminSupportPage() {
                           >
                             Xem
                           </button>
-                        </td>
+                        </ActionMenu></td>
                       </tr>
                     ))}
                   </tbody>
@@ -592,22 +595,15 @@ function AdminSupportPage() {
         </article>
 
         {selectedId && (
-          <aside className="dashboard-card admin-detail-panel admin-stack" aria-label="Chi tiết yêu cầu hỗ trợ">
+          <Drawer title="Chi tiết hỗ trợ" onClose={() => {
+                        setSelectedId('')
+                        setDetail({ loading: false, error: '', ticket: null, reasonCatalog: null })
+                      }}><aside className="dashboard-card admin-detail-panel admin-stack" aria-label="Chi tiết yêu cầu hỗ trợ">
             <div className="dashboard-card__heading">
               <div>
                 <span className="eyebrow">Hỗ trợ {ticket ? `· v${ticket.version}` : ''}</span>
                 <h2>{ticket?.subject || 'Đang tải…'}</h2>
               </div>
-              <button
-                type="button"
-                className="button button--outline button--small"
-                onClick={() => {
-                  setSelectedId('')
-                  setDetail({ loading: false, error: '', ticket: null, reasonCatalog: null })
-                }}
-              >
-                ← Quay lại
-              </button>
             </div>
 
             {detail.loading ? (
@@ -634,16 +630,8 @@ function AdminSupportPage() {
                     </button>
                   )}
                   {!ticket.escalatedCaseId && (
-                    <button
-                      type="button"
-                      className="button button--outline button--small"
-                      disabled={busy}
-                      onClick={() => {
-                        setEscalateError('')
-                        setEscalateOpen((v) => !v)
-                      }}
-                    >
-                      {escalateOpen ? 'Đóng chuyển UC10' : 'Chuyển sang vụ việc UC10'}
+                    <button type="button" className="button button--outline button--small" disabled={busy} onClick={() => { setEscalateError(''); setEscalateOpen(value => !value) }}>
+                      {escalateOpen ? 'Hủy chuyển' : 'Chuyển thành vụ việc'}
                     </button>
                   )}
                 </div>
@@ -796,7 +784,7 @@ function AdminSupportPage() {
                 )}
               </>
             )}
-          </aside>
+          </aside></Drawer>
         )}
       </div>
     </div>

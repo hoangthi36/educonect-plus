@@ -34,7 +34,7 @@ HomePage và TutorCard đọc tóm tắt từ máy chủ. Mỗi ID gia sư xuấ
 
 ## Biểu mẫu và xử lý phản ánh v2
 
-Thẻ chỉ cần R và N. Trang chi tiết dùng criteriaSummary với mẫu số riêng từng dòng. Trang cá nhân hiển thị phân rã P cho gia sư hoặc C cho phụ huynh.
+Thẻ và hồ sơ công khai chỉ dùng R và N. Hồ sơ hiển thị thêm nhận xét đủ điều kiện theo UC10.6. Trang cá nhân hiển thị phân rã P cho gia sư hoặc C cho phụ huynh.
 
 [Đặc tả](../spec.md) · [Biên bản](../sessions/2026-12-17-forms.md)
 
@@ -136,3 +136,7 @@ Kiểm thử và tình trạng kích hoạt: [biên bản OTP Gmail](../sessions
 Điều chỉnh hiện hành: [OTP chỉ khi đăng ký lần đầu](../sessions/2026-12-28-uc1-otp-dang-ky.md).
 
 Lịch sử phiên Gmail trước khi tạm tắt: `mail:verify` và một lượt gửi OTP SMTP đã đạt ở local. Phiên hiện tại không gửi lại email thật; `.env` đã đặt `ENABLE_EMAIL_OTP=false`. Khởi động lại ứng dụng để nạp cấu hình không OTP hiện hành.
+
+## 30/12/2026 · Chính tả thương hiệu
+
+Tên hiển thị đổi thành Educonnect+ trong đăng nhập, đăng ký, HTML title/description và tên người gửi/tiêu đề/nội dung mẫu thư. Mặc định tên Admin mới cũng dùng cách viết mới; không sửa tên tài khoản đang lưu trong DB. Auth, SMTP, OTP và liên kết xác thực giữ nguyên. Brand dùng chung khôi phục slogan dưới tên ở header/footer; [biên bản](../sessions/2026-12-30-brand-slogan.md).

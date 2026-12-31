@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { apiRequest } from '../features/auth/api.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { errorText, parseVnDate, vnDate } from '../utils/uc10.js'
@@ -21,15 +21,34 @@ export default function ReportModal({ contextType, contextId, targetName = '', s
   const [uploading, setUploading] = useState(-1)
   const [errors, setErrors] = useState({})
   const [issue, setIssue] = useState('')
-  const formId = 'uc10-report-form'
+  const formId = useId()
+  const form = useRef(null)
+  const policyDate = parseVnDate(occurredAt) || ''
+  useEffect(() => {
+    const body = form.current?.closest('.uc10-modal__body')
+    if (body) body.scrollTop = 0
+  }, [step])
+  useEffect(() => {
+    if (!Object.keys(errors).length) return
+    const field = form.current?.querySelector('[aria-invalid="true"]')
+    field?.focus({ preventScroll: true })
+    field?.scrollIntoView({ block: 'center' })
+  }, [errors, step])
   useEffect(() => {
     const control = new AbortController()
-    setPolicy({ loading: true, reasons: [] })
-    apiRequest('/api/reports/policy', { signal: control.signal, headers: { 'x-active-role': user.role } })
-      .then(data => { if (!control.signal.aborted) setPolicy({ ...data, loading: false, reasons: data.reasons || [] }) })
+    setPolicy(current => ({ ...current, loading: true, error: null }))
+    const query = policyDate ? '?occurredAt=' + encodeURIComponent(policyDate) : ''
+    apiRequest('/api/reports/policy' + query, { signal: control.signal, headers: { 'x-active-role': user.role } })
+      .then(data => {
+        if (control.signal.aborted) return
+        const reasons = data.reasons || []
+        setPolicy({ ...data, loading: false, reasons })
+        setItems(current => current.map(item => reasons.some(reason => reason.code === item.reasonCode)
+          ? item : { ...item, reasonCode: '' }))
+      })
       .catch(e => { if (!control.signal.aborted) setPolicy({ loading: false, reasons: [], error: errorText(e) }) })
     return () => control.abort()
-  }, [user.role, retry])
+  }, [user.role, retry, policyDate])
   useEffect(() => {
     if (contextType !== 'connection') return
     const control = new AbortController()
@@ -48,8 +67,9 @@ export default function ReportModal({ contextType, contextId, targetName = '', s
     items.forEach((item, idx) => {
       if (!item.reasonCode) fields[`items.${idx}.reasonCode`] = 'Vui lòng chọn lý do.'
       if (item.description.trim().length < 5) fields[`items.${idx}.description`] = 'Mô tả tối thiểu 5 ký tự.'
-      if (part >= 1 && !item.evidenceFiles.length && !item.messageIds.length && !item.evidenceRef.trim()) fields[`items.${idx}.evidenceIds`] = 'Chọn tin nhắn hoặc thêm tệp bằng chứng phù hợp.'
+      if (part >= 1 && !item.evidenceFiles.length && !item.messageIds.length && !item.evidenceRef.trim()) fields[`items.${idx}.evidenceIds`] = 'Thêm tệp, chọn tin nhắn hoặc nhập tham chiếu bằng chứng.'
     })
+    if (part > 0 && Object.keys(fields).some(key => key === 'occurredAt' || /\.(reasonCode|description)$/.test(key))) setStep(0)
     setErrors(fields)
     return !Object.keys(fields).length
   }
@@ -70,7 +90,7 @@ export default function ReportModal({ contextType, contextId, targetName = '', s
   }
   async function submit(e) {
     e.preventDefault()
-    if (busy || uploading !== -1 || !validate(step)) return
+    if (busy || uploading !== -1 || policy.loading || policy.error || !validate(step)) return
     if (step < 2) { setStep(step + 1); return }
     setBusy(true); setIssue('')
     try {
@@ -87,20 +107,25 @@ export default function ReportModal({ contextType, contextId, targetName = '', s
   }
   const fieldError = key => errors[key] && <span className="uc10-error" role="alert">{errors[key]}</span>
   const disabled = busy || uploading !== -1
+  const firstError = Object.values(errors)[0]
   return <Uc10Modal title={(user.role === 'tutor' ? 'Phản ánh phụ huynh' : 'Phản ánh gia sư') + (targetName ? ' · ' + targetName : '')}
     onClose={onClose} busy={disabled} footer={<>
-      {step > 0 && <button type="button" className="button button--outline" disabled={disabled} onClick={() => setStep(step - 1)}>Quay lại</button>}
+      {(firstError || issue) && <p className="uc10-report-feedback uc10-error" role="alert">
+        Chưa thể {step === 2 ? 'gửi phản ánh' : 'tiếp tục'}: {issue || firstError}
+      </p>}
+      {step > 0 && <button type="button" className="button button--outline" disabled={disabled} onClick={() => { setErrors({}); setIssue(''); setStep(step - 1) }}>Quay lại</button>}
       <button className="button button--primary" type="submit" form={formId} disabled={disabled || policy.loading || !policy.reasons.length}>
         {busy ? 'Đang gửi…' : uploading !== -1 ? 'Đang tải tệp…' : step === 2 ? 'Gửi phản ánh' : 'Tiếp tục'}</button>
     </>}>
     <ol className="uc10-steps" aria-label="Các bước gửi phản ánh">{steps.map((label, i) => <li key={label} aria-current={i === step ? 'step' : undefined}>{i + 1}. {label}</li>)}</ol>
-    {policy.loading ? <p role="status">Đang tải danh mục lý do…</p> : policy.error ? <p role="alert">{policy.error} <button onClick={() => setRetry(n => n + 1)}>Thử lại</button></p>
-      : !policy.reasons.length ? <p>Chưa có lý do khả dụng. Vui lòng liên hệ hỗ trợ.</p>
-        : <form id={formId} className="admin-stack" onSubmit={submit} noValidate>
+    {policy.loading && <p role="status">Đang tải danh mục lý do…</p>}
+    {policy.error && <p role="alert">{policy.error} <button onClick={() => setRetry(n => n + 1)}>Thử lại</button></p>}
+    {!policy.loading && !policy.error && !policy.reasons.length && <p>Chưa có lý do khả dụng. Vui lòng liên hệ hỗ trợ.</p>}
+    {policy.reasons.length > 0 && <form id={formId} ref={form} className="admin-stack" onSubmit={submit} noValidate>
           {step === 0 && <>
             <label className="form-field">Thời điểm xảy ra *<input aria-label="Thời điểm xảy ra *" value={occurredAt} onChange={e => { setOccurredAt(e.target.value); setErrors({}) }} placeholder="dd/mm/yyyy hh:mm" inputMode="text" aria-invalid={!!errors.occurredAt} />{fieldError('occurredAt')}</label>
             {items.map((item, idx) => <fieldset key={idx} className="uc10-item"><legend>{idx ? 'Lý do phụ ' + idx : 'Lý do chính'}</legend>
-              <label className="form-field">Hành vi *<select aria-label="Hành vi *" value={item.reasonCode} onChange={e => patch(idx, { reasonCode: e.target.value })} aria-invalid={!!errors[`items.${idx}.reasonCode`]}>
+              <label className="form-field">Hành vi *<select aria-label="Hành vi *" value={item.reasonCode} disabled={policy.loading} onChange={e => patch(idx, { reasonCode: e.target.value })} aria-invalid={!!errors[`items.${idx}.reasonCode`]}>
                 <option value="">Chọn lý do</option>{policy.reasons.map(r => <option key={r.code} value={r.code}>{r.code === 'OTHER' ? 'Khác' : r.code + ' · ' + r.label}</option>)}</select>{fieldError(`items.${idx}.reasonCode`)}</label>
               <p className="muted">{policy.reasons.find(r => r.code === item.reasonCode)?.evidenceRules}</p>
               <label className="form-field">Mô tả sự việc *<textarea aria-label="Mô tả sự việc *" rows={3} maxLength={1000} value={item.description} onChange={e => patch(idx, { description: e.target.value })} aria-invalid={!!errors[`items.${idx}.description`]} />{fieldError(`items.${idx}.description`)}</label>
@@ -122,7 +147,9 @@ export default function ReportModal({ contextType, contextId, targetName = '', s
                 : !messageState.loaded ? <p role="status">Đang tải tin nhắn…</p> : !messages.length ? <p>Chưa có tin nhắn văn bản.</p>
                   : <div className="uc10-message-picker">{messages.filter(m => m.text).map(m => <label key={m._id}><input type="checkbox" checked={item.messageIds.includes(m._id)} onChange={e => patch(idx, { messageIds: e.target.checked ? [...item.messageIds, m._id] : item.messageIds.filter(id => id !== m._id) })} /><span>{m.text}<small>{vnDate(m.sentAt, true)}</small></span></label>)}</div>}
             </details>}
-            <label className="form-field">Tham chiếu chứng cứ khác (nếu có)<textarea rows={2} maxLength={300} value={item.evidenceRef} onChange={e => patch(idx, { evidenceRef: e.target.value })} placeholder="Mô tả nơi quản trị viên có thể đối chiếu chứng cứ" /></label>
+            <label className="form-field">Tham chiếu chứng cứ khác (nếu có)<textarea aria-label="Tham chiếu chứng cứ khác (nếu có)" rows={2} maxLength={300} value={item.evidenceRef}
+              aria-invalid={!!(errors[`items.${idx}.evidenceIds`] || errors[`items.${idx}.messageIds`])}
+              onChange={e => patch(idx, { evidenceRef: e.target.value })} placeholder="Mô tả nơi quản trị viên có thể đối chiếu chứng cứ" /></label>
             {fieldError(`items.${idx}.evidenceIds`)}{fieldError(`items.${idx}.messageIds`)}
           </fieldset>)}
           {step === 2 && <><p>Thời điểm xảy ra: <strong>{occurredAt}</strong></p>{items.map((item, idx) => <section key={idx} className="uc10-item"><h3>{item.reasonCode === 'OTHER' ? 'Khác' : item.reasonCode} · {policy.reasons.find(r => r.code === item.reasonCode)?.label}</h3><p>{item.description}</p>

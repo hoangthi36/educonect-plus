@@ -1,13 +1,15 @@
+import { createHash } from 'node:crypto'
+import { classifyPublicComment } from './commentModeration.js'
 import { isObjectIdOrHexString } from 'mongoose'
 import User from '../models/User.js'
 import { validationError } from '../utils/httpError.js'
 import { recordAdminAudit } from './adminAudit.js'
-import { hasContact } from './connections.js'
-import { collection, ensure, scheduleRankRefresh, transaction } from './domain.js'
+import { afterCommit, collection, ensure, notify, scheduleRankRefresh, transaction } from './domain.js'
 import {
   CRITERIA_KEYS,
   ingestFinalReviewInputs,
   recalculateTutorStats,
+  refreshTutorRating,
   scoreReviewPayload,
 } from './ranking.js'
 import { decodeCursor, encodeCursor, normalizeText } from './tutors.js'
@@ -16,7 +18,7 @@ export const REVIEW_FORM_VERSION = 'criteria-v2'
 export const PERIOD_DAYS = 30
 const PERIOD_MS = PERIOD_DAYS * 24 * 60 * 60 * 1000
 const PERIOD_KEY_PATTERN = /^P[1-9]\d*$/
-const ADMIN_MODERATION_STATUSES = new Set(['pending', 'approved', 'rejected', 'all'])
+const ADMIN_MODERATION_STATUSES = new Set(['pending', 'approved', 'rejected', 'hidden', 'reported', 'all'])
 
 export const CRITERIA_META = Object.freeze([
   {
@@ -252,6 +254,7 @@ export async function submitPeriodicReview(teachingId, periodKeyRaw, body, authU
     const tutorId = String(record.tutorId)
     const reviewId = `${record._id}:${parentId}:${periodKey}`
     const existing = await collection('reviews').findOne({ _id: reviewId }, { session })
+    const commentChanged = Boolean(existing && (existing.comment !== input.comment || existing.shareComment !== input.shareComment))
 
     let commentModerationStatus = 'private'
     if (input.shareComment) {
@@ -263,7 +266,7 @@ export async function submitPeriodicReview(teachingId, periodKeyRaw, body, authU
       ) {
         commentModerationStatus = existing.commentModerationStatus
       } else {
-        commentModerationStatus = 'pending'
+        commentModerationStatus = classifyPublicComment(input.comment).status
       }
     }
 
@@ -285,6 +288,9 @@ export async function submitPeriodicReview(teachingId, periodKeyRaw, body, authU
           noLesson: input.noLesson,
           shareComment: input.shareComment,
           commentModerationStatus,
+          commentVersion: (existing?.commentVersion || 0) + (commentChanged ? 1 : 0),
+          commentModerationReason: input.shareComment && existing?.shareComment && existing.comment === input.comment ? existing.commentModerationReason || '' : input.shareComment ? classifyPublicComment(input.comment).reason : '',
+          moderationFlags: input.shareComment && existing?.shareComment && existing.comment === input.comment ? existing.moderationFlags || '' : input.shareComment ? classifyPublicComment(input.comment).reason : '',
           scoreUnits: scored.scoreUnits,
           status: scored.status,
           removed: Boolean(existing?.removed),
@@ -305,6 +311,8 @@ export async function submitPeriodicReview(teachingId, periodKeyRaw, body, authU
       { session },
     )
     await scheduleRankRefresh(tutorId, 'review', session)
+    await refreshTutorRating(tutorId, session)
+    afterCommit(session, 'teaching:changed', record)
 
     return {
       reviewId,
@@ -334,9 +342,40 @@ export async function submitPeriodicReview(teachingId, periodKeyRaw, body, authU
   }
 }
 
+function unsafeComment(text) {
+  return !text?.trim() || classifyPublicComment(text).contact
+}
+
+function maskedParent(name) {
+  if (!name || name === 'Phụ huynh' || unsafeComment(name) || !/^[\p{L}\p{M} ]+$/u.test(name)) return 'Phụ huynh'
+  const parts = name.normalize().split(/ +/)
+  return (parts.length > 1 ? parts[0] + ' ' : '') + parts.at(-1)[0] + '***'
+}
+
+function publicRating(doc) {
+  if (doc.status && doc.status !== 'SCORED') return null
+  const rating = Number.isSafeInteger(doc.scoreUnits) ? doc.scoreUnits / 60 : doc.stars
+  return Number.isFinite(rating) && rating >= 1 && rating <= 5 ? rating : null
+}
+
+// Upgrade only untouched legacy queue entries. Human decisions and reports stay in the queue.
+async function reconcileUnmoderatedComments(scope = {}) {
+  const filter = { ...scope, schemaVersion: 2, formVersion: REVIEW_FORM_VERSION, shareComment: true, commentModerationStatus: 'pending', reviewReported: { $ne: true },
+    removed: { $ne: true }, commentModeratedAt: null, commentModeratedBy: null,
+    commentModerationReason: { $in: [null, ''] }, moderationFlags: { $in: [null, ''] }, 'moderationHistory.0': { $exists: false } }
+  const docs = await collection('reviews').find(filter).toArray()
+  for (const doc of docs) {
+    const result = classifyPublicComment(doc.comment)
+    await collection('reviews').updateOne({ ...filter, _id: doc._id, comment: doc.comment }, { $set: {
+      commentModerationStatus: result.status, commentModerationReason: result.reason, moderationFlags: result.reason,
+    } })
+  }
+}
+
 export async function listPublicTutorReviews(tutorId, query = {}) {
   const id = typeof tutorId === 'string' ? tutorId.trim() : ''
   ensure(isObjectIdOrHexString(id), 404, 'Không tìm thấy gia sư.')
+  await reconcileUnmoderatedComments({ tutorId: id })
 
   const fields = {}
   let limit = 10
@@ -371,9 +410,11 @@ export async function listPublicTutorReviews(tutorId, query = {}) {
     .sort({ submittedAt: -1, _id: -1 })
     .toArray()
 
-  const page = docs.slice(offset, offset + limit)
+  const visible = docs.filter(doc => publicRating(doc) !== null && !unsafeComment(doc.comment))
+    .sort((a, b) => new Date(b.submittedAt ?? b.createdAt) - new Date(a.submittedAt ?? a.createdAt))
+  const page = visible.slice(offset, offset + limit)
   const nextOffset = offset + limit
-  const nextCursor = nextOffset < docs.length ? encodeCursor({ offset: nextOffset }) : null
+  const nextCursor = nextOffset < visible.length ? encodeCursor({ offset: nextOffset }) : null
   const parentNames = await loadUserDisplayNames(
     page.map((doc) => doc.parentId),
     'parent',
@@ -382,15 +423,14 @@ export async function listPublicTutorReviews(tutorId, query = {}) {
 
   return {
     items: page.map((doc) => ({
-      id: String(doc._id),
-      parentName: parentNames.get(String(doc.parentId)) || 'Phụ huynh',
-      periodKey: doc.periodKey || '',
-      rating: Number.isSafeInteger(doc.scoreUnits) ? doc.scoreUnits / 60 : null,
-      status: doc.status,
-      comment: doc.comment,
+      publicId: createHash('sha256').update(String(doc._id)).digest('hex'),
+      commentVersion: doc.commentVersion || 0,
+      parentName: maskedParent(parentNames.get(String(doc.parentId))),
+      rating: publicRating(doc),
+      comment: doc.comment.trim(),
       submittedAt: doc.submittedAt ?? doc.createdAt ?? null,
     })),
-    total: docs.length,
+    total: visible.length,
     nextCursor,
   }
 }
@@ -399,6 +439,7 @@ export async function listMyReviews(authUser, activeRole) {
   const userId = String(authUser.id)
   if (activeRole === 'parent') {
     await ingestAllFinalReviewInputs()
+    await reconcileUnmoderatedComments({ parentId: userId })
     const docs = await collection('reviews')
       .find({ parentId: userId })
       .sort({ submittedAt: -1, _id: -1 })
@@ -422,6 +463,8 @@ export async function listMyReviews(authUser, activeRole) {
         explanation: doc.explanation || '',
         shareComment: Boolean(doc.shareComment),
         commentModerationStatus: doc.commentModerationStatus || 'private',
+        commentVersion: doc.commentVersion || 0,
+        commentModerationReason: doc.commentModerationReason || '',
         removed: Boolean(doc.removed),
         submittedAt: doc.submittedAt ?? doc.createdAt ?? null,
       })),
@@ -429,8 +472,9 @@ export async function listMyReviews(authUser, activeRole) {
   }
 
   await ingestFinalReviewInputs(userId)
+  await reconcileUnmoderatedComments({ tutorId: userId })
   const docs = await collection('reviews')
-    .find({ tutorId: userId, removed: { $ne: true } })
+    .find({ tutorId: userId })
     .sort({ submittedAt: -1, _id: -1 })
     .limit(50)
     .toArray()
@@ -440,16 +484,28 @@ export async function listMyReviews(authUser, activeRole) {
     'Phụ huynh',
   )
 
+  const appeals = await collection('reviewReports').find({ actorId: userId, kind: 'appeal', reviewId: { $in: docs.map(doc => doc._id) } }).sort({ createdAt: -1 }).toArray()
+
   return {
     items: docs.map((doc) => ({
       id: String(doc._id),
+      publicId: createHash('sha256').update(String(doc._id)).digest('hex'),
+      tutorId: userId,
+      commentVersion: doc.commentVersion || 0,
+      removed: Boolean(doc.removed),
       teachingId: String(doc.teachingId || ''),
       parentName: parentNames.get(String(doc.parentId)) || 'Phụ huynh',
       periodKey: doc.periodKey || '',
       status: doc.status,
       rating: Number.isSafeInteger(doc.scoreUnits) ? doc.scoreUnits / 60 : null,
-      comment: doc.shareComment && doc.commentModerationStatus === 'approved' ? (doc.comment || '') : '',
+      comment: doc.shareComment && !unsafeComment(doc.comment) && !classifyPublicComment(doc.comment).reason.includes('nhạy cảm') ? (doc.comment || '') : '',
       commentModerationStatus: doc.commentModerationStatus || 'private',
+      appeal: appeals.filter(item => String(item.reviewId) === String(doc._id)).map(item => ({
+        id: item._id, reason: item.reason, evidenceIds: item.evidenceIds || [], evidenceRef: item.evidenceRef || '',
+        status: item.status || 'open', resolution: item.resolution ? {
+          decision: item.resolution.decision, reason: item.resolution.reason, decidedAt: item.resolution.decidedAt, removed: Boolean(item.resolution.removed),
+        } : null, commentVersion: item.commentVersion || 0, createdAt: item.createdAt,
+      })),
       submittedAt: doc.submittedAt ?? doc.createdAt ?? null,
     })),
   }
@@ -494,9 +550,10 @@ export async function listAdminReviews(query = {}) {
   if (Object.keys(fields).length) throw validationError(fields)
 
   await ingestAllFinalReviewInputs()
+  await reconcileUnmoderatedComments()
 
   const docs = await collection('reviews')
-    .find({ shareComment: true, comment: { $type: 'string', $ne: '' } })
+    .find({ $or: [{ shareComment: true, comment: { $type: 'string', $ne: '' } }, { reviewReported: true }] })
     .sort({ submittedAt: -1, _id: -1 })
     .toArray()
 
@@ -504,13 +561,17 @@ export async function listAdminReviews(query = {}) {
     pending: 0,
     approved: 0,
     rejected: 0,
+    hidden: 0,
+    reported: 0,
     all: docs.length,
   }
   for (const doc of docs) {
     const status = doc.commentModerationStatus || 'pending'
-    if (status === 'pending' || status === 'approved' || status === 'rejected') {
+    if (['pending', 'approved', 'rejected', 'hidden'].includes(status)) {
       counts[status] += 1
     }
+    if (status === 'rejected') counts.hidden += 1
+    if (doc.reviewReported) counts.reported += 1
   }
 
   const [tutorNames, parentNames] = await Promise.all([
@@ -521,7 +582,7 @@ export async function listAdminReviews(query = {}) {
   const qNorm = normalizeText(q)
   const matched = docs.filter((doc) => {
     const modStatus = doc.commentModerationStatus || 'pending'
-    if (rawStatus !== 'all' && modStatus !== rawStatus) return false
+    if (rawStatus === 'reported' ? !doc.reviewReported : rawStatus === 'hidden' ? !['hidden', 'rejected'].includes(modStatus) : rawStatus !== 'all' && modStatus !== rawStatus) return false
     if (!qNorm) return true
     const tutorName = tutorNames.get(String(doc.tutorId)) || ''
     const parentName = parentNames.get(String(doc.parentId)) || ''
@@ -540,6 +601,7 @@ export async function listAdminReviews(query = {}) {
   const page = matched.slice(offset, offset + limit)
   const nextOffset = offset + limit
   const nextCursor = nextOffset < matched.length ? encodeCursor({ offset: nextOffset }) : null
+  const reports = await collection('reviewReports').find({ reviewId: { $in: page.map(doc => doc._id) } }).sort({ createdAt: -1 }).toArray()
 
   return {
     items: page.map((doc) => ({
@@ -557,10 +619,22 @@ export async function listAdminReviews(query = {}) {
       shareComment: Boolean(doc.shareComment),
       commentModerationStatus: doc.commentModerationStatus || 'pending',
       commentModerationReason: doc.commentModerationReason || '',
+      moderationFlags: doc.moderationFlags || '',
+      reviewReported: Boolean(doc.reviewReported),
+      reportReasons: doc.reportReasons || [],
+      reports: reports.filter(item => String(item.reviewId) === String(doc._id)).map(item => ({
+        id: item._id, kind: item.kind || 'report', actorRole: item.actorRole, reason: item.reason,
+        evidenceIds: item.evidenceIds || [], evidenceRef: item.evidenceRef || '', status: item.status || 'open',
+        snapshot: item.snapshot || null, commentVersion: item.commentVersion || 0, resolution: item.resolution || null, createdAt: item.createdAt,
+      })),
+      commentVersion: doc.commentVersion || 0,
+      reportRevision: doc.reportRevision || 0,
+      moderationVersion: doc.moderationVersion || 0,
+      moderationHistory: doc.moderationHistory || [],
       commentModeratedBy: doc.commentModeratedBy || null,
       commentModeratedAt: doc.commentModeratedAt ?? null,
       removed: Boolean(doc.removed),
-      hasContactWarning: hasContact(doc.comment || ''),
+      hasContactWarning: Boolean(doc.comment) && unsafeComment(doc.comment),
       submittedAt: doc.submittedAt ?? doc.createdAt ?? null,
     })),
     counts,
@@ -575,7 +649,7 @@ export async function moderateAdminReview(reviewId, body = {}, authUser, { autoR
 
   const fields = {}
   const decision = typeof body?.decision === 'string' ? body.decision.trim() : ''
-  if (decision !== 'approved' && decision !== 'rejected') {
+  if (!['approved', 'rejected', 'hidden'].includes(decision)) {
     fields.decision = 'Quyết định kiểm duyệt phải là approved hoặc rejected.'
   }
 
@@ -586,29 +660,34 @@ export async function moderateAdminReview(reviewId, body = {}, authUser, { autoR
   }
 
   let reason = ''
-  const reasonRequired = decision === 'rejected' || removeFromScore
+  const reasonRequired = true
   if (body?.reason !== undefined && body.reason !== null) {
     if (typeof body.reason !== 'string') {
       fields.reason = 'Lý do kiểm duyệt phải là chuỗi.'
     } else {
       reason = body.reason.trim()
       if (reasonRequired && !reason) {
-        fields.reason = 'Vui lòng nhập lý do khi từ chối hoặc gỡ phiếu khỏi điểm.'
+        fields.reason = 'Vui lòng nhập lý do quyết định.'
       } else if (reason.length > 500) {
         fields.reason = 'Lý do kiểm duyệt tối đa 500 ký tự.'
       }
     }
   } else if (reasonRequired) {
-    fields.reason = 'Vui lòng nhập lý do khi từ chối hoặc gỡ phiếu khỏi điểm.'
+    fields.reason = 'Vui lòng nhập lý do quyết định.'
   }
 
+  if (removeFromScore && !['fraud', 'wrong_subject', 'ineligible'].includes(body.invalidityReason)) fields.invalidityReason = "Chọn căn cứ vô hiệu hóa lượt đánh giá."
   if (Object.keys(fields).length) throw validationError(fields)
 
   const txResult = await transaction(async (session) => {
     const review = await collection('reviews').findOne({ _id: id }, { session })
     ensure(review, 404, 'Không tìm thấy phiếu đánh giá.')
+    for (const key of ['commentVersion', 'reportRevision', 'moderationVersion']) {
+      if (body[key] !== undefined) ensure(body[key] === (review[key] || 0), 409, 'Nhận xét hoặc báo cáo đã thay đổi. Hãy tải lại trước khi xử lý.')
+    }
 
     if (decision === 'approved') {
+      ensure(!unsafeComment(review.comment), 409, 'Nhận xét trống hoặc chứa thông tin liên hệ.')
       ensure(review.shareComment && review.comment, 409, 'Phiếu này không có nhận xét công khai để duyệt.')
     }
 
@@ -616,21 +695,32 @@ export async function moderateAdminReview(reviewId, body = {}, authUser, { autoR
     const prevRemoved = Boolean(review.removed)
     const nextRemoved = removeFromScore ? true : restoreToScore ? false : prevRemoved
     const now = new Date()
+    const resolution = { decision, reason, actorId: String(authUser.id), decidedAt: now, removed: nextRemoved,
+      invalidityReason: removeFromScore ? body.invalidityReason : null, commentVersion: review.commentVersion || 0,
+      snapshot: { comment: review.comment || '', rating: publicRating(review), shareComment: Boolean(review.shareComment) } }
 
     await collection('reviews').updateOne(
       { _id: id },
       {
         $set: {
           commentModerationStatus: decision,
+          reviewReported: false,
+          ...(removeFromScore ? { invalidityReason: body.invalidityReason } : restoreToScore ? { invalidityReason: null } : {}),
           commentModerationReason: reason,
           commentModeratedBy: String(authUser.id),
           commentModeratedAt: now,
           removed: nextRemoved,
           updatedAt: now,
         },
+        $inc: { moderationVersion: 1 },
+        $push: { moderationHistory: resolution },
       },
       { session },
     )
+    await collection('reviewReports').updateMany({ reviewId: id, status: { $ne: 'resolved' } }, { $set: { status: 'resolved', resolution } }, { session })
+    for (const [recipientId, recipientRole] of [[String(review.tutorId), 'tutor'], [String(review.parentId), 'parent']]) {
+      await notify(`review:${id}:${(review.moderationVersion || 0) + 1}:${recipientRole}`, recipientId, 'reviewDecided', String(review.tutorId), session, recipientRole)
+    }
 
     const action = removeFromScore
       ? 'review_reject_and_remove'
@@ -645,8 +735,8 @@ export async function moderateAdminReview(reviewId, body = {}, authUser, { autoR
         targetId: id,
         action,
         reason,
-        before: { commentModerationStatus: prevStatus, removed: prevRemoved },
-        after: { commentModerationStatus: decision, removed: nextRemoved },
+        before: { commentModerationStatus: prevStatus, removed: prevRemoved, commentVersion: review.commentVersion || 0, comment: review.comment || '', reportRevision: review.reportRevision || 0 },
+        after: { commentModerationStatus: decision, removed: nextRemoved, invalidityReason: resolution.invalidityReason, moderationVersion: (review.moderationVersion || 0) + 1 },
         referenceId: String(review.tutorId || ''),
       },
       session,
@@ -655,6 +745,7 @@ export async function moderateAdminReview(reviewId, body = {}, authUser, { autoR
     const scoreAffected = nextRemoved !== prevRemoved
     if (scoreAffected) {
       await scheduleRankRefresh(String(review.tutorId), 'review_moderation', session)
+      await refreshTutorRating(String(review.tutorId), session)
     }
 
     return {
@@ -682,4 +773,59 @@ export async function moderateAdminReview(reviewId, body = {}, authUser, { autoR
     },
     scoreRecalculated: autoRefresh && txResult.scoreAffected,
   }
+}
+
+export async function reportPublicReview(tutorId, publicId, body, actor, role) {
+  ensure(['parent', 'tutor'].includes(role), 403, 'Vai trò không có quyền gửi báo cáo nhận xét.')
+  ensure(/^[a-f0-9]{64}$/.test(publicId), 404, "Không tìm thấy nhận xét.")
+  const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
+  ensure(reason.length >= 5 && reason.length <= 500, 400, "Nhập lý do từ 5 đến 500 ký tự.")
+  const isAppeal = body?.kind === 'appeal'
+  const evidenceRef = typeof body?.evidenceRef === 'string' ? body.evidenceRef.trim() : ''
+  ensure(evidenceRef.length <= 1000, 400, 'Tham chiếu bằng chứng tối đa 1000 ký tự.')
+  const evidenceIds = body?.evidenceIds ?? []
+  ensure(Array.isArray(evidenceIds) && evidenceIds.length <= 3 && evidenceIds.every(id => typeof id === 'string' && id.length <= 100) && new Set(evidenceIds).size === evidenceIds.length, 400, 'Chọn tối đa 3 tệp bằng chứng khác nhau.')
+  if (isAppeal) ensure(evidenceIds.length || evidenceRef.length >= 5, 400, 'Kháng nghị cần tệp hoặc tham chiếu bằng chứng.')
+  return transaction(async session => {
+    const rows = await collection('reviews').find({ tutorId, shareComment: true }, { session }).toArray()
+    const review = rows.find(row => createHash('sha256').update(String(row._id)).digest('hex') === publicId)
+    const owner = role === 'tutor' && String(review?.tutorId) === String(actor.id)
+    if (isAppeal) ensure(owner, 403, 'Chỉ gia sư được đánh giá mới có quyền kháng nghị.')
+    ensure(review && (owner && isAppeal ? Boolean(review.comment?.trim()) : ['approved', 'hidden'].includes(review.commentModerationStatus)), 404, "Không tìm thấy nhận xét.")
+    if (isAppeal) ensure(!unsafeComment(review.comment) && !classifyPublicComment(review.comment).reason.includes('nhạy cảm'), 409, 'Nhận xét này chứa thông tin riêng và chưa được công khai.')
+    ensure(String(review.parentId) !== String(actor.id), 403, "Bạn không thể báo cáo nhận xét của chính mình.")
+    if (body?.commentVersion !== undefined) ensure(body.commentVersion === (review.commentVersion || 0), 409, 'Nhận xét đã thay đổi. Hãy tải lại.')
+    const reportId = createHash('sha256').update(`${review._id}:${actor.id}:${review.commentVersion || 0}`).digest('hex')
+    const previous = await collection('reviewReports').findOne({ _id: reportId }, { session })
+    if (previous) return { received: true, reportId, status: previous.status || 'open' }
+    for (const id of evidenceIds) {
+      const evidence = await collection('reportEvidence').findOne({ _id: id }, { session })
+      ensure(evidence && String(evidence.uploaderId) === String(actor.id) && evidence.uploaderRole === role && evidence.caseId === null && !evidence.reviewReportId, 403, 'Tệp bằng chứng không thuộc bạn hoặc đã gắn với yêu cầu khác.')
+    }
+    await collection('reviewReports').insertOne({ _id: reportId, reviewId: review._id, actorId: String(actor.id), actorRole: role,
+      kind: isAppeal ? 'appeal' : 'report', reason, evidenceIds, evidenceRef, status: 'open', commentVersion: review.commentVersion || 0,
+      snapshot: { comment: review.comment || '', rating: publicRating(review), commentModerationStatus: review.commentModerationStatus }, createdAt: new Date() }, { session })
+    if (evidenceIds.length) await collection('reportEvidence').updateMany({ _id: { $in: evidenceIds }, uploaderId: String(actor.id), caseId: null, reviewReportId: { $exists: false } }, { $set: { reviewReportId: reportId } }, { session })
+    await collection('reviews').updateOne({ _id: review._id }, { $set: { reviewReported: true }, $addToSet: { reportReasons: reason }, $inc: { reportCount: 1, reportRevision: 1 } }, { session })
+    const admins = await collection('users').find({ role: 'admin', accountStatus: 'active', adminPermissions: 'cases' }, { session, projection: { _id: 1 } }).toArray()
+    for (const admin of admins) await notify(`review-report:${reportId}:${admin._id}`, String(admin._id), 'reviewReported', publicId, session, 'admin')
+    return { received: true }
+  })
+}
+
+export async function updateOwnReviewComment(id, body, actor) {
+  ensure(typeof body?.comment === 'string' && body.comment.length <= 1000, 400, 'Nhận xét tối đa 1000 ký tự.')
+  return transaction(async session => {
+    const review = await collection('reviews').findOne({ _id: id, parentId: actor.id }, { session })
+    ensure(review, 404, 'Không tìm thấy đánh giá của bạn.')
+    const comment = body.comment.trim()
+    const shareComment = Boolean(comment && body.shareComment === true)
+    // Replaying unchanged text must not undo a moderator's decision or flags.
+    if (comment === review.comment && shareComment === review.shareComment) return { commentModerationStatus: review.commentModerationStatus, reason: review.commentModerationReason || '' }
+    ensure(body.commentVersion === (review.commentVersion || 0), 409, 'Nhận xét đã thay đổi. Hãy tải lại.')
+    const result = shareComment ? classifyPublicComment(comment) : { status: 'private', reason: '' }
+    await collection('reviews').updateOne({ _id: review._id }, { $set: { comment, shareComment, commentModerationStatus: result.status, commentModerationReason: result.reason, moderationFlags: result.reason, commentVersion: (review.commentVersion || 0) + 1, updatedAt: new Date() } }, { session })
+    afterCommit(session, 'teaching:changed', { parentId: review.parentId, tutorId: review.tutorId })
+    return { commentModerationStatus: result.status, reason: result.reason }
+  })
 }

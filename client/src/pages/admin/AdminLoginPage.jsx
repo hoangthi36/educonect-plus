@@ -63,7 +63,7 @@ function AdminLoginPage() {
         <div className="admin-login-card__brand">
           <img src="/brand/educonect-logo.png" alt="" width="40" height="40" />
           <div>
-            <span className="eyebrow">Educonect+ · Nội bộ</span>
+            <span className="eyebrow">Educonnect+ · Nội bộ</span>
             <h1>Đăng nhập quản trị</h1>
           </div>
         </div>

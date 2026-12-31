@@ -10,9 +10,10 @@ export function vnDate(value, time = false) {
     year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) }).format(new Date(value))
 }
 export function parseVnDate(value, time = true) {
-  const match = String(value).trim().match(time ? /^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/ : /^(\d{2})\/(\d{2})\/(\d{4})$/)
+  const match = String(value).trim().match(time ? /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{1,2})$/ : /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
   if (!match) return null
-  const [, d, m, y, h = '00', min = '00'] = match
+  const [, rawDay, rawMonth, y, rawHour = '00', rawMinute = '00'] = match
+  const [d, m, h, min] = [rawDay, rawMonth, rawHour, rawMinute].map(part => part.padStart(2, '0'))
   const date = new Date(`${y}-${m}-${d}T${h}:${min}:00+07:00`)
   if (!Number.isFinite(+date) || vnDate(date) !== `${d}/${m}/${y}` || Number(h) > 23 || Number(min) > 59) return null
   return date.toISOString()

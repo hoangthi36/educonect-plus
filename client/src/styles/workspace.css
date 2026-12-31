@@ -1,11 +1,11 @@
 .workspace { display:grid;grid-template-columns:215px minmax(0,1fr);gap:24px;align-items:start }
 .workspace .container { width:100% }
 .workspace-nav { position:sticky;top:100px;margin:36px 0;display:grid;gap:13px;color:#132B58 }
-.workspace-nav a.active,.workspace-nav a:hover { color:#008C95;font-weight:700 }
+.workspace-nav a.active,.workspace-nav a:hover { color:#008C95;font-weight: 600 }
 .workspace-nav strong { border-bottom:1px solid #dde6f4;padding-bottom:12px }
 .workspace :is(article,section,dd,details,p,div),.post-card { overflow-wrap:anywhere;min-width:0 }
 .workspace input, .workspace select, .workspace textarea, .dashboard-card img { max-width:100%;min-width:0 }
-.dashboard-card button:not(.button), .workspace button:not(.button),.form-message button { cursor:pointer;color:#006971;padding:6px;border:1px solid #dde6f4;border-radius:8px;background:white }
+:where(.dashboard-card, .workspace) button:where(:not(.button)), .form-message button { cursor:pointer;color:var(--primary);padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface) }
 .dashboard-card dialog,.workspace dialog { width:min(92vw,620px);max-height:88vh;overflow:auto;margin:auto;border:1px solid #dde6f4 }
 dialog::backdrop { background:#132b5866 }
 @media(max-width:960px){

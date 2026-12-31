@@ -1,3 +1,5 @@
+import ActionMenu from '../components/ActionMenu.jsx'
+import ExpandableText from '../components/ExpandableText.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams, useLocation, useParams } from 'react-router-dom'
 import { subjectOptions } from '../subjects.js'
@@ -934,6 +936,39 @@ function PostFeedPage() {
 
                 return (
                   <article className="post-card" key={post._id}>
+                    <div className="post-card__overflow"><ActionMenu label="Thao tác bài đăng">                      {isOwner && !id && <Link className="button button--outline button--small" to={`/posts/${post._id}`}>Xem chi tiết</Link>}
+                      {isOwner && post.status==='draft' && <button className="button button--danger button--small" onClick={async()=>{if(!window.confirm("Xóa bản nháp này?"))return;try{await mutate(`/api/posts/${post._id}`,{version:post.version},"DELETE");refresh()}catch(e){setActionMessage({kind:"error",text:e.message})}}}>Xóa bản nháp</button>}
+                      {isOwner && !['hidden', 'closed'].includes(post.status) ? (
+                        <>
+                          <button
+                            type="button"
+                            className="button button--outline button--small"
+                            disabled={busy}
+                            onClick={() => navigate(`/posts/${post._id}/edit`)}
+                          >
+                            Sửa
+                          </button>
+                          {post.status!=='draft' && <button
+                            type="button"
+                            className="button button--danger button--small"
+                            disabled={busy}
+                            onClick={() => setClosingPost(post)}
+                          >
+                            Đóng bài
+                          </button>}
+                        </>
+                      ) : null}
+                      {canReport ? (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          disabled={busy}
+                          onClick={() => setReportPost(post)}
+                        >
+                          Báo cáo
+                        </button>
+                      ) : null}
+</ActionMenu></div>
                     <div className="post-card__topline">
                       <span className={`post-type ${post.kind === 'parent_need' ? 'post-type--parent' : ''}`}>
                         {post.type}
@@ -960,7 +995,7 @@ function PostFeedPage() {
                         post.authorName
                       )}
                     </p>
-                    <p>{post.content}</p>
+                    <ExpandableText lines={id ? 1000 : 3}>{post.content}</ExpandableText>
 
                     {tab === 'mine' && post.moderationReason ? (
                       <p className="muted">Ghi chú kiểm duyệt: {post.moderationReason}</p>
@@ -994,28 +1029,6 @@ function PostFeedPage() {
                     </dl>
 
                     <div className="post-card__actions">
-                      {isOwner && !id && <Link className="button button--outline button--small" to={`/posts/${post._id}`}>Xem</Link>}
-                      {isOwner && post.status==='draft' && <button className="button button--danger button--small" onClick={async()=>{if(!window.confirm("Xóa bản nháp này?"))return;try{await mutate(`/api/posts/${post._id}`,{version:post.version},"DELETE");refresh()}catch(e){setActionMessage({kind:"error",text:e.message})}}}>Xóa bản nháp</button>}
-                      {isOwner && !['hidden', 'closed'].includes(post.status) ? (
-                        <>
-                          <button
-                            type="button"
-                            className="button button--outline button--small"
-                            disabled={busy}
-                            onClick={() => navigate(`/posts/${post._id}/edit`)}
-                          >
-                            Sửa
-                          </button>
-                          {post.status!=='draft' && <button
-                            type="button"
-                            className="button button--danger button--small"
-                            disabled={busy}
-                            onClick={() => setClosingPost(post)}
-                          >
-                            Đóng bài
-                          </button>}
-                        </>
-                      ) : null}
                       {!user && post.status === 'published' ? (
                         <Link className="button button--outline button--small" to="/login?next=/posts">
                           Đăng nhập để quan tâm
@@ -1034,16 +1047,6 @@ function PostFeedPage() {
                       ) : null}
                       {!mineRoute && post.status==='closed' && <button disabled className="button button--outline">Bài đã đóng</button>}
                       {restriction && !isOwner && <small>{restriction}</small>}
-                      {canReport ? (
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          disabled={busy}
-                          onClick={() => setReportPost(post)}
-                        >
-                          Báo cáo
-                        </button>
-                      ) : null}
                     </div>
                   </article>
                 )

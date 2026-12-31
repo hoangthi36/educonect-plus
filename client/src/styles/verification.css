@@ -80,7 +80,7 @@
   margin-left: 6px;
   color: var(--teal-deep);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .verification-file small {
@@ -148,7 +148,7 @@
 .tutor-verification .verification-stepper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; list-style: none; padding: 0; margin: 0; }
 .verification-stepper li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 14px; border-bottom: 3px solid var(--border); padding-bottom: 10px; word-break: normal; overflow-wrap: normal; }
 .verification-stepper li.is-complete { color: var(--teal-deep); border-color: var(--teal); }
-.verification-stepper li[aria-current="step"] { font-weight: 700; }
+.verification-stepper li[aria-current="step"] { font-weight: 600; }
 .verification-stepper li > span { display: grid; place-items: center; flex: 0 0 26px; width: 26px; height: 26px; border: 1px solid currentColor; border-radius: 50%; }
 .verification-upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .verification-upload { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px dashed #a9bdd5; border-radius: 12px; background: #fbfcfe; min-width: 0; }

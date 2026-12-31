@@ -2,8 +2,11 @@ import { afterCommit, collection, ensure } from './domain.js'
 
 export function notificationScope(user, role) {
   const scope = { recipientId: user.id, recipientRole: role }
-  if (role === 'admin' && !user.adminPermissions.includes('tokens')) {
-    scope.type = { $nin: ['paymentPaid', 'sandboxPaymentPaid'] }
+  if (role === 'admin') {
+    const excluded = []
+    if (!user.adminPermissions.includes('tokens')) excluded.push('paymentPaid', 'sandboxPaymentPaid')
+    if (!user.adminPermissions.includes('cases')) excluded.push('reviewReported')
+    if (excluded.length) scope.type = { $nin: excluded }
   }
   return scope
 }

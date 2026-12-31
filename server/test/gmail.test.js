@@ -29,7 +29,7 @@ test('Gmail adapter sends OTP and recovery mail from the authenticated address a
   })
   await delivery.deliverOtp('recipient@example.test', '012345')
   await delivery.deliverReset('recipient@example.test', 'https://educonect.example/recovery#fixture')
-  assert.deepEqual(messages[0].from, { name: 'Educonect+', address: 'sender@gmail.com' })
+  assert.deepEqual(messages[0].from, { name: 'Educonnect+', address: 'sender@gmail.com' })
   assert.deepEqual(messages[0].to, { address: 'recipient@example.test' })
   assert.match(messages[0].text, /012345/)
   assert.match(messages[0].text, /10 phút/)

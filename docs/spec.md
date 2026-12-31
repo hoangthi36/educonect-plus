@@ -1,10 +1,10 @@
-# Educonect+ | Đặc tả nghiệp vụ và giao diện
+# Educonnect+ | Đặc tả nghiệp vụ và giao diện
 
 **Kết nối đúng người – Trao gửi niềm tin – Đồng hành cùng tri thức**
 
-Educonect+ kết nối phụ huynh với gia sư dạy trực tiếp 1–1 cho học sinh lớp 1–12, người học ngoại ngữ và các chương trình chứng chỉ. Gia sư mua quyền kết nối bằng Token. Phụ huynh trả học phí trực tiếp cho gia sư theo thỏa thuận.
+Educonnect+ kết nối phụ huynh với gia sư dạy trực tiếp 1–1 cho học sinh lớp 1–12, người học ngoại ngữ và các chương trình chứng chỉ. Gia sư mua quyền kết nối bằng Token. Phụ huynh trả học phí trực tiếp cho gia sư theo thỏa thuận.
 
-Bản 18/12/2026. Giữ nhận diện Educonect+. Mọi màn hình nghiệp vụ dùng dữ liệu từ hệ thống thật theo mục 3.1. Nhật ký phiên chỉ mô tả thời điểm bàn giao.
+Bản 18/12/2026. Giữ nhận diện Educonnect+. Mọi màn hình nghiệp vụ dùng dữ liệu từ hệ thống thật theo mục 3.1. Nhật ký phiên chỉ mô tả thời điểm bàn giao.
 
 [Kiến trúc](architecture.md) · [Chi tiết module](modules/) · [Quy tắc agent](agent.md)
 
@@ -145,7 +145,7 @@ Các hệ số là đề xuất để nhóm duyệt qua kiểm thử. Quy địn
 | Tỷ lệ đánh giá tốt | 100 × G/N, G là số phiếu từ 4,0 sao trở lên | Công khai trên trang chi tiết, kèm G/N |
 | Ưu tiên P | 0–100 theo công thức dưới đây | Gia sư và admin xem thành phần, lịch sử thay đổi, ngày hết phạt. P/20 là quy đổi nội bộ thang 5 |
 
-Chỉ phụ huynh có giao dịch xác nhận học hợp lệ mới được chấm 1–5 sao nguyên trên từng tiêu chí theo UC10.6, mỗi 30 ngày một phiếu và một phiếu cuối khi nghỉ. Mỗi cặp tài khoản đóng góp **một phiếu** cho R, G và P. Lấy phiếu có điểm hợp lệ mới nhất theo đợt học và kỳ đánh giá, phiếu cuối ưu tiên trong cùng đợt. Phiếu cũ gửi muộn không đè kỳ mới. Khi gỡ phiếu gian lận, quay về phiếu hợp lệ gần nhất. Lưu lịch sử. Bồi hoàn Token không tự xóa đánh giá có thật. Bỏ qua lời mời không phát sinh phiếu. Khi N = 0, công khai “Chưa có đánh giá”, R và tỷ lệ tốt là null.
+Chỉ phụ huynh có giao dịch xác nhận học hợp lệ mới được chấm 1–5 sao nguyên trên từng tiêu chí theo UC10.6, mỗi 30 ngày một phiếu và một phiếu cuối khi nghỉ. Mỗi cặp tài khoản đóng góp **một phiếu** cho R, G và P. Lấy phiếu có điểm hợp lệ mới nhất theo đợt học và kỳ đánh giá, phiếu cuối ưu tiên trong cùng đợt. Phiếu cũ gửi muộn không đè kỳ mới. Khi gỡ phiếu gian lận, quay về phiếu hợp lệ gần nhất. Lưu lịch sử. Bồi hoàn Token không tự xóa đánh giá có thật. Bỏ qua lời mời không phát sinh phiếu. Khi N = 0, công khai “Gia sư chưa có đánh giá”, R và tỷ lệ tốt là null.
 
 #### UC10.2 · Công thức và mức cộng
 
@@ -223,7 +223,7 @@ Gia sư có 8 phiếu 5 sao, 2 phiếu 4 sao, H = 12, G = 10, M = 8, T = 20. R =
 2. Với dưới 3 dòng có sao, cho phép gửi phản hồi định tính và hoàn thành popup nghỉ. Ghi trạng thái FEEDBACK_ONLY, không tính vào S, N, G, M và không thay phiếu đại diện cũ. Giao dịch kết nối vẫn có thể đóng góp M theo UC10.2. Hủy trước buổi đầu có lựa chọn “Chưa diễn ra buổi học” để đánh dấu cả 5 dòng chưa quan sát.
 3. Nhận xét theo gợi ý “Điều gia sư làm tốt”, “Điều cần cải thiện” và “Khác”. Định kỳ có thể bỏ qua nhận xét. Khi phụ huynh kết thúc, yêu cầu phản hồi bằng một nhận xét hoặc lý do chưa thể đánh giá. Lý do nghỉ riêng tư. Nhận xét công khai cần được người viết chọn chia sẻ và qua kiểm duyệt. Góp ý Khác về tiêu chí chuyển admin xem xét khi sửa biểu mẫu phiên bản sau.
 4. Lấy một phiếu có điểm đại diện mỗi cặp theo UC10.1. S = tổng r của N cặp. G đếm r ≥ 4 bằng giá trị gốc. Với năm trọng số bằng nhau, có thể lưu số nguyên u = 60 × r, tính G bằng u ≥ 240 và S = tổng u / 60. Chỉ làm tròn khi xuất giao diện. Mỗi cặp có trọng số ngang nhau dù chấm 3 hay 5 dòng.
-5. Mỗi tiêu chí trên trang hồ sơ hiện trung bình và số người chấm riêng từ cùng tập phiếu đại diện. Bỏ qua giá trị chưa quan sát. Nếu chưa ai chấm, hiển thị “Chưa có dữ liệu”. Không lấy trung bình của năm dòng tổng hợp để tính R vì mẫu số có thể khác nhau.
+5. Hồ sơ công khai chỉ hiện R trên thang 5 sao với một chữ số thập phân và N lượt đánh giá hợp lệ theo UC10.1. Khi N = 0 chỉ hiện “Gia sư chưa có đánh giá”. API công khai loại điểm thành phần, trọng số, tỷ lệ tốt và Ranking. Giữ dữ liệu chi tiết cho xử lý nội bộ, thống kê và quản trị. Chỉ hiện nhận xét có điểm hợp lệ, được chọn chia sẻ, đã duyệt, chưa gỡ và không chứa thông tin liên hệ. Che tên phụ huynh (Nguyễn T***), hiện sao của phiếu, nội dung và thời gian, mới nhất trước. Hiện tối đa ba nhận xét mỗi lần, có nút “Xem thêm” khi còn dữ liệu. Không có nhận xét thì chỉ hiện R và N nếu N > 0.
 6. Ví dụ A chấm 5, 4, 5, 4, 3 nên r = 4,2. B chấm 4, 4, 3, chưa rõ, chưa rõ nên r = 11/3. R = 3,9333… hiển thị 3,9/5, N = 2, G = 1, tỷ lệ tốt 50%, Q = 3,9810. Nếu cả năm mục trong ảnh đều 4, phiếu được 4,0/5.
 
 #### UC10.7 · Danh mục tố cáo và bằng chứng
@@ -269,7 +269,7 @@ P03 chỉ xét hành vi trên nền tảng. Việc đối soát và thanh toán 
 
 ### 3.1. Nhận diện và bố cục
 
-Kế thừa logo EC+, tên Educonect+, slogan và bố cục của [trang chủ](https://educonect-plus.vercel.app/). Theo mẫu thiết kế gốc, dùng navy `#132B58` cho tiêu đề, teal `#008C95` để nhấn, vàng `#FFD34D` cho hành động chính, nền `#F4F7FC`, viền `#DDE6F4` và đỏ `#B42318` cho cảnh báo. Thẻ nền trắng bo góc. Mỗi trạng thái có nhãn chữ.
+Kế thừa logo EC+, tên Educonnect+, slogan và bố cục của [trang chủ](https://educonect-plus.vercel.app/). Theo mẫu thiết kế gốc, dùng navy `#132B58` cho tiêu đề, teal `#008C95` để nhấn, vàng `#FFD34D` cho hành động chính, nền `#F4F7FC`, viền `#DDE6F4` và đỏ `#B42318` cho cảnh báo. Thẻ nền trắng bo góc. Mỗi trạng thái có nhãn chữ.
 
 Trang công khai có header, khối giới thiệu hai cột, ô tìm môn và khu vực, danh mục môn, hồ sơ nổi bật, quy trình ba bước và hai lối đăng ký. Nội dung ba bước là **Tìm người phù hợp → Đồng ý trao đổi → Xác nhận học**. Hai nút đăng ký chọn sẵn vai trò tương ứng.
 
@@ -327,10 +327,50 @@ Xem [đặc tả Admin](modules/admin.md) cho CRUD hai nhóm người dùng, hai
 
 ## 5. Tham chiếu
 
-- [Giao diện Educonect+](https://educonect-plus.vercel.app/) · [Bảng tin](https://educonect-plus.vercel.app/posts)
+- [Giao diện Educonnect+](https://educonect-plus.vercel.app/) · [Bảng tin](https://educonect-plus.vercel.app/posts)
 - [Preply – các bước tạo và xét duyệt hồ sơ gia sư](https://help.preply.com/en/articles/4175138-register-to-teach-on-preply)
 - [TeacherOn – kết nối và sử dụng credit](https://www.teacheron.com/guide/how-it-works-teachers)
 - [Gia Sư Việt – biểu mẫu nhu cầu phụ huynh](https://giasuviet.net.vn/dang-ky-tim-gia-su/)
 - [Trung tâm Gia sư HCM – biểu mẫu gia sư](https://www.trungtamgiasuhcm.vn/m/dang-ky-lam-gia-su.html)
 
-Các nền tảng tham khảo cung cấp ví dụ thiết kế biểu mẫu và luồng kết nối. Mức phí, quyền và các mốc xử lý của Educonect+ được quy định tại các UC phía trên.
+Các nền tảng tham khảo cung cấp ví dụ thiết kế biểu mẫu và luồng kết nối. Mức phí, quyền và các mốc xử lý của Educonnect+ được quy định tại các UC phía trên.
+
+## Kế hoạch UI/UX tổng hợp · 30/12/2026
+
+Đây là bản tổng hợp các yêu cầu đã được người dùng duyệt, bổ sung quy trình đánh giá và kháng nghị. Các điều chỉnh trong mục này thay thế mô tả giao diện/quy trình cũ nếu có khác biệt; giữ lịch sử triển khai trong các biên bản phiên.
+
+| Phần | Kết quả cần đạt | Kiểm chứng |
+|---|---|---|
+| Quy chuẩn | Be Vietnam Pro; chữ 13/14/16/20/24px, độ đậm 400/500/600. Primary #14284B, chữ #1F2937, phụ #6B7280, viền #E5E7EB, nền #F7F8FA, khối trắng, lỗi #B42318. Vàng chỉ cho sao/cảnh báo. Khoảng cách 4/8/12/16/24/32px, bo góc 8px, ít bóng, không gradient/in hoa trang trí | CSS variables, desktop/mobile, tương phản/focus |
+| Giảm chữ | Một tiêu đề rõ ràng, bỏ mô tả hiển nhiên/lặp; mô tả dài 2–3 dòng có Xem thêm; trợ giúp bấm được. Giữ học phí, điều kiện giữ/trừ/hoàn Token và cảnh báo quan trọng | Kiểm tra từng vùng và trạng thái |
+| Header | Educonnect+ (hai chữ n). Logo kèm slogan bên dưới tên: Kết nối đúng người – Trao gửi niềm tin – Đồng hành cùng tri thức, hiển thị trên các trang Client và footer; không lặp trong hero. Desktop khoảng 64px, mobile 96px để đọc đủ slogan; menu/thông báo/avatar/tên, email và đăng xuất trong menu, mục chọn gạch chân. Sidebar Admin giữ nhãn Quản trị nội bộ | Khách/phụ huynh/gia sư/admin, bàn phím/mobile; slogan không bị ẩn ở breakpoint |
+| ActionMenu | Một component React dùng chung, dấu ••• ngang. Icon/label, quyền/trạng thái do caller, disabled/loading, nhóm/divider, danger cuối menu, xác nhận thao tác ảnh hưởng lớn. Một menu mở, đóng ngoài/Escape/chọn action, trả focus, không kích hoạt card/dòng, portal chống cắt và tự đổi hướng | Menu đầu/cuối bảng, cuộn, Tab/arrow/Escape; không thêm nghiệp vụ qua menu |
+| Tìm gia sư | Lọc ngang Môn/Lớp/Khu vực/Học phí/Bộ lọc khác có khoảng cách; drawer trên điện thoại; bỏ hộp Cách sắp xếp. Thẻ có ảnh hoặc chữ cái, tên/xác minh/giới thiệu/kinh nghiệm/trường/môn-lớp/khu vực/giá-thời lượng/Xem hồ sơ; không lặp môn; chưa có sao là Gia sư mới | Lọc cùng offer, cursor, thiếu ảnh, trống/lỗi/thử lại/xóa lọc |
+| Hồ sơ công khai | Gia sư xem gia sư khác ở chế độ công khai, không có CTA kết nối. API không trả điện thoại/email/địa chỉ cụ thể/tệp riêng/số kết nối/giao dịch | Kiểm tra response và truy cập theo vai trò |
+| Bảng tin/Bài của tôi | Cột 600–680px; người đăng/thời gian/tiêu đề/môn-lớp-khu vực-giá/mô tả ngắn. Gửi yêu cầu hoặc Mở trò chuyện là hành động chính; quản lý/báo cáo trong menu; tiêu đề mở chi tiết; giữ nút tạo bài và trạng thái | Tạo/sửa/đóng/báo cáo theo quyền cũ, không thêm mở lại/xóa chưa hỗ trợ |
+| Chat/Lớp | Đang trao đổi có Đề xuất học; chỉ ghim đề xuất chờ xác nhận, giữ phí/lịch và Xác nhận/Cần sửa trực tiếp. Xác nhận xong bỏ ghim/thẻ lặp, có mốc trạng thái và Xem lớp học đúng kết nối. Kết thúc có lịch sử, giữ hội thoại. Báo cáo/đóng trong menu; quyền liên hệ/tệp và Token giữ nguyên | API/Socket.IO thật, version/proposalId, gửi lặp, giữ/dùng/trả đúng Token, mobile |
+| Chuông tin nhắn | Mỗi tin văn bản/tệp hợp lệ mới tạo một thông báo Bạn có tin nhắn mới cho phía nhận đúng vai trò, kể cả đang ở trang khác hoặc ngoại tuyến. Chuông cập nhật realtime khi online, bấm mở đúng hội thoại và đánh dấu thông báo đã đọc. Retry cùng tin không tạo thêm thông báo; không đưa nội dung tin/tệp riêng vào chuông, không coi ACK là đã đọc hội thoại | Hai chiều, ngoại tuyến/đăng nhập lại, quyền, rollback, gửi lặp và Token không đổi |
+| Quản trị | Sidebar gọn, nội dung rộng sau sidebar, một tiêu đề, tìm kiếm ngắn, tab/lọc một hàng và drawer nâng cao. Không ID dài ở danh sách; Đang sử dụng thay Chưa xóa mềm; trống là —; ngày dd/mm/yyyy cả ô chọn. Click dòng/Enter/Space mở chi tiết; thao tác phụ trong menu | 375/768/1366/1920px, dòng và menu không kích hoạt lẫn nhau |
+| Hỗ trợ | Một cột: gợi ý thực theo vai trò/trạng thái, hướng dẫn nhanh, FAQ accordion, nút mở form yêu cầu và danh sách phiếu. Link thẳng đến xác minh, Token, đề xuất cần xác nhận, lớp cần đánh giá. Không suy diễn dữ liệu chưa tải | Chưa xác minh, hết Token, chờ đề xuất, đủ điều kiện đánh giá, deep link |
+| UC10/Chính sách | Một trang Tố cáo và khiếu nại với ba tab phản ánh gia sư/phụ huynh/nhận xét công khai. Chính sách trong drawer, bản đang áp dụng hiển thị trước; lưu/xác nhận, backend tạo phiên bản và audit nguyên tử, có lịch sử, tương thích route cũ. Mẫu cần xem trước/xác nhận; không tự công bố nháp, sửa mức phạt hoặc hồi tố | Khởi tạo lặp/đồng thời, lỗi công bố, stale version, quyết định cũ |
+| Đánh giá/nhận xét/kháng nghị | Điểm do phụ huynh đủ điều kiện gửi và tự tổng hợp; gia sư không duyệt. Comment xử lý theo ma trận bên dưới. Gia sư kháng nghị nhận xét của mình bằng lý do/bằng chứng; Admin xử lý, lưu lịch sử | Phân quyền API, chống trùng, điểm không đổi vì chỉ ẩn/báo cáo văn bản |
+
+### Ma trận xử lý đánh giá
+
+| Dữ liệu | Xử lý |
+|---|---|
+| Điểm 5 tiêu chí và sao tổng hợp | Tự ghi nhận/tính theo công thức và phiếu đại diện hiện hành, không chờ gia sư hoặc Admin duyệt; không bắt buộc viết nhận xét |
+| Nhận xét tích cực hoặc tiêu cực hợp lệ | Tự công khai khi phụ huynh đồng ý chia sẻ, không dùng số sao thấp làm lý do kiểm duyệt |
+| Nhận xét chứa liên hệ/địa chỉ cụ thể | Không công khai; nêu lý do và cho sửa lại, giữ nguyên Rating |
+| Dấu hiệu xúc phạm/spam/thông tin nhạy cảm | Chuyển hàng chờ Admin; regex không kết luận vi phạm hoặc áp phạt |
+| Cáo buộc nghiêm trọng hoặc dấu hiệu vu khống | Admin xác minh; nhãn trung tính Cáo buộc cần xác minh, không tự khẳng định đúng/sai |
+| Nhận xét bị báo cáo/kháng nghị | Admin hậu kiểm; không tự ẩn/xóa hoặc giảm điểm chỉ vì có báo cáo |
+| Đánh giá nghi gian lận/sai đối tượng/không đủ điều kiện | Admin xác minh; chỉ vô hiệu hóa khi có căn cứ, lý do, audit và tính lại điểm, chống tác động lặp |
+
+### Quyền kháng nghị và vận hành nhận xét
+
+- Gia sư chỉ kháng nghị nhận xét về chính mình, cung cấp lý do và bằng chứng/tham chiếu; không sửa/xóa/duyệt Rating hay Comment của phụ huynh.
+- Dùng cơ chế upload/đọc bằng chứng UC10 hiện có; kiểm tra chủ sở hữu, vai trò, loại/kích thước và tệp chưa gắn vụ khác. Bằng chứng không xuất hiện trong API hồ sơ công khai.
+- Admin có thể giữ nhận xét, ẩn/khôi phục văn bản hoặc vô hiệu/khôi phục Rating nếu đã xác minh. Mọi quyết định có lý do, người xử lý, thời gian, snapshot và nhật ký. Đổi văn bản khi Admin đang xem phải tải lại trước quyết định để tránh xử lý nhầm phiên bản.
+- Màn Nhận xét công khai trình bày danh sách gọn: gia sư, phụ huynh, thời gian, sao, nội dung, lý do đánh dấu; các tab Chờ duyệt/Bị báo cáo/Đã công khai/Đã ẩn. Giữ Ẩn/Cho phép trực tiếp khi cần xử lý thường xuyên, thao tác phụ trong ActionMenu. Không có Tạo vụ việc ở tab này.
+- Giữ các phiên/CSRF/route hiện có, nghiệp vụ Token/thanh toán/kết nối/lớp, công thức Rating/Ranking, ngưỡng và xử phạt. Không tạo số liệu/đánh giá giả; test dùng DB cô lập; không tự commit/push/deploy hoặc áp dụng chính sách production.

@@ -1,3 +1,7 @@
+import AdminDateInput from '../../components/AdminDateInput.jsx'
+import ActionMenu from '../../components/ActionMenu.jsx'
+import Drawer from '../../components/Drawer.jsx'
+import ExpandableText from '../../components/ExpandableText.jsx'
 import { formatAdminDate } from '../../utils/adminFormat.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -28,7 +32,7 @@ const FILTER_STATUS_OPTIONS = [
   { value: 'draft', label: 'Nháp' },
   { value: 'closed', label: 'Đã đóng' },
   { value: 'pending_images', label: 'Có ảnh chờ duyệt OCR' },
-  { value: 'deleted', label: 'Đã xóa mềm' },
+  { value: 'deleted', label: 'Đã xóa' },
 ]
 
 const IMAGE_STATUS_LABELS = Object.freeze({
@@ -91,6 +95,7 @@ function draftFromPost(post) {
 }
 
 function AdminPostsPage() {
+  const [previewPost, setPreviewPost] = useState(null)
   const { user, mutate } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [reloadCount, setReloadCount] = useState(0)
@@ -374,6 +379,7 @@ function AdminPostsPage() {
 
   return (
     <div className="admin-stack">
+      {previewPost && <Drawer title="Chi tiết bài đăng" onClose={() => setPreviewPost(null)}><h3>{previewPost.title}</h3><p>{previewPost.authorName || '—'}</p><p>{[previewPost.subject, previewPost.level, previewPost.location].filter(Boolean).join(' · ')}</p><p>Học phí: {previewPost.fee ? Number(previewPost.fee).toLocaleString('vi-VN') + ' đ/buổi' : 'Thỏa thuận'}</p><ExpandableText lines={1000}>{previewPost.content}</ExpandableText></Drawer>}
       <div className="admin-tabs-bar">
         <div className="admin-tabs" role="tablist" aria-label="Loại bài đăng">
           {KIND_TABS.map((tab) => (
@@ -721,16 +727,16 @@ function AdminPostsPage() {
           </label>
           <label className="form-field">
             <span>Từ ngày</span>
-            <input
-              type="date"
+            <AdminDateInput
+
               value={filters.from}
               onChange={(e) => updateParams({ from: e.target.value })}
             />
           </label>
           <label className="form-field">
             <span>Đến ngày</span>
-            <input
-              type="date"
+            <AdminDateInput
+
               value={filters.to}
               onChange={(e) => updateParams({ to: e.target.value })}
             />
@@ -766,7 +772,7 @@ function AdminPostsPage() {
                 </thead>
                 <tbody>
                   {state.items.map((post) => (
-                    <tr key={post._id}>
+                    <tr key={post._id} data-openable="true" tabIndex={0} aria-label="Xem chi tiết" onClick={event => { if (!event.target.closest('button, a, input, select, textarea, summary')) (() => setPreviewPost(post))(event) }} onKeyDown={event => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); (() => setPreviewPost(post))(event) } }}>
                       <td data-label="Tiêu đề">
                         <strong>{post.title}</strong>
                       </td>
@@ -785,8 +791,9 @@ function AdminPostsPage() {
                       </td>
                       <td data-label="Công khai đầu">{formatAdminDate(post.firstPublishedAt)}</td>
                       <td data-label="Phiên bản">v{post.version}</td>
-                      <td data-label="Thao tác">
+                      <td data-label="Thao tác"><ActionMenu label="Thao tác">
                         <div className="admin-actions-row">
+                          <button type="button" onClick={() => setPreviewPost(post)}>Xem chi tiết</button>
                           {post.deletedAt ? (
                             <button
                               type="button"
@@ -811,7 +818,7 @@ function AdminPostsPage() {
                                   setEditor(draftFromPost(post))
                                 }}
                               >
-                                Sửa / Xem
+                                Chỉnh sửa
                               </button>
                               {post.status !== 'published' && (
                                 <button
@@ -833,9 +840,7 @@ function AdminPostsPage() {
                                     setReasonText('')
                                     setReasonAction({ post, type: 'hide' })
                                   }}
-                                >
-                                  Ẩn
-                                </button>
+                                >Ẩn bài đăng</button>
                               )}
                               <button
                                 type="button"
@@ -846,9 +851,7 @@ function AdminPostsPage() {
                                   setReasonText('')
                                   setReasonAction({ post, type: 'needs_edit' })
                                 }}
-                              >
-                                Cần sửa
-                              </button>
+                              >Yêu cầu chỉnh sửa</button>
                               <button
                                 type="button"
                                 className="button button--danger button--small"
@@ -858,13 +861,11 @@ function AdminPostsPage() {
                                   setReasonText('')
                                   setReasonAction({ post, type: 'soft_delete' })
                                 }}
-                              >
-                                Xóa mềm
-                              </button>
+                              >Xóa bài đăng</button>
                             </>
                           )}
                         </div>
-                      </td>
+                      </ActionMenu></td>
                     </tr>
                   ))}
                 </tbody>

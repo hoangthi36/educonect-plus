@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { dashboardPathForRole, useAuth } from '../features/auth/AuthContext.jsx'
+import { useAuth } from '../features/auth/AuthContext.jsx'
 import { getPrimaryNavItems } from '../utils/navigation.js'
 import Brand from './Brand.jsx'
 import NotificationBell from './NotificationBell.jsx'
+import AccountMenu from './AccountMenu.jsx'
 
 function SiteHeader() {
   const auth = useAuth()
@@ -13,7 +14,6 @@ function SiteHeader() {
     .map(item => item.to !== '/connections' ? item : auth.user.tutorLocked
       ? { label: 'Hỗ trợ', to: '/support' } : { label: 'Tin nhắn', to: '/connections' })
   const [isOpen, setIsOpen] = useState(false)
-  const [logoutError, setLogoutError] = useState('')
   const menuButtonRef = useRef(null)
   const location = useLocation()
 
@@ -37,21 +37,11 @@ function SiteHeader() {
 
   const closeMenu = () => setIsOpen(false)
 
-  const handleLogout = async () => {
-    setLogoutError('')
-    try {
-      await auth.logout()
-      closeMenu()
-    } catch (error) {
-      setLogoutError(error.message)
-    }
-  }
 
   return (
     <header className="site-header">
       <div className="site-header__inner container">
         <Brand onNavigate={closeMenu} />
-        <NotificationBell />
 
         <button
           ref={menuButtonRef}
@@ -96,18 +86,7 @@ function SiteHeader() {
             {auth.status === 'loading' ? (
               <span className="header-auth-status" role="status">Đang kiểm tra phiên…</span>
             ) : auth.user ? (
-              <>
-                <Link
-                  className="button button--ghost button--small"
-                  to={dashboardPathForRole(auth.user.role)}
-                  onClick={closeMenu}
-                >
-                  {auth.user.name}
-                </Link>
-                <button className="button button--primary button--small" type="button" onClick={handleLogout}>
-                  Đăng xuất
-                </button>
-              </>
+              null
             ) : (
               <>
                 <Link className="button button--ghost button--small" to="/login" onClick={closeMenu}>
@@ -118,9 +97,9 @@ function SiteHeader() {
                 </Link>
               </>
             )}
-            {logoutError && <span className="header-auth-error" role="alert">{logoutError}</span>}
           </div>
         </div>
+        <div className="header-utilities"><NotificationBell />{auth.user && <AccountMenu />}</div>
       </div>
     </header>
   )

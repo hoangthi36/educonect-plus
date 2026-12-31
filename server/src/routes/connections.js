@@ -60,7 +60,8 @@ export function connectionsRouter(protect) {
     ensure(c.status === 'confirmed', 403)
     const file = await collection('chatFiles').findOne({ _id: req.params.file, connectionId: c._id })
     ensure(file, 404)
-    res.set('Content-Disposition', 'attachment').type(file.mime).send(Buffer.from(file.bytes.buffer))
+    res.set('Content-Disposition', file.mime.startsWith('image/') ? 'inline' : 'attachment')
+      .type(file.mime).send(Buffer.isBuffer(file.bytes) ? file.bytes : Buffer.from(file.bytes.buffer))
   })
   return router
 }

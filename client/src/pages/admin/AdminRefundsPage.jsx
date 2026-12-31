@@ -1,3 +1,4 @@
+import ActionMenu from '../../components/ActionMenu.jsx'
 import { formatAdminDateTime as formatVnTime } from '../../utils/adminFormat.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -512,7 +513,7 @@ function AdminRefundsPage() {
               </thead>
               <tbody>
                 {state.items.map((refund) => (
-                  <tr key={refund._id}>
+                  <tr key={refund._id} data-openable="true" tabIndex={0} aria-label="Xem chi tiết" onClick={event => { if (!event.target.closest('button, a, input, select, textarea, summary')) (() => loadDetail(refund._id))(event) }} onKeyDown={event => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); (() => loadDetail(refund._id))(event) } }}>
                     <td data-label="Kết nối &amp; Vụ việc">
                       <strong>{refund.connectionId}</strong>
                       <div><small className="muted">Vụ: {refund.caseId.slice(0, 8)}... · Lớp: {refund.teachingId}</small></div>
@@ -535,7 +536,7 @@ function AdminRefundsPage() {
                         {STATUS_LABELS[refund.status] || refund.status}
                       </span>
                     </td>
-                    <td data-label="Thao tác">
+                    <td data-label="Thao tác"><ActionMenu label="Thao tác">
                       <div className="admin-actions-row">
                         <button
                           type="button"
@@ -575,7 +576,7 @@ function AdminRefundsPage() {
                           </button>
                         ) : null}
                       </div>
-                    </td>
+                    </ActionMenu></td>
                   </tr>
                 ))}
               </tbody>

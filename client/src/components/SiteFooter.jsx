@@ -30,7 +30,7 @@ function SiteFooter() {
         </div>
       </div>
       <div className="container site-footer__bottom">
-        <span>© 2026 Educonect+</span>
+        <span>© 2026 Educonnect+</span>
       </div>
     </footer>
   )

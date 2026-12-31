@@ -34,6 +34,7 @@ import {
 } from '../services/adminPosts.js'
 import {
   createDraftPolicy,
+  applyReportPolicy,
   getReportPolicy,
   publishReportPolicy,
   retireReportPolicy,
@@ -234,6 +235,9 @@ export function createAdminRouter(protect, { postOcrAdapter = null, payosConfigu
   }))
 
   const policies = requirePermission('policies')
+  router.post('/report-policies/apply', policies, protect, asyncHandler(async (req, res) => {
+    res.json({ policy: await applyReportPolicy(req.body, req.authUser) })
+  }))
   router.get('/report-policies/:id', policies, asyncHandler(async (req, res) => {
     res.json({ policy: await getReportPolicy(req.params.id) })
   }))

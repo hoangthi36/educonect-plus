@@ -29,5 +29,5 @@ export default function Uc10Modal({ title, children, footer, onClose, busy = fal
       <div className="uc10-modal__body">{children}</div>
       {footer && <footer className="uc10-modal__foot">{footer}</footer>}
     </section>
-  </div>, document.body)
+  </div>, document.querySelector('dialog.side-drawer[open]') || document.body)
 }

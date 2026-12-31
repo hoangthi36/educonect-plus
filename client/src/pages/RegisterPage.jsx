@@ -42,7 +42,7 @@ function RegisterPage() {
       <div className="container auth-page__grid">
         <div className="auth-page__intro">
           <span className="eyebrow">Đăng ký thật</span>
-          <h1>Tạo tài khoản Educonect+</h1>
+          <h1>Tạo tài khoản Educonnect+</h1>
           <p>Đăng ký công khai chỉ dành cho phụ huynh và gia sư. Tài khoản quản trị không thể tạo từ biểu mẫu này.</p>
         </div>
         {challenge ? <EmailVerification challenge={challenge} onChallenge={setChallenge}

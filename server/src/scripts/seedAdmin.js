@@ -7,7 +7,7 @@ import { normalizeEmail } from '../utils/validation.js'
 const config = readConfig()
 const email = normalizeEmail(process.env.ADMIN_EMAIL)
 const password = process.env.ADMIN_PASSWORD
-const name = process.env.ADMIN_NAME?.trim() || 'Quản trị Educonect+'
+const name = process.env.ADMIN_NAME?.trim() || 'Quản trị Educonnect+'
 
 if (!email || !email.includes('@')) throw new Error('ADMIN_EMAIL không hợp lệ.')
 if (typeof password !== 'string' || password.length < 12 || password.length > 128) {

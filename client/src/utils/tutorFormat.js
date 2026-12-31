@@ -42,7 +42,7 @@ export function formatVnd(value) {
 }
 
 export function formatRating(ratingAvg, ratingCount) {
-  if (!ratingCount || !Number.isFinite(ratingAvg)) return 'Chưa có đánh giá'
+  if (!ratingCount || !Number.isFinite(ratingAvg)) return 'Gia sư mới'
   return `${ratingAvg.toFixed(1)} ★ (${ratingCount} phụ huynh)`
 }
 

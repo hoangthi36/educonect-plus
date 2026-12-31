@@ -1,3 +1,4 @@
+import ActionMenu from '../../components/ActionMenu.jsx'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Result } from '../../components/Resource.jsx'
 import RevenueChart from '../../components/admin/RevenueChart.jsx'
@@ -7,6 +8,7 @@ import { formatAdminDateTime, formatAdminMonth } from '../../utils/adminFormat.j
 const MONTH_CHOICES = ['3', '6', '12', '24']
 
 function AdminOverviewPage() {
+  const openAdminDetails = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const rawMonths = searchParams.get('months') || '12'
@@ -80,12 +82,12 @@ function AdminOverviewPage() {
                     <thead><tr><th>Loại</th><th>Tiêu đề</th><th>Trạng thái</th><th>Thời gian</th><th>Xử lý</th></tr></thead>
                     <tbody>
                       {data.queues.map((item) => (
-                        <tr key={item.type + '-' + item.id}>
+                        <tr key={item.type + '-' + item.id} data-openable="true" tabIndex={0} aria-label="Xem chi tiết" onClick={event => { if (!event.target.closest('button, a, input, select, textarea, summary')) (() => openAdminDetails(item.to))(event) }} onKeyDown={event => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); (() => openAdminDetails(item.to))(event) } }}>
                           <td data-label="Loại">{item.typeLabel}</td>
                           <td data-label="Tiêu đề">{item.title}</td>
                           <td data-label="Trạng thái"><span className="admin-badge">{item.status}</span></td>
                           <td data-label="Thời gian"><time dateTime={item.createdAt ?? undefined}>{formatAdminDateTime(item.createdAt)}</time></td>
-                          <td data-label="Xử lý"><Link className="button button--outline button--small" to={item.to}>Xử lý</Link></td>
+                          <td data-label="Xử lý"><ActionMenu label="Thao tác"><Link className="button button--outline button--small" to={item.to}>Xử lý</Link></ActionMenu></td>
                         </tr>
                       ))}
                     </tbody>

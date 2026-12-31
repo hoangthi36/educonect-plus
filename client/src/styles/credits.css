@@ -40,7 +40,7 @@
   margin: 0;
   font-size: var(--control-font);
 }
-.credit-payment dd { margin: 0; font-weight: 700; }
+.credit-payment dd { margin: 0; font-weight: 600; }
 @media (max-width: 700px) {
   .credit-payment { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .credit-payment dl { font-size: var(--label-font); }
@@ -82,7 +82,7 @@
   margin: 4px 0 0;
   font-size: 1.625rem;
   line-height: 1.25;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -102,7 +102,7 @@
 
 .credit-panel summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .credit-empty {

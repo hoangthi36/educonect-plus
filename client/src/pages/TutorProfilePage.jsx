@@ -1,3 +1,6 @@
+import ReviewReportForm from '../components/ReviewReportForm.jsx'
+import ActionMenu from '../components/ActionMenu.jsx'
+import ExpandableText from '../components/ExpandableText.jsx'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import ReportModal from '../components/ReportModal.jsx'
@@ -5,9 +8,7 @@ import { Result } from '../components/Resource.jsx'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { useResource } from '../features/auth/useResource.js'
 import {
-  criteriaLabels,
   documentKindLabels,
-  formatRating,
   formatVnd,
 } from '../utils/tutorFormat.js'
 import NotFoundPage from './NotFoundPage.jsx'
@@ -29,13 +30,48 @@ function formatReviewDate(value) {
   return vnDate(date)
 }
 
+function Stars({ rating }) {
+  return <div className="review-stars" role="img" aria-label={rating.toFixed(1) + '/5 sao'}>
+    <span style={{ width: rating * 20 + '%' }}>★★★★★</span>★★★★★
+  </div>
+}
+
+function ReviewPage({ tutorId, cursor = '' }) {
+  const { user } = useAuth()
+  const [report, setReport] = useState(null)
+  const [notice, setNotice] = useState('')
+  const ownProfile = user?.role === 'tutor' && user.id === tutorId
+  const [expanded, setExpanded] = useState(false)
+  const { data, error, reload } = useResource('/api/reviews/tutor/' + encodeURIComponent(tutorId)
+    + '?limit=3&cursor=' + encodeURIComponent(cursor))
+  if (error) return <p role="alert">{error} <button onClick={reload}>Thử lại</button></p>
+  if (!data) return <p role="status">Đang tải nhận xét…</p>
+  if (!data.items.length) return null
+  return <>
+    {report && <ReviewReportForm review={report} tutorId={tutorId} appeal={ownProfile} onClose={() => setReport(null)} onSubmitted={() => { setReport(null); setNotice(ownProfile ? 'Đã gửi kháng nghị.' : 'Đã gửi báo cáo.') }} />}
+    {notice && <p role="status">{notice}</p>}
+    <ul className="public-reviews-list">
+      {data.items.map((review, index) => (
+        <li className="public-review-item" key={index}>
+          <div className="public-review-item__head">
+            <span className="review-avatar" aria-hidden="true">{review.parentName.split(' ').at(-1)[0]}</span>
+            <div><strong>{review.parentName}</strong><Stars rating={review.rating} /></div>
+            <time className="muted">{formatReviewDate(review.submittedAt)}</time>
+          </div>
+          <ExpandableText>{review.comment}</ExpandableText>
+          {user && ['parent', 'tutor'].includes(user.role) && review.publicId && <ActionMenu actions={[{ label: ownProfile ? 'Kháng nghị nhận xét' : 'Báo cáo nhận xét', onClick: () => { setReport(review); setNotice('') } }]} />}
+        </li>
+      ))}
+    </ul>
+    {data.nextCursor && (expanded
+      ? <ReviewPage tutorId={tutorId} cursor={data.nextCursor} />
+      : <button className="button button--outline button--small" onClick={() => setExpanded(true)}>Xem thêm</button>)}
+  </>
+}
+
 function Profile({ tutor }) {
   const { user, mutate } = useAuth()
   const navigate = useNavigate()
-  const reviewsResource = useResource('/api/reviews/tutor/' + encodeURIComponent(tutor.id))
-  const canSeePriority = user?.role === 'tutor' && user.id === tutor.id
-    || user?.role === 'admin' && user.permissions?.includes('accounts') && user.permissions?.includes('ranking')
-  const ranking = useResource(canSeePriority ? user.role === 'admin' ? '/api/admin/tutors/' + tutor.id + '/ranking' : '/api/me/tutor-ranking' : null)
   const connections = useResource(user?.role === 'parent' ? '/api/connections' : null)
   const existing = connections.data?.items.find(item => item.tutorId === tutor.id && item.parentId === user?.id && !item.endedAt && ['pending', 'chat', 'confirmed'].includes(item.status))
   const requestId = useRef(crypto.randomUUID())
@@ -49,9 +85,6 @@ function Profile({ tutor }) {
   const subjects = Array.isArray(tutor.subjects) ? tutor.subjects : []
   const availability = Array.isArray(tutor.availability) ? tutor.availability : []
   const verifiedDocs = (tutor.verifiedDocuments || []).filter((kind) => documentKindLabels[kind])
-  const criteriaSummary = Object.keys(criteriaLabels).map(code => (tutor.criteriaSummary || []).find(item => item.code === code) || { code, count: 0, avg: null })
-  const publicReviews = reviewsResource.data?.items ?? []
-  const hasRatingSummary = tutor.ratingCount > 0 && Number.isFinite(tutor.ratingAvg)
   const hasAbout = Boolean(tutor.introduction || tutor.approach || tutor.experience || tutor.achievements)
 
   const sendConnect = async () => {
@@ -85,7 +118,7 @@ function Profile({ tutor }) {
               </div>
               <div>
                 <span className="tutor-card__caption">
-                  Đã xác minh · {formatRating(tutor.ratingAvg, tutor.ratingCount)}
+                  Đã xác minh
                 </span>
                 <h1>{name}</h1>
                 {tutor.headline && <p className="profile-headline">{tutor.headline}</p>}
@@ -106,23 +139,23 @@ function Profile({ tutor }) {
               <h2>Giới thiệu &amp; phương pháp</h2>
               {hasAbout ? (
                 <>
-                  {tutor.introduction && <p>{tutor.introduction}</p>}
+                  {tutor.introduction && <ExpandableText>{tutor.introduction}</ExpandableText>}
                   {tutor.approach && (
                     <>
                       <h2>Phương pháp đồng hành</h2>
-                      <p>{tutor.approach}</p>
+                      <ExpandableText>{tutor.approach}</ExpandableText>
                     </>
                   )}
                   {tutor.experience && (
                     <>
                       <h2>Kinh nghiệm</h2>
-                      <p>{tutor.experience}</p>
+                      <ExpandableText>{tutor.experience}</ExpandableText>
                     </>
                   )}
                   {tutor.achievements && (
                     <>
                       <h2>Thành tích</h2>
-                      <p>{tutor.achievements}</p>
+                      <ExpandableText>{tutor.achievements}</ExpandableText>
                     </>
                   )}
                 </>
@@ -182,60 +215,19 @@ function Profile({ tutor }) {
 
             <article className="profile-card">
               <h2>Đánh giá từ phụ huynh</h2>
-              {hasRatingSummary ? (
+              {tutor.ratingCount > 0 && tutor.ratingAvg >= 1 && Number.isFinite(tutor.ratingAvg) ? (
                 <>
                   <div className="rating-summary">
-                    <strong>{tutor.ratingAvg.toFixed(1)}/5 ★</strong>
-                    <span>{tutor.ratingCount} phụ huynh đã đánh giá</span>
-                    {Number.isFinite(tutor.positiveRate) && (
-                      <span>Tỷ lệ đánh giá tốt (≥ 4,0★): {Math.round(tutor.positiveRate)}%</span>
-                    )}
+                    <strong>{tutor.ratingAvg.toFixed(1)}</strong>
+                    <div><Stars rating={tutor.ratingAvg} /><span>{tutor.ratingCount} lượt đánh giá</span></div>
                   </div>
+                  <ReviewPage key={tutor.id} tutorId={tutor.id} />
                 </>
-              ) : <p>Chưa có đánh giá sao.</p>}
-                  {criteriaSummary.length > 0 && (
-                    <ul className="criteria-list">
-                      {criteriaSummary.map((item) => (
-                        <li key={item.code}>
-                          <span>{criteriaLabels[item.code] || item.code}</span>
-                          <strong>
-                            {Number.isFinite(item.avg) && item.count > 0
-                              ? `${item.avg.toFixed(1)}/5 (${item.count})`
-                              : 'Chưa có dữ liệu'}
-                          </strong>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-              {publicReviews.length > 0 ? (
-                <ul className="public-reviews-list">
-                  {publicReviews.map((review) => (
-                    <li className="public-review-item" key={review.id}>
-                      <div className="public-review-item__head">
-                        <strong>{review.parentName}</strong>
-                        <span className="muted">
-                          {Number.isFinite(review.rating) ? `${review.rating.toFixed(1)}/5 ★ · ` : ''}
-                          {formatReviewDate(review.submittedAt)}
-                        </span>
-                      </div>
-                      <p>{review.comment}</p>
-                    </li>
-                  ))}
-                </ul>
-              ) : !hasRatingSummary ? (
-                <p>Chưa có đánh giá.</p>
-              ) : null}
+              ) : <p className="muted review-empty">Gia sư chưa có đánh giá</p>}
             </article>
           </div>
 
           <aside className="profile-sidebar">
-            {canSeePriority && <article className="profile-card"><h2>Điểm ưu tiên</h2>
-              {ranking.error ? <p role="alert">{ranking.error} <button onClick={ranking.reload}>Thử lại</button></p>
-                : !ranking.data ? <p role="status">Đang tải điểm ưu tiên…</p>
-                  : Number.isFinite(ranking.data.stats?.priorityScore) ? <strong>{ranking.data.stats.priorityScore.toFixed(2)}/100</strong>
-                    : <p>Chưa có kết quả tính điểm.</p>}
-            </article>}
             <div className="profile-card profile-cta-card">
               <span>Mức phí tham khảo</span>
               <strong>
@@ -276,23 +268,10 @@ function Profile({ tutor }) {
                   {connectError && <p className="form-message form-message--error" role="alert">{connectError}</p>}
                   {connections.error && <p role="alert">{connections.error} <button onClick={connections.reload}>Thử lại</button></p>}
                   <small>Gửi yêu cầu không mất phí; liên hệ chỉ mở sau khi xác nhận học.</small>
-                  <button
-                    className="button button--ghost button--small"
-                    type="button"
-                    onClick={() => setReporting(true)}
-                  >
-                    Báo cáo hồ sơ
-                  </button>
+                  <ActionMenu actions={[{ label: 'Báo cáo hồ sơ', onClick: () => setReporting(true) }]} />
                   {reportNotice ? <p className="form-message form-message--success" role="status">{reportNotice}</p> : null}
                 </>
-              ) : user.role === 'tutor' ? (
-                <>
-                  <p>Chỉ vai trò phụ huynh có thể gửi yêu cầu trao đổi từ hồ sơ gia sư.</p>
-                  <Link className="button button--outline" to="/account/profile">
-                    Chuyển vai trò
-                  </Link>
-                </>
-              ) : (
+              ) : user.role === 'tutor' ? null : (
                 <p>Tài khoản quản trị không gửi yêu cầu kết nối.</p>
               )}
             </div>

@@ -1,3 +1,7 @@
+import MyReviewComments from './MyReviewComments.jsx'
+import TutorReviewAppeals from './TutorReviewAppeals.jsx'
+import ActionMenu from '../components/ActionMenu.jsx'
+import { useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import CriteriaReviewForm from '../components/CriteriaReviewForm.jsx'
 import ReportModal from '../components/ReportModal.jsx'
@@ -136,7 +140,9 @@ function TeachingPanel({ connectionView = false }) {
     }
   }
 
-  const records = teaching.data?.items ?? []
+  const [viewParams] = useSearchParams()
+  const selectedConnection = connectionView ? viewParams.get('connection') : null
+  const records = (teaching.data?.items ?? []).filter(item => !selectedConnection || item.connectionId === selectedConnection)
   const activeRecords = records.filter((item) => item.status === 'active')
   const endedRecords = records.filter((item) => item.status === 'ended')
   const pendingFinalCount = user?.role === 'parent'
@@ -165,6 +171,7 @@ function TeachingPanel({ connectionView = false }) {
   return (
     <section id="reviews" className="admin-stack" aria-label="Quản lý lớp học và thông báo">
       {!connectionView && <CaseActions />}
+      {user.role === 'tutor' ? <TutorReviewAppeals /> : <MyReviewComments />}
       <article className="dashboard-card admin-stack">
         <div className="dashboard-card__heading teaching-heading">
           <div>
@@ -350,14 +357,7 @@ function TeachingPanel({ connectionView = false }) {
                       <span className="muted">Đã mời phụ huynh gửi phiếu đánh giá cuối.</span>
                     ) : null}
 
-                    <button
-                      type="button"
-                      className="button button--ghost button--small"
-                      disabled={busy}
-                      onClick={() => setReportTarget(record)}
-                    >
-                      Báo cáo
-                    </button>
+                    <ActionMenu actions={[{ label: 'Báo cáo', disabled: busy, onClick: () => setReportTarget(record) }]} />
                   </div>
                 </article>
               )

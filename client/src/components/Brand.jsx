@@ -6,14 +6,14 @@ function Brand({ footer = false, onNavigate }) {
       className={`brand${footer ? ' brand--footer' : ''}`}
       to="/"
       onClick={onNavigate}
-      aria-label="Educonect+ — về trang chủ"
+      aria-label="Educonnect+ — về trang chủ"
     >
       <span className="brand__mark" aria-hidden="true">
         <img src="/brand/educonect-logo.png" alt="" />
       </span>
       <span className="brand__copy">
-        <strong>Educonect+</strong>
-        <small>Kết nối đúng người – Trao gửi niềm tin – Đồng hành cùng tri thức</small>
+        <strong>Educonnect+</strong>
+        <small className="brand__tagline">Kết nối đúng người – Trao gửi niềm tin – Đồng hành cùng tri thức</small>
       </span>
     </Link>
   )

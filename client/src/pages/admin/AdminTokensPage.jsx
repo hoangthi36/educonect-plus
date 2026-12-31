@@ -1,3 +1,4 @@
+import { formatAdminReference } from '../../utils/adminFormat.js'
 import { formatAdminDateTime as formatVnDateTime } from '../../utils/adminFormat.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -351,13 +352,13 @@ function AdminTokensPage() {
                 <tbody>
                   {state.items.map((item) => (
                     <tr key={item.id}>
-                      <td data-label="Mã đơn"><code>{item.id}</code>{item.sandbox && <div className="admin-badge">Sandbox · Giả lập</div>}
+                      <td data-label="Mã đơn"><code>{formatAdminReference(item.id)}</code>{item.sandbox && <div className="admin-badge">Sandbox · Giả lập</div>}
                         {item.provider === 'payos' && <div className="admin-badge">PayOS</div>}
                         {item.provider === 'free' && <div className="admin-badge">Miễn phí · 0đ</div>}
                       </td>
                       <td data-label="Gia sư">
                         <strong>{item.tutorName || item.tutorId}</strong>
-                        <div><code>{item.tutorId}</code></div>
+                        <div><code>{formatAdminReference(item.tutorId)}</code></div>
                       </td>
                       <td data-label="Số tiền / Token">{formatVnd(item.amount)} · {item.quantity} Token
                         {item.status === 'review' && item.receivedAmount != null &&
@@ -415,10 +416,10 @@ function AdminTokensPage() {
                           {LEDGER_TYPE_LABELS[entry.type] || entry.type}
                         </span>
                       </td>
-                      <td data-label="Mã tham chiếu"><code>{entry.reference}</code></td>
+                      <td data-label="Mã tham chiếu"><code>{formatAdminReference(entry.reference)}</code></td>
                       <td data-label="Gia sư">{entry.tutorName || entry.tutorId}</td>
                       <td data-label="Phụ huynh">{entry.parentId ? (entry.parentName || entry.parentId) : '—'}</td>
-                      <td data-label="Vụ việc">{entry.caseId ? <code>{entry.caseId}</code> : '—'}</td>
+                      <td data-label="Vụ việc">{entry.caseId ? <code>{formatAdminReference(entry.caseId)}</code> : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

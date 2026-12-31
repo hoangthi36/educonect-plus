@@ -34,6 +34,20 @@ function readOptionalText(raw, key, max, fields) {
   return trimmed
 }
 
+function readOccurredAt(raw, fields) {
+  if (raw === undefined || raw === null || raw === '') return null
+  if (typeof raw !== 'string' || Number.isNaN(new Date(raw.trim()).getTime())) {
+    fields.occurredAt = 'Thời điểm xảy ra không hợp lệ.'
+    return null
+  }
+  const date = new Date(raw.trim())
+  if (date.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+    fields.occurredAt = 'Thời điểm xảy ra không thể ở tương lai.'
+    return null
+  }
+  return date
+}
+
 function serializeClientReport(doc) {
   if (!doc) return null
   return {
@@ -83,7 +97,10 @@ export async function getClientReportPolicy(query = {}, activeRole) {
     ensure(subjectRole === expectedSubjectRole, 403, 'Chỉ có thể gửi phản ánh đối với vai trò đối diện.')
   }
 
-  const catalog = await resolveReasonCatalog(subjectRole)
+  const fields = {}
+  const occurredAt = readOccurredAt(query.occurredAt, fields)
+  if (Object.keys(fields).length) throw validationError(fields)
+  const catalog = await resolveReasonCatalog(subjectRole, undefined, occurredAt)
   return {
     subjectRole,
     policyId: catalog.policyId,
@@ -309,17 +326,7 @@ export async function submitClientReport(body = {}, authUser, activeRole) {
     fields.contextId = 'Thiếu mã đối tượng hoặc giao dịch liên quan.'
   }
 
-  let occurredAt = null
-  if (body.occurredAt !== undefined && body.occurredAt !== null && String(body.occurredAt).trim() !== '') {
-    const parsed = new Date(String(body.occurredAt).trim())
-    if (Number.isNaN(parsed.getTime())) {
-      fields.occurredAt = 'Thời điểm xảy ra không hợp lệ.'
-    } else if (parsed.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
-      fields.occurredAt = 'Thời điểm xảy ra không thể ở tương lai.'
-    } else {
-      occurredAt = parsed
-    }
-  }
+  const occurredAt = readOccurredAt(body.occurredAt, fields)
 
   const summary = readOptionalText(body.summary, 'summary', 500, fields)
 
@@ -391,7 +398,7 @@ export async function submitClientReport(body = {}, authUser, activeRole) {
 
       for (const evId of evidenceIds) {
         const evDoc = await collection('reportEvidence').findOne({ _id: evId }, { session })
-        if (!evDoc || String(evDoc.uploaderId) !== callerId || evDoc.caseId !== null) {
+        if (!evDoc || String(evDoc.uploaderId) !== callerId || evDoc.caseId !== null || evDoc.reviewReportId) {
           itemFields[`items.${idx}.evidenceIds`] = 'Tệp chứng cứ không hợp lệ hoặc đã gắn với vụ việc khác.'
           break
         }
@@ -533,7 +540,7 @@ export async function submitClientReport(body = {}, authUser, activeRole) {
 
     if (evidenceIdList.length > 0) {
       await collection('reportEvidence').updateMany(
-        { _id: { $in: evidenceIdList }, uploaderId: callerId, caseId: null },
+        { _id: { $in: evidenceIdList }, uploaderId: callerId, caseId: null, reviewReportId: { $exists: false } },
         { $set: { caseId } },
         { session },
       )

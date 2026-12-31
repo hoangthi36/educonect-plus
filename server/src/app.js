@@ -143,7 +143,7 @@ export function createApp({ config, deliverReset, deliverOtp, sessionStore, post
   app.use('/api/notifications', notificationsRouter(mutationProtection))
   app.use('/api/connections', connectionsRouter(mutationProtection))
   app.use('/api/teaching', teachingRouter(mutationProtection))
-  app.use('/api/reviews', reviewsRouter())
+  app.use('/api/reviews', reviewsRouter(mutationProtection))
   app.use('/api/reports', reportsRouter(mutationProtection))
   app.use('/api/tutors', tutorsRouter())
   app.use('/api/posts', postsRouter(mutationProtection, { postOcrAdapter }))

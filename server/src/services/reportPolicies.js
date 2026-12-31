@@ -216,6 +216,7 @@ function auditSnapshot(policy) {
     status: policy.status,
     title: policy.title,
     reasonCount: Array.isArray(policy.reasons) ? policy.reasons.length : 0,
+    reasons: policy.reasons,
     effectiveFrom: policy.effectiveFrom ?? null,
     publishedAt: policy.publishedAt ?? null,
     retiredAt: policy.retiredAt ?? null,
@@ -291,7 +292,7 @@ export async function getReportPolicy(id) {
   return policy
 }
 
-export async function createDraftPolicy(body = {}, adminUser) {
+export async function createDraftPolicy(body = {}, adminUser, parentSession) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw validationError({ form: 'Dữ liệu cấu hình không hợp lệ.' })
   }
@@ -328,7 +329,7 @@ export async function createDraftPolicy(body = {}, adminUser) {
 
   if (Object.keys(fields).length) throw validationError(fields)
 
-  return transaction(async (session) => {
+  return (parentSession ? work => work(parentSession) : transaction)(async (session) => {
     const policies = collection('reportPolicies')
     let sourcePolicy = null
     let reasons = providedReasons
@@ -476,11 +477,11 @@ export async function updateDraftPolicy(id, body = {}, adminUser) {
   })
 }
 
-export async function publishReportPolicy(id, body = {}, adminUser) {
+export async function publishReportPolicy(id, body = {}, adminUser, parentSession) {
   const reason = requiredText(body?.reason, 'reason', 500)
   const expectedEditVersion = parseEditVersion(body?.editVersion, { required: false })
 
-  return transaction(async (session) => {
+  return (parentSession ? work => work(parentSession) : transaction)(async (session) => {
     const policies = collection('reportPolicies')
     const prior = await policies.findOne({ reasons: { $type: 'array' }, _id: id }, { session })
     ensure(prior, 404, 'Không tìm thấy cấu hình tố cáo.')
@@ -631,5 +632,35 @@ export async function retireReportPolicy(id, body = {}, adminUser) {
     }, session)
 
     return nextDoc
+  })
+}
+
+/** Create and publish one revision atomically. Old endpoints remain available. */
+export async function applyReportPolicy(body, adminUser) {
+  const subjectRole = body?.subjectRole
+  ensure(SUBJECT_ROLES.has(subjectRole), 400, "Vai trò không hợp lệ.")
+  const requestId = requiredText(body.requestId, 'requestId', 100)
+  const reason = requiredText(body.reason, 'reason', 500)
+  const fingerprint = JSON.stringify({ subjectRole, sourcePolicyId: body.sourcePolicyId || null, editVersion: body.editVersion, initialize: body.initialize === true, reasons: body.reasons, reason })
+  // The lock document is not a policy and can safely survive an aborted update.
+  try {
+    await collection('reportPolicyHeads').updateOne({ _id: subjectRole }, { $setOnInsert: { revision: 0 } }, { upsert: true })
+  } catch (error) { if (error.code !== 11000) throw error }
+  return transaction(async session => {
+    // Serializes publication for this role, including the first initialization.
+    await collection('reportPolicyHeads').updateOne({ _id: subjectRole }, { $inc: { revision: 1 } }, { session })
+    const receiptId = 'policy-apply:' + adminUser.id + ':' + requestId
+    const receipt = await collection('adminCreationRequests').findOne({ _id: receiptId }, { session })
+    if (receipt) { ensure(receipt.fingerprint === fingerprint, 409, "Yêu cầu đã được dùng cho thay đổi khác."); return collection('reportPolicies').findOne({ _id: receipt.policyId }, { session }) }
+    const active = await getActiveReportPolicy(subjectRole, session)
+    if (body.initialize === true && active) return active
+    if (active) {
+      ensure(body.sourcePolicyId === active._id && body.editVersion === active.editVersion, 409, "Chính sách đã thay đổi. Hãy tải lại trước khi lưu.")
+    } else ensure(body.initialize === true, 409, "Chưa có chính sách áp dụng. Hãy xem và xác nhận mẫu trước.")
+    const draft = await createDraftPolicy({ subjectRole, reasons: body.reasons, ...(active ? { sourcePolicyId: active._id } : { useDefaultTemplate: true }), reason }, adminUser, session)
+    const policy = await publishReportPolicy(draft._id, { editVersion: draft.editVersion, reason }, adminUser, session)
+    await collection('reportPolicies').updateOne({ _id: policy._id }, { $set: { changeSummary: { before: active?.reasons || [], after: policy.reasons }, updatedByName: adminUser.name } }, { session })
+    await collection('adminCreationRequests').insertOne({ _id: receiptId, fingerprint, policyId: policy._id, createdAt: new Date() }, { session })
+    return policy
   })
 }

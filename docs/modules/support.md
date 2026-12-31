@@ -74,3 +74,11 @@ Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
 SupportPage dùng một form chủ đề/tiêu đề/nội dung qua `/api/me/support`; danh sách phiếu mới và phiếu ngắn cũ `/api/support` ở bên dưới. Giữ trao đổi tiếp trên phiếu. Không chuyển/xóa phiếu cũ và không tạo hai phiếu từ cùng thao tác UI.
 
 Trang đồng thời liệt kê phản ánh gửi đi và phản ánh về mình, mô tả cáo buộc, giải trình và chứng cứ đối chứng. `?case=<id>` mở đúng mục tương ứng từ thông báo. Dùng mã ngắn, trạng thái tiếng Việt, tải/rỗng/lỗi/thử lại; input chọn tệp có nhãn tiếng Việt. [Kiểm thử 1366/390 và giới hạn](../sessions/2026-12-27-uc10.md).
+
+## 30/12/2026 · Trung tâm hỗ trợ theo ngữ cảnh
+
+Một cột gồm Hướng dẫn nhanh, FAQ dạng accordion, gợi ý Dành cho bạn khi có dữ liệu thực, và nút gửi yêu cầu mở drawer. Phiếu đã gửi mở riêng, phản ánh/khiếu nại giữ trong vùng thu gọn. FAQ lọc theo vai trò đang hoạt động; mỗi hướng dẫn liên quan có liên kết route xác minh/Token/tin nhắn/lớp học. supportSuggestions không coi dữ liệu chưa tải là số dư 0 hoặc chưa xác minh; chỉ nhắc đề xuất người dùng là người nhận và kỳ đánh giá chưa gửi theo review-form. Không tạo số lượng phiếu giả. Route xác minh là /tutor/dashboard#verification.
+
+## 30/12/2026 · Theo dõi kháng nghị tại Hỗ trợ
+
+Gia sư có mục Đánh giá về tôi thu gọn ở Trung tâm hỗ trợ, dùng chung TutorReviewAppeals với Lớp học. Thông báo xử lý nhận xét mở /support?reviews=1 để tự mở mục này. Vẫn truy cập được khi khóa vai trò; API chỉ cấp quyền đọc đánh giá của mình, upload/đọc tệp theo quyền và kháng nghị đúng đối tượng. Các phiếu hỗ trợ, FAQ, gợi ý trạng thái và liên kết xác minh/Token/kết nối giữ nguyên. [Biên bản](../sessions/2026-12-30-uc10-danh-gia-khang-nghi.md).

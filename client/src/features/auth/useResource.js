@@ -9,6 +9,11 @@ export function useResource(path) {
   const [version, bump] = useState(0)
   const reload = useCallback(() => bump(n => n + 1), [])
   useEffect(() => {
+    if (!path?.startsWith('/api/reviews') && !path?.startsWith('/api/admin/reviews')) return
+    window.addEventListener('edu:reviews-updated', reload)
+    return () => window.removeEventListener('edu:reviews-updated', reload)
+  }, [path, reload])
+  useEffect(() => {
     if (!path?.startsWith('/api/tokens')) return
     window.addEventListener('edu:tokens-updated', reload)
     return () => window.removeEventListener('edu:tokens-updated', reload)
@@ -36,6 +41,8 @@ export function useResource(path) {
       '/api/me/support': ['support:changed', 'notification:changed'],
       '/api/reports/actions': ['report:changed', 'notification:changed'],
       '/api/admin/cases': ['notification:changed'],
+      '/api/admin/reviews': ['notification:changed'],
+      '/api/reviews/mine': ['notification:changed', 'teaching:changed'],
       '/api/tokens': ['token:changed'],
       '/api/tokens/package': ['payment:changed', 'notification:changed'],
       '/api/verification': ['notification:changed'],

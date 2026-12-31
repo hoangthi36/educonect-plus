@@ -1,335 +1,86 @@
-import { formatAdminDateTime as formatVnDate } from '../../utils/adminFormat.js'
-import { useEffect, useState } from 'react'
-import { apiRequest } from '../../features/auth/api.js'
+﻿import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
+import { useResource } from '../../features/auth/useResource.js'
+import ActionMenu from '../../components/ActionMenu.jsx'
+import Drawer from '../../components/Drawer.jsx'
+import Uc10Modal from '../../components/Uc10Modal.jsx'
+import EvidenceViewer from '../../components/EvidenceViewer.jsx'
+import ExpandableText from '../../components/ExpandableText.jsx'
+import { formatAdminDateTime } from '../../utils/adminFormat.js'
 
-const MODERATION_STATUS_LABELS = Object.freeze({
-  pending: 'Chờ duyệt',
-  approved: 'Đã duyệt',
-  rejected: 'Đã từ chối',
-})
+const states = { pending: 'Chờ duyệt', reported: 'Bị báo cáo', approved: 'Đã công khai', hidden: 'Đã ẩn' }
+const labelFor = value => value === 'rejected' ? 'Cần chỉnh sửa' : states[value] || '—'
 
-
-function AdminReviewModerationPanel() {
-  const { user, mutate } = useAuth()
-  const [statusFilter, setStatusFilter] = useState('pending')
-  const [queryText, setQueryText] = useState('')
-  const [reloadCount, setReloadCount] = useState(0)
+export default function AdminReviewModerationPanel() {
+  const { mutate } = useAuth()
+  const [params] = useSearchParams()
+  const [status, setStatus] = useState(() => Object.hasOwn(states, params.get('moderationStatus')) ? params.get('moderationStatus') : 'pending')
+  const [q, setQ] = useState('')
+  const [search, setSearch] = useState('')
+  const [cursors, setCursors] = useState([''])
+  useEffect(() => { const timer = setTimeout(() => setSearch(q), 250); return () => clearTimeout(timer) }, [q])
+  useEffect(() => { setCursors(['']) }, [search, status])
+  const resource = useResource('/api/admin/reviews?moderationStatus=' + status + '&q=' + encodeURIComponent(search) + '&cursor=' + encodeURIComponent(cursors.at(-1)))
+  const [selected, setSelected] = useState(null)
+  const [decision, setDecision] = useState(null)
+  const [reason, setReason] = useState('')
+  const [invalidity, setInvalidity] = useState('')
   const [busy, setBusy] = useState(false)
-  const [banner, setBanner] = useState(null)
-
-  const [rejectTarget, setRejectTarget] = useState(null)
-  const [rejectReason, setRejectReason] = useState('')
-  const [removeFromScore, setRemoveFromScore] = useState(false)
-  const [rejectError, setRejectError] = useState('')
-
-  const [state, setState] = useState({
-    loading: true,
-    error: '',
-    items: [],
-    counts: { pending: 0, approved: 0, rejected: 0, all: 0 },
-    nextCursor: null,
-  })
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const timer = setTimeout(async () => {
-      setState((cur) => ({ ...cur, loading: true, error: '' }))
-      try {
-        const params = new URLSearchParams({ moderationStatus: statusFilter })
-        if (queryText.trim()) params.set('q', queryText.trim())
-        const payload = await apiRequest(`/api/admin/reviews?${params.toString()}`, {
-          signal: controller.signal,
-          headers: user ? { 'x-active-role': user.role } : {},
-        })
-        if (controller.signal.aborted) return
-        setState({
-          loading: false,
-          error: '',
-          items: payload.items ?? [],
-          counts: payload.counts ?? { pending: 0, approved: 0, rejected: 0, all: 0 },
-          nextCursor: payload.nextCursor ?? null,
-        })
-      } catch (error) {
-        if (controller.signal.aborted) return
-        setState((cur) => ({
-          ...cur,
-          loading: false,
-          error: error.message || 'Không thể tải danh sách nhận xét.',
-        }))
-      }
-    }, 120)
-
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [statusFilter, queryText, reloadCount, user])
-
-  const loadMore = async () => {
-    if (!state.nextCursor || busy) return
-    setBusy(true)
-    try {
-      const params = new URLSearchParams({
-        moderationStatus: statusFilter,
-        cursor: state.nextCursor,
-      })
-      if (queryText.trim()) params.set('q', queryText.trim())
-      const payload = await apiRequest(`/api/admin/reviews?${params.toString()}`, {
-        headers: user ? { 'x-active-role': user.role } : {},
-      })
-      setState((cur) => ({
-        ...cur,
-        items: [...cur.items, ...(payload.items ?? [])],
-        nextCursor: payload.nextCursor ?? null,
-      }))
-    } catch (error) {
-      setBanner({ kind: 'error', text: error.message || 'Không thể tải thêm.' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const approveReview = async (item) => {
-    if (busy) return
-    setBusy(true)
-    setBanner(null)
-    try {
-      await mutate(`/api/admin/reviews/${encodeURIComponent(item.id)}/moderate`, {
-        decision: 'approved',
-      })
-      setBanner({ kind: 'success', text: 'Đã duyệt hiển thị nhận xét công khai.' })
-      setReloadCount((c) => c + 1)
-    } catch (error) {
-      setBanner({ kind: 'error', text: error.message || 'Không thể duyệt nhận xét.' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const submitReject = async (event) => {
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 4000); return () => clearTimeout(timer) }, [notice])
+  function prepare(row, action, scoreAction = '') { setDecision({ row, action, scoreAction }); setReason(''); setInvalidity(''); setError('') }
+  async function submit(event) {
     event.preventDefault()
-    if (!rejectTarget || busy) return
-    const reason = rejectReason.trim()
-    if (!reason) {
-      setRejectError('Vui lòng nhập lý do từ chối.')
-      return
-    }
-    setBusy(true)
-    setRejectError('')
-    setBanner(null)
+    if (busy) return
+    setBusy(true); setError('')
     try {
-      await mutate(`/api/admin/reviews/${encodeURIComponent(rejectTarget.id)}/moderate`, {
-        decision: 'rejected',
-        reason,
-        removeFromScore,
+      await mutate('/api/admin/reviews/' + encodeURIComponent(decision.row.id) + '/moderate', {
+        decision: decision.action, reason, removeFromScore: decision.scoreAction === 'remove', restoreToScore: decision.scoreAction === 'restore', invalidityReason: invalidity,
+        commentVersion: decision.row.commentVersion, reportRevision: decision.row.reportRevision, moderationVersion: decision.row.moderationVersion,
       })
-      setBanner({
-        kind: 'success',
-        text: removeFromScore
-          ? 'Đã từ chối nhận xét và gỡ phiếu khỏi điểm ưu tiên gia sư.'
-          : 'Đã từ chối hiển thị nhận xét công khai.',
-      })
-      setRejectTarget(null)
-      setRejectReason('')
-      setRemoveFromScore(false)
-      setReloadCount((c) => c + 1)
-    } catch (error) {
-      const fields = error.fields ? Object.values(error.fields).join(' ') : ''
-      setRejectError(fields || error.message || 'Không thể từ chối nhận xét.')
-    } finally {
-      setBusy(false)
-    }
+      setDecision(null); setSelected(null); setNotice('Đã lưu quyết định.'); resource.reload()
+    } catch (issue) { setError(Object.values(issue.fields || {}).join(' ') || issue.message) } finally { setBusy(false) }
   }
-
-  return (
-    <article className="dashboard-card admin-stack">
-      <div className="dashboard-card__heading">
-        <h2>Kiểm duyệt nhận xét công khai ({state.items.length})</h2>
-        <button
-          type="button"
-          className="button button--outline button--small"
-          disabled={busy}
-          onClick={() => setReloadCount((c) => c + 1)}
-        >
-          Tải lại
-        </button>
-      </div>
-
-      {banner ? (
-        <p className={`form-message ${banner.kind === 'error' ? 'form-message--error' : 'form-message--success'}`}>
-          {banner.text}
-        </p>
-      ) : null}
-
-      <div className="admin-filters">
-        <div className="form-field">
-          <label htmlFor="reviews-filter-status">Trạng thái</label>
-          <select
-            id="reviews-filter-status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="pending">Chờ duyệt ({state.counts.pending})</option>
-            <option value="approved">Đã duyệt ({state.counts.approved})</option>
-            <option value="rejected">Đã từ chối ({state.counts.rejected})</option>
-            <option value="all">Tất cả ({state.counts.all})</option>
-          </select>
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="reviews-filter-search">Tìm kiếm</label>
-          <input
-            id="reviews-filter-search"
-            type="search"
-            value={queryText}
-            onChange={(e) => setQueryText(e.target.value)}
-            placeholder="Tên gia sư, phụ huynh, nội dung..."
-          />
-        </div>
-      </div>
-
-      {rejectTarget ? (
-        <form className="admin-impact-box admin-stack" onSubmit={submitReject}>
-          <div className="dashboard-card__heading">
-            <strong>Từ chối nhận xét ({rejectTarget.tutorName})</strong>
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              disabled={busy}
-              onClick={() => setRejectTarget(null)}
-            >
-              Đóng
-            </button>
-          </div>
-          <p>{rejectTarget.comment}</p>
-          <div className="form-field">
-            <label htmlFor="review-reject-reason">Lý do từ chối (bắt buộc)</label>
-            <input
-              id="review-reject-reason"
-              type="text"
-              required
-              maxLength={500}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Ví dụ: Chứa thông tin liên hệ hoặc ngôn từ không phù hợp"
-            />
-          </div>
-          <label className="filter-checkbox">
-            <input
-              type="checkbox"
-              checked={removeFromScore}
-              disabled={busy}
-              onChange={(e) => setRemoveFromScore(e.target.checked)}
-            />
-            <span>Gỡ phiếu khỏi điểm ưu tiên P (phiếu gian lận/thao túng)</span>
-          </label>
-          {rejectError ? <p className="form-message form-message--error">{rejectError}</p> : null}
-          <div className="account-form__actions">
-            <button type="submit" className="button button--danger button--small" disabled={busy}>
-              {busy ? 'Đang xử lý...' : 'Xác nhận từ chối'}
-            </button>
-            <button
-              type="button"
-              className="button button--outline button--small"
-              disabled={busy}
-              onClick={() => setRejectTarget(null)}
-            >
-              Hủy
-            </button>
-          </div>
-        </form>
-      ) : null}
-
-      {state.error ? <p className="form-message form-message--error">{state.error}</p> : null}
-
-      {state.loading ? (
-        <p className="muted">Đang tải danh sách nhận xét...</p>
-      ) : state.items.length === 0 ? (
-        <div className="empty-state">Không có nhận xét công khai nào trong mục này.</div>
-      ) : (
-        <div className="offers-table-wrap">
-          <table className="offers-table mobile-cards">
-            <thead>
-              <tr>
-                <th>Gia sư</th>
-                <th>Phụ huynh / Kỳ</th>
-                <th>Sao</th>
-                <th>Nhận xét</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.items.map((item) => (
-                <tr key={item.id}>
-                  <td data-label="Gia sư">
-                    <strong>{item.tutorName}</strong>
-                    <div><small className="muted">{formatVnDate(item.submittedAt)}</small></div>
-                  </td>
-                  <td data-label="Phụ huynh / Kỳ">
-                    <strong>{item.parentName}</strong>
-                    <div><small className="muted">{item.periodKey}</small></div>
-                  </td>
-                  <td data-label="Sao">{Number.isFinite(item.rating) ? `${item.rating.toFixed(1)}/5` : 'FEEDBACK_ONLY'}</td>
-                  <td data-label="Nhận xét">
-                    <div>{item.comment}</div>
-                    {item.hasContactWarning ? (
-                      <span className="admin-badge admin-badge--flagged">Nghi chứa liên hệ</span>
-                    ) : null}
-                    {item.commentModerationReason ? (
-                      <div><small className="muted">Lý do: {item.commentModerationReason}</small></div>
-                    ) : null}
-                  </td>
-                  <td data-label="Trạng thái">
-                    <span className={`admin-badge admin-badge--${item.commentModerationStatus}`}>
-                      {MODERATION_STATUS_LABELS[item.commentModerationStatus] || item.commentModerationStatus}
-                    </span>
-                    {item.removed ? (
-                      <div><span className="admin-badge admin-badge--rejected">Đã gỡ khỏi điểm P</span></div>
-                    ) : null}
-                  </td>
-                  <td data-label="Thao tác">
-                    <div className="admin-actions-row">
-                      <button
-                        type="button"
-                        className="button button--primary button--small"
-                        disabled={busy || item.commentModerationStatus === 'approved'}
-                        onClick={() => approveReview(item)}
-                      >
-                        Duyệt
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--outline button--small"
-                        disabled={busy}
-                        onClick={() => {
-                          setRejectTarget(item)
-                          setRejectReason('')
-                          setRemoveFromScore(false)
-                          setRejectError('')
-                        }}
-                      >
-                        Từ chối
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {state.nextCursor ? (
-        <div className="account-form__actions">
-          <button type="button" className="button button--outline" disabled={busy} onClick={loadMore}>
-            {busy ? 'Đang tải...' : 'Tải thêm'}
-          </button>
-        </div>
-      ) : null}
-    </article>
-  )
+  const rows = resource.data?.items || []
+  const dialogTitle = decision?.scoreAction === 'remove' ? 'Vô hiệu hóa đánh giá' : decision?.scoreAction === 'restore' ? 'Khôi phục điểm đánh giá' : decision?.action === 'approved' ? 'Cho phép công khai' : 'Ẩn nhận xét'
+  return <article className="dashboard-card admin-stack review-moderation">
+    <h2>Quản lý nhận xét</h2>
+    <div className="admin-tabs" role="tablist" aria-label="Trạng thái nhận xét">{Object.entries(states).map(([key, label]) => <button type="button" role="tab" key={key} className={'admin-tab' + (key === status ? ' is-active' : '')} aria-selected={key === status} onClick={() => setStatus(key)}>{label} <span>{resource.data?.counts?.[key] ?? '—'}</span></button>)}</div>
+    <label className="form-field"><span className="sr-only">Tìm nhận xét</span><input type="search" value={q} onChange={event => setQ(event.target.value)} placeholder="Tìm nhận xét" /></label>
+    {resource.error ? <p role="alert">{resource.error} <button type="button" onClick={resource.reload}>Thử lại</button></p> : !resource.data ? <p role="status">Đang tải nhận xét…</p> : !rows.length ? <div className="empty-state"><p>Không có nhận xét phù hợp.</p><button type="button" className="button button--outline" onClick={() => { setQ(''); setStatus('all') }}>Xóa bộ lọc</button></div> : <div className="review-moderation-list">{rows.map(row => <section className="review-moderation-card" key={row.id}>
+      <header><div><button type="button" className="text-link review-name" onClick={() => setSelected(row)}>{row.tutorName}</button><p className="muted">Phụ huynh · {row.parentName}</p></div><span className="review-rating" aria-label={Number.isFinite(row.rating) ? row.rating.toFixed(1) + '/5 sao' : 'Chưa có điểm'}>{Number.isFinite(row.rating) ? '★ ' + row.rating.toFixed(1) + '/5' : '—'}</span><ActionMenu label={'Thao tác nhận xét về ' + row.tutorName} actions={[
+        { label: 'Xem chi tiết', onClick: () => setSelected(row) },
+        { label: 'Vô hiệu hóa đánh giá', visible: !row.removed, danger: true, divider: true, onClick: () => prepare(row, 'hidden', 'remove') },
+        { label: 'Khôi phục điểm đánh giá', visible: row.removed, onClick: () => prepare(row, row.commentModerationStatus === 'approved' ? 'approved' : 'hidden', 'restore') },
+      ]} /></header>
+      <div className="review-comment"><ExpandableText lines={3}>{row.comment}</ExpandableText></div>
+      <footer><div className="review-flags"><span className="muted">{labelFor(row.commentModerationStatus)} · {formatAdminDateTime(row.submittedAt)}</span>{row.moderationFlags && <span className="review-flag">{row.moderationFlags}</span>}{row.reviewReported && <span className="review-flag">Có báo cáo cần xem xét</span>}{row.removed && <span className="field-error">Đánh giá đã vô hiệu hóa</span>}</div><div className="review-actions">
+        {row.commentModerationStatus !== 'hidden' && <button type="button" className="button button--outline review-hide" onClick={() => prepare(row, 'hidden')}>Ẩn</button>}
+        {(row.commentModerationStatus !== 'approved' || row.reviewReported) && <button type="button" className="button button--primary" disabled={row.hasContactWarning} title={row.hasContactWarning ? 'Nhận xét cần xóa thông tin liên hệ trước khi công khai.' : undefined} onClick={() => prepare(row, 'approved')}>{row.reviewReported && row.commentModerationStatus === 'approved' ? 'Giữ nhận xét' : 'Cho phép'}</button>}
+      </div></footer>
+    </section>)}</div>}
+    <div className="review-pagination">{cursors.length > 1 && <button type="button" className="button button--outline" onClick={() => setCursors(current => current.slice(0, -1))}>Trang trước</button>}{resource.data?.nextCursor && <button type="button" className="button button--outline" onClick={() => setCursors(current => [...current, resource.data.nextCursor])}>Trang sau</button>}</div>
+    {selected && <Drawer title="Chi tiết nhận xét" onClose={() => setSelected(null)}><div className="admin-stack">
+      <h3>{selected.tutorName}</h3><p className="muted">{selected.parentName} · {formatAdminDateTime(selected.submittedAt)}</p><blockquote className="review-comment">{selected.comment}</blockquote>
+      {selected.moderationFlags && <p>{selected.moderationFlags}</p>}
+      {selected.reports?.map(item => <section className="review-moderation-card" key={item.id}><strong>{item.kind === 'appeal' ? 'Kháng nghị của gia sư' : 'Báo cáo nhận xét'} · {item.status === 'resolved' ? 'Đã xử lý' : 'Chờ xử lý'}</strong><p className="muted">{formatAdminDateTime(item.createdAt)}</p><p>{item.reason}</p>{item.evidenceRef && <p>{item.evidenceRef}</p>}
+        {item.snapshot?.comment !== selected.comment && item.snapshot?.comment && <details><summary>Nội dung lúc gửi yêu cầu</summary><p>{item.snapshot.comment}</p></details>}
+        {item.evidenceIds.map((id, index) => <EvidenceViewer key={id} url={'/api/reports/evidence/' + encodeURIComponent(id)} label={'Bằng chứng ' + (index + 1)} />)}
+        {item.resolution && <p>Kết quả: {labelFor(item.resolution.decision)} · {item.resolution.reason}</p>}
+      </section>)}
+      {!selected.reports?.length && selected.reportReasons?.map((item, index) => <p key={index}>Lý do báo cáo: {item}</p>)}
+      {selected.moderationHistory?.length > 0 && <details><summary>Lịch sử xử lý</summary>{selected.moderationHistory.map((item, index) => <p key={index}>{formatAdminDateTime(item.decidedAt)} · {labelFor(item.decision)} · {item.reason}{item.invalidityReason ? ' · Đã vô hiệu hóa điểm' : ''}</p>)}</details>}
+      <div className="review-actions"><button type="button" className="button button--outline" onClick={() => prepare(selected, 'hidden')}>Ẩn nhận xét</button><button type="button" className="button button--primary" disabled={selected.hasContactWarning} onClick={() => prepare(selected, 'approved')}>Cho phép công khai</button></div>
+    </div></Drawer>}
+    {decision && <Uc10Modal title={dialogTitle} busy={busy} onClose={() => setDecision(null)} footer={<button form="moderation-decision" className="button button--primary" disabled={busy}>{busy ? 'Đang xử lý…' : 'Xác nhận'}</button>}>
+      <blockquote className="review-comment">{decision.row.comment}</blockquote><p className="muted">{decision.scoreAction ? 'Quyết định này cập nhật lại điểm tổng hợp của gia sư.' : 'Quyết định này chỉ thay đổi việc hiển thị nhận xét, giữ nguyên điểm đánh giá.'}</p>
+      <form id="moderation-decision" onSubmit={submit} className="admin-stack"><label className="form-field">Lý do<textarea required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} rows={3} /></label>
+        {decision.scoreAction === 'remove' && <label className="form-field">Căn cứ đã xác minh<select required value={invalidity} onChange={event => setInvalidity(event.target.value)}><option value="">Chọn căn cứ</option><option value="fraud">Đánh giá gian lận</option><option value="wrong_subject">Không đúng đối tượng</option><option value="ineligible">Không đủ điều kiện đánh giá</option></select></label>}
+        {error && <p className="field-error" role="alert">{error} <button type="button" className="text-link" onClick={() => { setDecision(null); setSelected(null); resource.reload() }}>Tải lại danh sách</button></p>}
+      </form>
+    </Uc10Modal>}
+    {notice && <p className="notice-toast" role="status">{notice}</p>}
+  </article>
 }
-
-export default AdminReviewModerationPanel

@@ -1,3 +1,4 @@
+import ActionMenu from '../components/ActionMenu.jsx'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ReportModal from '../components/ReportModal.jsx'
@@ -62,14 +63,15 @@ function Room({ record, back, run, busy, message, onLatest }) {
       <button className="connection-back" onClick={back} aria-label="Quay lại danh sách">←</button>
       <span className="connection-avatar" aria-hidden="true">{user.role === 'parent' ? 'GS' : 'PH'}</span>
       <div className="connection-peer"><h2>{counterpart(user.role)}</h2><span className="connection-status">{statusOf(record)}</span>
-        {user.role === 'tutor' && <small>{record.status === 'chat' ? 'Token: đang giữ 1' : confirmed ? 'Token: đã dùng 1' : record.status === 'closed' ? 'Token: đã trả' : 'Token: chưa giữ'}</small>}
+        {user.role === 'tutor' && !confirmed && <small>{record.status === 'chat' ? 'Đang giữ 1 Token' : record.status === 'closed' ? 'Đã trả Token' : 'Chưa giữ Token'}</small>}
       </div>
       <div className="connection-header-actions">
+        {confirmed && <Link className="button button--outline button--small" aria-label={record.endedAt ? 'Xem lịch sử lớp học' : 'Xem lớp học'} to={'/connections?tab=classes&connection=' + record._id}><span className="connection-class-label">{record.endedAt ? 'Xem lịch sử lớp học' : 'Xem lớp học'}</span><span className="connection-class-short">Lớp học</span></Link>}
         {record.status === 'chat' && <button className="button button--primary button--small" disabled={busy} onClick={() => setModal('propose')}>Tạo đề xuất học</button>}
-        <details className="connection-menu"><summary aria-label="Tùy chọn hội thoại">⋮</summary>
-          <div><button onClick={event => { event.currentTarget.closest('details').open = false; setComplaining(true) }}>Báo cáo</button>
-            {record.status === 'chat' && <button disabled={busy} onClick={event => { event.currentTarget.closest('details').open = false; setModal('close') }}>Đóng kết nối</button>}</div>
-        </details>
+        <ActionMenu label="Tùy chọn hội thoại" actions={[
+          { label: "Báo cáo", onClick: () => setComplaining(true) },
+          { label: "Đóng kết nối", visible: record.status === 'chat', danger: true, divider: true, disabled: busy, onClick: () => setModal('close') },
+        ]} />
       </div>
     </header>
     {reportNotice && <p className="connection-notice" role="status">{reportNotice}</p>}
@@ -79,16 +81,13 @@ function Room({ record, back, run, busy, message, onLatest }) {
       <button type="button" onClick={() => setModal('report')}>Tiếp tục báo cáo</button>
       <button type="button" onClick={() => { setComplaining(false); setSelected([]) }}>Hủy</button>
     </div>}
-    {confirmed && proposal && <aside className="connection-pinned" aria-label="Thông tin lớp đã xác nhận">
-      <strong>📌 {proposal.content}</strong><span>{proposal.schedule} · {feeLabel(proposal.fee)}</span>
-    </aside>}
+    {record.status === 'chat' && proposal && <aside className="connection-pinned" aria-label="Đề xuất đang chờ xác nhận"><Proposal proposal={proposal} record={record} user={user} busy={busy} confirm={() => setModal('confirm')} revise={() => action('revise')} /></aside>}
     {record.status === 'chat' && <p className="connection-warning">Không chia sẻ địa chỉ/hẹn gặp trước khi xác nhận học; lớp chưa xác nhận không được hỗ trợ tranh chấp.</p>}
     {canChat ? <Messages record={record} path={path} onLatest={onLatest} complaintMode={complaining} selectedIds={selected.map(item => item._id)}
       onSelect={item => setSelected(values => values.some(value => value._id === item._id)
         ? values.filter(value => value._id !== item._id) : values.length < 10 ? [...values, item] : values)}
       uploadFile={file => run(() => upload(path + '/files', file))} busy={busy}>
-      {proposal && <Proposal proposal={proposal} record={record} user={user} busy={busy}
-        confirm={() => setModal('confirm')} revise={() => action('revise')} />}
+      {confirmed && <div className="connection-system-event" role="status">{record.endedAt ? 'Lớp học đã kết thúc.' : 'Hai bên đã xác nhận học.'}{user.role === 'tutor' && <span> Đã dùng 1 Token.</span>}</div>}
     </Messages> : <div className="connection-empty" role="status">
       {record.status === 'pending' ? <>
         <h3>Chờ đồng ý trao đổi</h3>

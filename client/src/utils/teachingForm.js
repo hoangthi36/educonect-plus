@@ -37,6 +37,7 @@ export const STAR_SCALE_LABELS = Object.freeze({
 })
 
 export const NOTIFICATION_LABELS = Object.freeze({
+  messageReceived: 'Bạn có tin nhắn mới',
   caseOpened: 'Có phản ánh mới',
   caseUpdated: 'Phản ánh đã được cập nhật',
   supportDone: 'Phiếu hỗ trợ đã hoàn tất',
@@ -158,7 +159,7 @@ export function buildFinalReviewPayload(draft, { requireFeedback = true } = {}) 
 
   const comment = typeof draft.comment === 'string' ? draft.comment.trim() : ''
   const explanation = typeof draft.explanation === 'string' ? draft.explanation.trim() : ''
-  if (requireFeedback && !comment && !explanation) {
+  if (requireFeedback && !comment && !explanation && summary.scoredCount < 3) {
     return {
       error: 'Cần nhập nhận xét hoặc lý do chưa thể đánh giá trước khi gửi.',
       payload: null,

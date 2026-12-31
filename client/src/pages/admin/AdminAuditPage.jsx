@@ -1,3 +1,4 @@
+import ActionMenu from '../../components/ActionMenu.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiRequest } from '../../features/auth/api.js'
@@ -317,15 +318,15 @@ function AdminAuditPage() {
               <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Đối tượng</th><th>Thao tác</th><th>Lý do</th><th>Xem</th></tr></thead>
               <tbody>
                 {visibleItems.map(item => (
-                  <tr key={item._id} className={selected?._id === item._id ? 'is-selected' : undefined}>
+                  <tr key={item._id} className={selected?._id === item._id ? 'is-selected' : undefined} data-openable="true" tabIndex={0} aria-label="Xem chi tiết" onClick={event => { if (!event.target.closest('button, a, input, select, textarea, summary')) (event => { returnFocusRef.current = event.currentTarget; setSelected(item) })(event) }} onKeyDown={event => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); (event => { returnFocusRef.current = event.currentTarget; setSelected(item) })(event) } }}>
                     <td data-label="Thời gian"><time dateTime={item.createdAt ?? undefined}>{formatAdminDateTime(item.createdAt)}</time></td>
                     <td data-label="Người thực hiện"><strong>{item.actorName || 'Quản trị viên'}</strong></td>
                     <td data-label="Đối tượng">{targetLabel(item.targetType)}</td>
                     <td data-label="Thao tác">{actionLabel(item.action)}</td>
                     <td data-label="Lý do">{item.reason || 'Không có lý do bổ sung'}</td>
-                    <td data-label="Xem"><button type="button" className="button button--outline button--small"
+                    <td data-label="Xem"><ActionMenu label="Thao tác"><button type="button" className="button button--outline button--small"
                       aria-label={'Xem chi tiết thao tác ' + actionLabel(item.action)}
-                      onClick={event => { returnFocusRef.current = event.currentTarget; setSelected(item) }}>Xem</button></td>
+                      onClick={event => { returnFocusRef.current = event.currentTarget; setSelected(item) }}>Xem</button></ActionMenu></td>
                   </tr>
                 ))}
               </tbody>

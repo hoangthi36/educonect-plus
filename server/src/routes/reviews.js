@@ -6,9 +6,11 @@ import {
   listMyReviews,
   listPublicTutorReviews,
   submitPeriodicReview,
+  reportPublicReview,
+  updateOwnReviewComment,
 } from '../services/reviews.js'
 
-export function reviewsRouter() {
+export function reviewsRouter(protect) {
   const router = Router()
 
   router.get('/tutor/:tutorId', asyncHandler(async (req, res) => {
@@ -19,6 +21,13 @@ export function reviewsRouter() {
     res.json(await listMyReviews(req.authUser, req.activeRole))
   }))
 
+  router.patch('/:id/comment', requireAuth, requireRole('parent'), protect, asyncHandler(async (req, res) => {
+    res.json(await updateOwnReviewComment(req.params.id, req.body, req.authUser))
+  }))
+
+  router.post('/tutor/:tutorId/comments/:publicId/report', requireAuth, requireRole('parent', 'tutor'), protect, asyncHandler(async (req, res) => {
+    res.json(await reportPublicReview(req.params.tutorId, req.params.publicId, req.body, req.authUser, req.activeRole))
+  }))
   return router
 }
 

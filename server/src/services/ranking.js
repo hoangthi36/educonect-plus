@@ -1,3 +1,4 @@
+import { classifyPublicComment } from './commentModeration.js'
 import { scoringCases } from './incidents.js'
 import { isObjectIdOrHexString } from 'mongoose'
 import User from '../models/User.js'
@@ -446,7 +447,9 @@ export async function ingestFinalReviewInputs(tutorId, session = null) {
         explanation: doc.explanation || '',
         noLesson: doc.noLesson === true,
         shareComment: Boolean(doc.shareComment),
-        commentModerationStatus: doc.shareComment ? 'pending' : 'private',
+        commentModerationStatus: doc.shareComment ? classifyPublicComment(doc.comment).status : 'private',
+        commentModerationReason: doc.shareComment ? classifyPublicComment(doc.comment).reason : '',
+        moderationFlags: doc.shareComment ? classifyPublicComment(doc.comment).reason : '',
         scoreUnits: scored.scoreUnits,
         status: scored.status,
         removed: false,
@@ -458,7 +461,22 @@ export async function ingestFinalReviewInputs(tutorId, session = null) {
     inserted += 1
   }
 
+  if (inserted) await refreshTutorRating(id, session)
   return inserted
+}
+
+// Rating is always current; this does not enable or modify the ranking policy.
+export async function refreshTutorRating(tutorId, session = null) {
+  const options = session ? { session } : {}
+  const reviews = await collection('reviews').find({ tutorId: String(tutorId) }, options).toArray()
+  const representative = selectRepresentativeReviews(reviews)
+  const N = representative.length
+  const S = representative.reduce((sum, row) => sum + row.scoreUnits, 0) / 60
+  const G = representative.filter(row => row.scoreUnits >= 240).length
+  await collection('tutorStats').updateOne({ _id: String(tutorId) }, { $set: {
+    N, S, G, ratingCount: N, ratingAvg: N ? S / N : null, positiveRate: N ? 100 * G / N : null,
+    criteriaSummary: computeCriteriaSummary(representative), ratingComputedAt: new Date(),
+  } }, { upsert: true, ...options })
 }
 
 export async function recalculateTutorStats(

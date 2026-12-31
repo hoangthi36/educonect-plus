@@ -30,7 +30,7 @@
 .post-upload:focus-within { outline:3px solid #008c95; outline-offset:2px; }
 .post-upload input::file-selector-button { font-size:0; width:0; padding:0; border:0; }
 .post-agree { display:flex; gap:10px; align-items:center; }
-.post-workspace .post-details > div:last-child { font-weight:700; color:#006d75; font-size:18px; }
+.post-workspace .post-details > div:last-child { font-weight: 600; color:#006d75; font-size:18px; }
 .post-detail-page .post-filter-panel,.post-detail-page .post-tabs-bar { display:none; }
 .post-detail-page .post-card > p:not(.post-card__author) { display:block; overflow:visible; }
 .post-detail-page .post-card { display:flex; flex-direction:column; }
@@ -45,7 +45,7 @@
 .post-editor-actions > button:nth-child(2) { order:2; }
 .post-editor-actions > button[type=submit] { order:3; }
 .field-error { color:#ad2635; display:block; }
-.post-skeleton { width:210px; height:48px; border-radius:12px; background:linear-gradient(100deg,#e6edf3,#f8fafc,#e6edf3); animation:post-pulse 1s infinite alternate; }
+.post-skeleton { width:210px; height:48px; border-radius:12px; background: var(--background); animation:post-pulse 1s infinite alternate; }
 @keyframes post-pulse { to { opacity:.5; } }
 @media(max-width:700px) {
  .post-workspace .post-card { grid-template-columns:160px minmax(0,1fr); gap:8px 12px; padding:16px; }

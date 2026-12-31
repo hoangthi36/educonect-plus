@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { MongoMemoryReplSet } from 'mongodb-memory-server'
+import sharp from 'sharp'
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js'
 import { createApp } from '../src/app.js'
 import { attachRealtime } from '../src/realtime.js'
@@ -99,6 +100,26 @@ try {
   }
   const p = await session(parent)
   activePage = p
+  await p.goto(origin + '/connections?id=' + connId)
+  await p.waitForFunction(() => document.querySelector('[aria-label="Đính kèm tệp"]')?.disabled === false)
+  const chatImage = await sharp({ create: { width: 240, height: 160, channels: 3, background: '#008080' } }).png().toBuffer()
+  await p.locator('.pair-chat__composer input[type=file]').setInputFiles({ name: 'chat-image.png', mimeType: 'image/png', buffer: chatImage })
+  async function checkChatImage(page, name) {
+    await page.locator('.chat-attachment img').waitFor()
+    await page.waitForFunction(() => document.querySelector('.chat-attachment img')?.naturalWidth === 240)
+    for (const width of [1366, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      const fits = await page.locator('.chat-attachment img').evaluate(img => {
+        const rect = img.getBoundingClientRect()
+        return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth
+      })
+      assert.ok(fits, 'Chat image must fit the viewport')
+      await page.screenshot({ path: join(artifacts, name + '-' + width + '.png') })
+      results.push(name + ': ' + width + 'px')
+    }
+    await page.setViewportSize({ width: 1366, height: 900 })
+  }
+  await checkChatImage(p, 'parent-chat-image')
   await p.goto(origin + '/support')
   await p.getByRole('heading', { name: 'Phiếu hỗ trợ đã gửi', exact: true }).waitFor()
   await audit(p, 'parent-support-empty')
@@ -162,6 +183,8 @@ try {
   }
   const parentReport = await report(p, 'parent')
   const t = await session(tutor); activePage = t
+  await t.goto(origin + '/connections?id=' + connId)
+  await checkChatImage(t, 'tutor-chat-image')
   await t.goto(origin + '/support?case=' + parentReport)
   await t.getByLabel('Nội dung giải trình', { exact: true }).fill('Giải trình kiểm thử của gia sư về cáo buộc T02.')
   await audit(t, 'tutor-explanation')
@@ -225,9 +248,36 @@ try {
   await audit(p, 'parent-network-error')
   await p.context().setOffline(false)
   await p.getByRole('button', { name: 'Thử lại', exact: true }).first().click()
+  // Changing the incident date must refresh reasons without losing the form.
+  const changedAt = new Date(Date.now() - 86400000)
+  await collection('reportPolicies').updateOne({ _id: 'policy-ui-tutor' }, { $set: { status: 'retired', retiredAt: changedAt } })
+  await collection('reportPolicies').insertOne({ _id: 'policy-ui-new-tutor', subjectRole: 'tutor', status: 'published',
+    version: 2, effectiveFrom: changedAt, retiredAt: null,
+    reasons: [{ ...DEFAULT_POLICY_REASONS.tutor[0], code: 'T_NEW' }] })
+  activePage = p
+  await p.goto(origin + '/tutors/' + tutor.id)
+  await p.getByRole('button', { name: 'Báo cáo hồ sơ', exact: true }).click()
+  await p.getByLabel('Hành vi *', { exact: true }).selectOption('T_NEW')
+  const description = 'Nội dung phản ánh xảy ra trước khi chính sách thay đổi.'
+  await p.getByLabel('Mô tả sự việc *', { exact: true }).fill(description)
+  await p.getByLabel('Thời điểm xảy ra *', { exact: true }).fill('01/01/2025 10:00')
+  await p.locator('select[aria-label="Hành vi *"] option[value="T02"]').waitFor({ state: 'attached' })
+  assert.equal(await p.getByLabel('Hành vi *', { exact: true }).inputValue(), '')
+  assert.equal(await p.getByLabel('Mô tả sự việc *', { exact: true }).inputValue(), description)
+  await p.getByLabel('Hành vi *', { exact: true }).selectOption('T02')
+  await audit(p, 'historical-report-reasons', true)
+  await p.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+  await p.getByLabel('Tham chiếu chứng cứ khác (nếu có)', { exact: true }).fill('Lịch hẹn và trao đổi được lưu trong hồ sơ kiểm thử.')
+  await p.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+  const historicalResponse = p.waitForResponse(r => r.url().endsWith('/api/reports') && r.request().method() === 'POST')
+  await p.getByRole('button', { name: 'Gửi phản ánh', exact: true }).click()
+  const historical = await historicalResponse
+  assert.equal(historical.status(), 201, JSON.stringify(await historical.json()))
+  await p.getByRole('dialog').waitFor({ state: 'hidden' })
+  assert.equal((await collection('moderationCases').findOne({ _id: (await historical.json()).report.id })).policyId, 'policy-ui-tutor')
   assert.deepEqual(errors, [])
   await writeFile(join(artifacts, 'results.json'), JSON.stringify({ results, errors, checks: 'Real API + isolated MongoDB, no interception or production data' }, null, 2))
-  console.log('UC10 UI PASS: ' + results.length + ' viewport checks; parent/tutor/admin; review, reports, reply, notification link, 10-point decision, name search, policy editing')
+  console.log('UC10 UI PASS: ' + results.length + ' viewport checks; parent/tutor/admin; inline chat images, historical policy report, review, reports, reply, notification link, 10-point decision, name search, policy editing')
 } catch (e) {
   if (activePage) { await activePage.screenshot({ path: join(artifacts, 'failure.png'), fullPage: true }).catch(() => {}); console.log((await activePage.locator('body').innerText().catch(() => '')).slice(-10000)) }
   throw e

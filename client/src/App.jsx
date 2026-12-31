@@ -78,7 +78,7 @@ function App() {
       </Route>
         <Route element={<PublicLayout />}>
           <Route index element={user?<Navigate replace to={landing}/>:<HomePage />} />
-          <Route path="tutors" element={tutor?<Navigate replace to="/posts"/>:<TutorsPage />} />
+          <Route path="tutors" element={<TutorsPage />} />
           <Route path="tutors/:tutorId" element={<TutorProfilePage />} />
           <Route path="posts/feed" element={<PostFeedRedirect />} />
           <Route path="posts" element={<PostFeedPage />} />

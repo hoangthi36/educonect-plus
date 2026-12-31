@@ -65,9 +65,9 @@
   padding: 0 10px;
   color: rgba(255, 255, 255, 0.58);
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .admin-nav__link {
@@ -90,7 +90,7 @@
   background: rgba(255, 255, 255, 0.18);
   color: white;
   font-size: 0.74rem;
-  font-weight: 800;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -106,7 +106,7 @@
 .admin-nav__link.is-active {
   background: var(--teal);
   color: white;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .admin-main {
@@ -150,7 +150,7 @@
   gap: 6px;
   color: var(--muted);
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .admin-breadcrumb a:hover {
@@ -281,9 +281,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at 12% 10%, rgba(0, 140, 149, 0.14), transparent 28%),
-    var(--background);
+  background: var(--background);
 }
 
 .admin-login-card {
@@ -407,7 +405,7 @@
 .admin-stat-card span {
   color: var(--muted);
   font-size: 0.84rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .admin-stat-card strong {
@@ -469,7 +467,7 @@
 .revenue-tooltip span {
   color: var(--teal-deep);
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .admin-integration-note {
@@ -594,7 +592,7 @@
 .revenue-bar__value {
   color: var(--muted);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .revenue-bar__track {
@@ -622,7 +620,7 @@
 .revenue-bar__label {
   color: var(--text);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -648,7 +646,7 @@
 .admin-quality-grid span {
   color: var(--muted);
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .admin-quality-grid strong {
@@ -765,7 +763,7 @@
   .mobile-cards td[data-label]::before {
     display: block;
     font-size: var(--label-font);
-    font-weight: 700;
+    font-weight: 600;
   }
   .mobile-cards .admin-actions-row .button { flex: 1 1 110px; }
 }
@@ -785,7 +783,7 @@
   background: var(--surface-soft);
   color: var(--navy);
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -863,7 +861,7 @@
   align-items: center;
   gap: 6px;
   font-size: 0.84rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--navy);
   cursor: pointer;
 }
@@ -1108,7 +1106,7 @@
 .admin-audit-filters .form-field, .admin-audit-advanced .form-field { margin: 0; min-width: 0; }
 .admin-audit-filters :is(input, select), .admin-audit-advanced :is(input, select) { width: 100%; min-width: 0; }
 .admin-audit-advanced { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 14px; }
-.admin-audit-advanced summary, .admin-audit-identifiers summary { cursor: pointer; font-weight: 700; color: var(--teal-deep); }
+.admin-audit-advanced summary, .admin-audit-identifiers summary { cursor: pointer; font-weight: 600; color: var(--teal-deep); }
 .admin-audit-advanced__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
 .admin-audit .dashboard-card__heading p { margin: 4px 0 0; }
 .admin-content .admin-audit-table { table-layout: fixed; width: 100%; }

@@ -4,6 +4,39 @@ import { apiRequest } from './auth/api.js'
 
 const disconnected = 'Mất kết nối. Tin nhắn sẽ được đồng bộ khi kết nối lại.'
 
+function ChatImage({ url, role }) {
+  const [state, setState] = useState({})
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    const control = new AbortController()
+    let objectUrl
+    setState({})
+    async function load() {
+      try {
+        const response = await fetch(url, {
+          credentials: 'same-origin', headers: { 'x-active-role': role }, signal: control.signal,
+        })
+        if (!response.ok) throw new Error('Không tải được ảnh. Quyền truy cập có thể đã thay đổi.')
+        const blob = await response.blob()
+        if (control.signal.aborted) return
+        if (!['image/jpeg', 'image/png'].includes(blob.type)) throw new Error('Tệp trả về không phải ảnh JPG hoặc PNG.')
+        objectUrl = URL.createObjectURL(blob)
+        setState({ url: objectUrl })
+      } catch (error) {
+        if (!control.signal.aborted) setState({ error: error.message })
+      }
+    }
+    load()
+    return () => { control.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [url, role, retry])
+  return <div className="chat-attachment">
+    {state.error ? <p role="alert">{state.error} <button type="button" className="text-link" onClick={() => setRetry(n => n + 1)}>Thử tải lại ảnh</button></p>
+      : state.url ? <a href={state.url} target="_blank" rel="noopener noreferrer" aria-label="Mở ảnh kích thước đầy đủ">
+        <img src={state.url} alt="Ảnh trong tin nhắn" onError={() => setState({ error: 'Không thể hiển thị ảnh này.' })} />
+      </a> : <p role="status">Đang tải ảnh…</p>}
+  </div>
+}
+
 export default function ChatMessages({ path, record, onSelect, onLatest, complaintMode = false, selectedIds = [], children, uploadFile, busy }) {
   const { user, socket } = useAuth()
   const connectionId = record._id
@@ -186,7 +219,10 @@ export default function ChatMessages({ path, record, onSelect, onLatest, complai
       {!items.length && !error && <p>{ready ? 'Chưa có tin nhắn.' : 'Đang đồng bộ…'}</p>}
       {items.map(m => <div key={m._id} className={'chat-message' + (m.senderId === user.id ? ' chat-message--mine' : '')}>
         <span>{m.senderId === user.id ? 'Bạn' : 'Đối phương'} · {new Date(m.sentAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
-        {m.mime ? <button type="button" className="text-link" onClick={() => download(m)}>Tải {m.mime === 'application/pdf' ? 'tài liệu PDF' : 'hình ảnh'}</button> : <>
+        {m.mime ? <>
+          {['image/jpeg', 'image/png'].includes(m.mime) && <ChatImage url={path + '/files/' + encodeURIComponent(m._id)} role={user.role} />}
+          <button type="button" className="text-link" onClick={() => download(m)}>Tải {m.mime === 'application/pdf' ? 'tài liệu PDF' : 'hình ảnh'}</button>
+        </> : <>
           <p>{m.text}</p>
           {complaintMode && <button type="button" className="text-link" aria-pressed={selectedIds.includes(m._id)}
             disabled={selectedIds.length >= 10 && !selectedIds.includes(m._id)} onClick={() => onSelect(m)}>{selectedIds.includes(m._id) ? 'Bỏ chọn chứng cứ' : 'Chọn làm chứng cứ'}</button>}

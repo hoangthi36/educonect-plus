@@ -403,7 +403,7 @@ test('GET /api/tutors/:id trả hồ sơ công khai sạch dữ liệu riêng t�
   assert.equal(tutor.location, 'Đống Đa, Hà Nội')
   assert.equal(tutor.ratingAvg, 4.8)
   assert.equal(tutor.ratingCount, 10)
-  assert.equal(tutor.positiveRate, 100)
+  for (const key of ['positiveRate', 'criteriaSummary', 'priorityScore', 'weights']) assert.ok(!(key in tutor))
   assert.deepEqual(tutor.verifiedDocuments, ['degree'])
 
   const forbiddenFields = [
@@ -423,4 +423,24 @@ test('GET /api/tutors/:id trả hồ sơ công khai sạch dữ liệu riêng t�
   ]) {
     await request(app).get(`/api/tutors/${hiddenId}`).expect(404)
   }
+})
+
+test('Public reviews filter before pagination and support legacy stars', async () => {
+  const tutorId = tutorsSeed.activeHaNoiId
+  const base = { tutorId, parentId: tutorId, shareComment: true, commentModerationStatus: 'approved', comment: 'Dạy tốt', stars: 4 }
+  await collection('reviews').insertMany([
+    {}, { status: 'SCORED', scoreUnits: 270 }, { comment: '090 123 4567' }, { comment: 'a@b.vn' },
+    { comment: '   ' }, { removed: true }, { shareComment: false }, { commentModerationStatus: 'pending' },
+    { status: 'FEEDBACK_ONLY' }, { comment: 'Z a l o' },
+  ].map((row, i) => ({ ...base, ...row, periodKey: String(i), createdAt: new Date(2026, 0, i + 1) })))
+  const path = '/api/reviews/tutor/' + tutorId + '?limit=1'
+  const { body } = await request(app).get(path).expect(200)
+  assert.equal(body.total, 2)
+  assert.deepEqual(Object.keys(body.items[0]).sort(), ['comment', 'commentVersion', 'parentName', 'publicId', 'rating', 'submittedAt'])
+  assert.match(body.items[0].publicId, /^[a-f0-9]{64}$/)
+  assert.match(body.items[0].parentName, /\*{3}$/)
+  assert.equal(body.items[0].rating, 4.5)
+  const next = await request(app).get(path).query({ cursor: body.nextCursor }).expect(200)
+  assert.equal(next.body.items[0].rating, 4)
+  assert.equal(next.body.nextCursor, null)
 })

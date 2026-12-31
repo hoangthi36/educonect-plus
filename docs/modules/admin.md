@@ -198,3 +198,15 @@ Danh sách `/admin/cases` mở trang `/admin/cases/:id` có Quay lại; cùng ro
 Cấu hình `/admin/report-policies` dùng bảng gọn, bấm dòng mở khung sửa từng lý do, nội dung và bằng chứng là textarea. Mẫu theo UC10.7; bản đã công bố bất biến, sao chép sang bản nháp; công bố/ngừng áp dụng cần xác nhận. Chưa công bố chính sách phù hợp thì API quyết định trả 409. Không tự kích hoạt chính sách trong môi trường thật.
 
 Mỗi admin active nhận một thông báo mới theo vụ kể cả offline. Quyền mở chi tiết vẫn cần cases. [Kiểm chứng và chênh lệch mẫu](../sessions/2026-12-27-uc10.md).
+
+## 30/12/2026 · Quy chuẩn thao tác và bố cục
+
+Header 64px với menu tài khoản chứa email/đăng xuất. Sidebar navy, nội dung dùng chiều rộng còn lại. Các cột thao tác dùng một ActionMenu có portal, hỗ trợ bàn phím/focus và không kích hoạt click dòng. Các dòng có handler xem chi tiết hỗ trợ Enter/Space; tài khoản, kết nối, hỗ trợ và xác minh dùng drawer tái sử dụng dữ liệu/handler cũ. Ô ngày hiển thị dd/mm/yyyy và gửi ISO cho API. ID dài của tài khoản bỏ khỏi bảng. Nhãn Chưa xóa mềm đổi Đang sử dụng, giữ nguyên giá trị lọc backend. Quản trị bài đăng tách xem chi tiết với chỉnh sửa, giữ soft delete và các xác nhận cũ.
+
+## 30/12/2026 · Danh sách nhận xét gọn
+
+Nhận xét công khai ở /admin/cases?tab=reviews có bốn tab trạng thái, ô Tìm nhận xét và các mục ngắn (gia sư, phụ huynh, sao, nội dung, cảnh báo). Ẩn và Cho phép/Giữ nhận xét hiện trực tiếp; thao tác vô hiệu/khôi phục điểm trong menu. Drawer dùng EvidenceViewer được xác thực, hiện snapshot và lịch sử. Mọi quyết định phải ghi lý do; kiểm tra phiên bản nhận xét, số lần có báo cáo và quyết định để tránh ghi đè. Việc giữ/ẩn văn bản không tự thay điểm hoặc Token. Header điện thoại giữ một hàng 64px; CSS nút mặc định không còn ghi đè nút/tab có kiểu riêng. [Chi tiết triển khai và kiểm thử](../sessions/2026-12-30-uc10-danh-gia-khang-nghi.md).
+
+## 30/12/2026 · Tên thương hiệu
+
+Sidebar và trang đăng nhập nội bộ hiển thị Educonnect+. Sidebar tiếp tục giữ nhãn Quản trị nội bộ; slogan đầy đủ được khôi phục ở cụm logo header/footer Client. Không đổi route, quyền hoặc dữ liệu tên người quản trị hiện có. [Biên bản](../sessions/2026-12-30-brand-slogan.md).

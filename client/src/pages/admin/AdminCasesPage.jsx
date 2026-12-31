@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react'
+import { PolicyDrawer } from './AdminPoliciesPage.jsx'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiRequest } from '../../features/auth/api.js'
 import { useAuth } from '../../features/auth/AuthContext.jsx'
@@ -74,6 +75,8 @@ function CasesList() {
   const tab = params.get('tab')
   const status = params.get('status') || 'all'
   const [creating, setCreating] = useState(false)
+  const [policiesOpen, setPoliciesOpen] = useState(false)
+  const { user } = useAuth()
   const navigate = useNavigate()
   const query = new URLSearchParams(params); query.set('view', 'console'); query.set('subjectRole', role)
   const list = useResource('/api/admin/cases?' + query)
@@ -84,7 +87,7 @@ function CasesList() {
   const patch = data => { const next = new URLSearchParams(params); for (const [key, value] of Object.entries(data)) value ? next.set(key, value) : next.delete(key); setParams(next, { replace: true }) }
   const rows = [...(list.data?.items || []), ...(legacy.data?.items || [])].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
   return <section className="uc10-page admin-stack">
-    <div className="uc10-heading"><h1>Phản ánh và đánh giá</h1><button className="button button--primary" onClick={() => setCreating(true)}>Tạo vụ việc</button></div>
+    <div className="uc10-heading"><h1>Tố cáo và khiếu nại</h1><div className="admin-actions-row">{user.permissions.includes('policies') && <button className="button button--outline" onClick={() => setPoliciesOpen(true)}>⚙ Chính sách</button>}{tab !== 'reviews' && <button className="button button--primary" onClick={() => setCreating(true)}>Tạo vụ việc</button>}</div></div>
     <div className="uc10-tabs" role="tablist" aria-label="Đối tượng phản ánh">{[['tutor', 'Phản ánh gia sư'], ['parent', 'Phản ánh phụ huynh'], ['reviews', 'Nhận xét công khai']].map(([key, title]) => <button role="tab" aria-selected={key === (tab === 'reviews' ? 'reviews' : role)} key={key} className="button button--outline" onClick={() => patch({ tab: key === 'reviews' ? key : '', subjectRole: key === 'reviews' ? role : key })}>{title}</button>)}</div>
     {tab === 'reviews' ? <AdminReviewModerationPanel /> : <>
       <div className="uc10-filters"><label className="form-field">Tìm mã vụ hoặc tên<input type="search" value={params.get('q') || ''} onChange={e => patch({ q: e.target.value })} /></label>
@@ -98,6 +101,7 @@ function CasesList() {
             <p>{row.summary || row.description || row.items?.[0]?.description}</p><span>{row.primaryReasonCode || row.reasonCode} · {vnDate(row.createdAt, true)}</span><b>Xem chi tiết →</b>
           </Link>)}</div>}
     </>}
+    {policiesOpen && <PolicyDrawer initialRole={role} onClose={() => setPoliciesOpen(false)} />}
     {creating && <CreateCase role={role} reasons={list.data?.reasonCatalog?.[role]?.reasons || []} onClose={() => setCreating(false)} onCreated={id => navigate('/admin/cases/' + id)} />}
   </section>
 }

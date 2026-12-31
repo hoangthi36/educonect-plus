@@ -4,6 +4,10 @@
 
 **Hiện trạng khi tiếp nhận** — ScenarioTools.jsx mô phỏng kịch bản cũ. Chưa có luồng phán quyết thật.
 
+## Hồ sơ công khai theo UC10.6
+
+Hiện Rating một chữ số thập phân và N phiếu đại diện hợp lệ. Số nhận xét có thể khác N. Rating được ghi nhận tự động, không chờ gia sư/Admin duyệt. API chỉ công khai văn bản được đồng ý chia sẻ và có trạng thái approved; nhận xét hợp lệ được phân loại tự động, chỉ các ngoại lệ chờ Admin. Lọc phiếu đã gỡ, thiếu sao hoặc có thông tin liên hệ trước khi phân trang. Che tên phụ huynh và tải ba nhận xét mỗi lần, mới nhất trước. Giữ điểm từng tiêu chí và trọng số trong hệ thống.
+
 ## Trách nhiệm và dữ liệu trao đổi
 
 Quản lý đánh giá, phản ánh, bằng chứng và giải trình. Cung cấp điểm ưu tiên UC3/7, gửi quyết định cho UC5/8.
@@ -90,3 +94,26 @@ Xem [phiên tích hợp](../sessions/2026-12-20-integration.md).
 Form React ba bước Lý do → Bằng chứng → Xem lại dùng chung hai vai trò, lỗi dưới ô, chọn tin nhắn hoặc kéo thả JPG/PNG/PDF. Modal qua portal, header/footer cố định và chỉ cuộn thân. Phiếu định kỳ và cuối dùng cùng 5 dòng sao, chưa đủ cơ sở và lựa chọn chia sẻ. Hồ sơ hiển thị 5 tiêu chí với trạng thái chưa có dữ liệu; điểm ưu tiên chỉ chủ gia sư/admin đủ quyền đọc.
 
 Đã chạy test liên quan và kiểm tra Chrome 1366/390 cho phụ huynh, gia sư, admin trên DB cô lập; không bật công thức/worker hay công bố chính sách thật. Chi tiết lệnh và giới hạn ở [biên bản](../sessions/2026-12-27-uc10.md).
+
+## 30/12/2026 · Chính sách một bước và kiểm duyệt kết hợp
+
+Trang Tố cáo và khiếu nại gồm ba tab. Chính sách mở drawer theo quyền policies; route cũ /admin/report-policies vẫn mở drawer. Nút Tạo vụ việc không xuất hiện ở tab nhận xét. Mẫu chỉ được áp dụng sau xem trước và xác nhận, không tự công bố các nháp cũ. POST apply tạo/công bố bản mới và lưu changeSummary trong một transaction, khóa theo vai trò, requestId chống gửi lặp, kiểm tra sourcePolicyId/editVersion chống ghi đè. Bản trước được lưu trữ; quyết định cũ và cách chọn chính sách tại thời điểm sự việc giữ nguyên.
+
+Rating và Comment độc lập. refreshTutorRating dùng nguyên selectRepresentativeReviews/computeCriteriaSummary, cập nhật riêng S/N/G, sao và thống kê tiêu chí; không bật worker và không tự đổi priorityScore. Nhận xét đồng ý chia sẻ được phân loại tại backend: hợp lệ tự công khai; chứa liên hệ/địa chỉ bị chặn để sửa; dấu hiệu ngôn ngữ/nhạy cảm/spam chờ duyệt. Từ khóa chỉ tạo hàng chờ, không xử phạt hoặc kết luận cáo buộc. Nhận xét tiêu cực không tự bị chặn.
+
+Báo cáo nhận xét tạo reviewReports và cờ hậu kiểm, chống trùng mỗi người/nhận xét; không tự xóa/ẩn hoặc đổi Rating. Admin có thể ẩn hoặc khôi phục văn bản. Vô hiệu hóa đánh giá là thao tác riêng, bắt buộc lý do và căn cứ fraud/wrong_subject/ineligible, ghi audit và tính lại sao; không loại điểm chỉ vì nhận xét bị ẩn. Phụ huynh sửa riêng comment với commentVersion, giữ scoreUnits và một review gốc.
+
+## 30/12/2026 · Điểm tự ghi nhận và kháng nghị nhận xét
+
+Kế hoạch UI/UX duy nhất đã gom trong mục cuối của [spec](../spec.md). Giao diện và quyền đánh giá theo bổ sung đã được người dùng yêu cầu triển khai, xem [biên bản](../sessions/2026-12-30-uc10-danh-gia-khang-nghi.md).
+
+- Phiếu định kỳ/cuối chấm đủ ít nhất ba tiêu chí có sao được tính ngay; nhận xét là tùy chọn. Phiếu cuối dưới ba tiêu chí có sao vẫn cần phản hồi/lý do. Không thay thang 60, ngưỡng ba tiêu chí, phiếu đại diện hoặc Ranking worker.
+- Nhận xét hợp lệ (kể cả 1 sao/tiêu cực) tự công khai nếu đồng ý chia sẻ. Liên hệ/địa chỉ cần sửa, nhạy cảm/xúc phạm/spam/cáo buộc nghiêm trọng chuyển kiểm tra. Nhãn Cáo buộc cần xác minh không khẳng định đúng/sai và không áp phạt. Dữ liệu criteria-v2/schemaVersion 2 đang pending, chưa có xử lý thủ công/cờ/lý do/báo cáo được phân loại an toàn khi đọc; giữ hàng chờ có dấu vết xử lý, phiếu cũ stars và dữ liệu riêng.
+- Gia sư xem Đánh giá về tôi ở Lớp học hoặc Hỗ trợ. Kháng nghị đúng nhận xét về mình, cần lý do và tối đa ba tệp JPG/PNG/PDF (3 MB/tệp) hoặc tham chiếu bằng chứng. Dùng lại reportEvidence; kiểm tra uploaderId/uploaderRole, chưa gắn vụ/kháng nghị khác. API hồ sơ công khai không trả tệp, người báo cáo, phản hồi riêng hoặc lịch sử xử lý.
+- reviewReports lưu kind, status open/resolved, phiên bản và snapshot văn bản/sao lúc gửi. Chống trùng người/nhận xét/phiên bản bằng khóa cố định. Gửi báo cáo/kháng nghị không tự ẩn văn bản, không bỏ phiếu, không tạo vụ vi phạm/phạt hoặc bồi hoàn.
+- Admin có bốn tab Chờ duyệt/Bị báo cáo/Đã công khai/Đã ẩn, tìm kiếm và danh sách gọn. Đã ẩn bao gồm rejected để không giấu các nhận xét cần sửa. Ẩn/Cho phép/Giữ nhận xét là nút trực tiếp; xem chi tiết, vô hiệu/khôi phục điểm qua menu. Không có Tạo vụ việc trong tab nhận xét. Drawer hiển thị lý do, tệp, snapshot cũ khi văn bản đã sửa và lịch sử.
+- Mọi quyết định thủ công cần lý do; UI gửi commentVersion/reportRevision/moderationVersion để API trả 409 nếu nội dung hoặc hàng báo cáo đổi. Lưu moderationHistory, giải quyết reviewReports và adminAudit cùng transaction. Vô hiệu hóa vẫn phải có căn cứ fraud/wrong_subject/ineligible; ẩn văn bản không thay Rating. Khôi phục điểm xóa căn cứ vô hiệu hiện hành, lịch sử vẫn giữ.
+- Thông báo cho Admin có quyền cases khi có báo cáo; khi có kết quả, phụ huynh/gia sư nhận thông báo đúng vai trò. Gia sư mở /support?reviews=1, phụ huynh mở Lớp học. Quyền cases bị thu hồi không còn đọc được thông báo báo cáo nhận xét. Invalidation sau commit và sự kiện client làm mới danh sách sau gửi/sửa phiếu.
+- Gia sư bị khóa vai trò vẫn đọc /api/reviews/mine, tải bằng chứng của mình và gửi kind=appeal đúng nhận xét của mình; giới hạn API chủ sở hữu/CSRF giữ nguyên. Không mở lại quyền chat, kết nối, Token hay kiểm duyệt. Khóa toàn tài khoản vẫn chặn.
+
+Giới hạn: từ khóa chỉ sàng lọc, chưa tích hợp dịch vụ xác minh nội dung. Danh sách nhận xét của người dùng tối đa 50; truy vấn Admin/phân loại dữ liệu cũ cần đo tải trước khi mở rộng quy mô. Các client cũ chưa gửi ba version của quyết định vẫn tương thích; UI hiện hành luôn gửi. Không tự backfill hàng đợi đã có quyết định hoặc khởi chạy worker chính sách trên dữ liệu thật.

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { dashboardPathForRole, roleLabels, useAuth } from '../features/auth/AuthContext.jsx'
 import { useResource } from '../features/auth/useResource.js'
-import { criteriaLabels } from '../utils/tutorFormat.js'
 
 const TIER_LABELS = Object.freeze({
   A: 'Nổi bật A',
@@ -77,12 +76,6 @@ function TutorRankingCard() {
           ) : null}
         </dl>
       )}
-      <ul className="criteria-list">
-        {Object.entries(criteriaLabels).map(([code, label]) => {
-          const item = stats?.criteriaSummary?.find(item => item.code === code)
-          return <li key={code}><span>{label}</span><strong>{item?.count > 0 && Number.isFinite(item.avg) ? `${item.avg.toFixed(1)}/5 · ${item.count} người chấm` : 'Chưa có dữ liệu'}</strong></li>
-        })}
-      </ul>
     </article>
   )
 }

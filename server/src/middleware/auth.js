@@ -8,9 +8,12 @@ import { asyncHandler } from './asyncHandler.js'
 function allowedDuringTutorLock(req) {
   const path = req.originalUrl.split('?')[0]
   if (req.method === 'GET') {
+    if (path === '/api/reviews/mine' || /^\/api\/reports\/evidence\/[^/]+$/.test(path)) return true
     return ['/api/auth/me', '/api/support', '/api/me/support', '/api/reports/mine', '/api/reports/actions', '/api/reports', '/api/tokens', '/api/teaching/notifications', '/api/notifications'].includes(path)
   }
   if (req.method !== 'POST') return false
+  if (path === '/api/reports/evidence') return true
+  if (/^\/api\/reviews\/tutor\/[^/]+\/comments\/[a-f0-9]{64}\/report$/.test(path)) return req.body?.kind === 'appeal'
   if (path === '/api/notifications/read') return true
   if (path === '/api/me/profile/switch' || path === '/api/support' || path === '/api/me/support') return true
   if (/^\/api\/(me\/support\/[^/]+\/messages|reports\/[^/]+\/replies)$/.test(path)) return true

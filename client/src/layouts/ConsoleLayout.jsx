@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { apiRequest } from '../features/auth/api.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { findAdminSection, formatBadgeCount, getVisibleAdminGroups } from '../utils/adminNav.js'
 import NotificationBell from '../components/NotificationBell.jsx'
+import AccountMenu from '../components/AccountMenu.jsx'
+import Icon from '../components/Icon.jsx'
 import ForbiddenPage from '../pages/ForbiddenPage.jsx'
 
 function ConsoleLayout() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const location = useLocation()
-  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [logoutError, setLogoutError] = useState('')
   const [badges, setBadges] = useState({})
   const toggleRef = useRef(null)
 
   const groups = getVisibleAdminGroups(user?.permissions)
-    .map(group => ({ ...group, items: group.items.filter(item => item.key !== 'overview' || user.permissions.includes('dashboard')) }))
+    .map(group => ({ ...group, items: group.items.filter(item => item.key !== 'report-policies' && (item.key !== 'overview' || user.permissions.includes('dashboard'))) }))
     .filter(group => group.items.length)
   const current = findAdminSection(location.pathname)
 
@@ -52,19 +52,10 @@ function ConsoleLayout() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [menuOpen])
 
-  const handleLogout = async () => {
-    setLogoutError('')
-    try {
-      await logout()
-      navigate('/admin/login', { replace: true })
-    } catch (error) {
-      setLogoutError(error.message || 'Không thể đăng xuất.')
-    }
-  }
 
   if (current.key === 'overview' && !user.permissions.includes('dashboard')) {
     const first = groups[0]?.items[0]
-    return first ? <Navigate replace to={first.to} /> : <ForbiddenPage />
+    return first ? <Navigate replace to={first.to} /> : user.permissions.includes('policies') ? <Navigate replace to="/admin/report-policies" /> : <ForbiddenPage />
   }
 
   return (
@@ -77,7 +68,7 @@ function ConsoleLayout() {
         <Link className="admin-brand" to="/admin" onClick={() => setMenuOpen(false)}>
           <img src="/brand/educonect-logo.png" alt="" width="36" height="36" />
           <div>
-            <strong>Educonect+</strong>
+            <strong>Educonnect+</strong>
             <small>Quản trị nội bộ</small>
           </div>
         </Link>
@@ -97,6 +88,7 @@ function ConsoleLayout() {
                         className={({ isActive }) => `admin-nav__link${isActive ? ' is-active' : ''}`}
                         onClick={() => setMenuOpen(false)}
                       >
+                        <Icon name={({ overview: 'home', verifications: 'shield', posts: 'file', connections: 'connect', parents: 'users', tutors: 'cap', tokens: 'coins', refunds: 'history', cases: 'report', support: 'support', audit: 'history' })[item.key]} />
                         <span>{item.label}</span>
                         {badgeText && <span className="admin-nav__badge">{badgeText}</span>}
                       </NavLink>
@@ -135,29 +127,14 @@ function ConsoleLayout() {
               <span />
             </button>
             <div>
-              <nav className="admin-breadcrumb" aria-label="Đường dẫn quản trị">
-                <Link to="/admin">Quản trị</Link>
-                {current.key !== 'overview' && (
-                  <>
-                    <span aria-hidden="true">/</span>
-                    <span>{current.label}</span>
-                  </>
-                )}
-              </nav>
-              <h1>{current.label}</h1>
+
+              {current.key === 'cases' ? <span>Quản trị</span> : <h1>{current.label}</h1>}
             </div>
           </div>
 
           <div className="admin-topbar__account">
             <NotificationBell />
-            <div>
-              <strong>{user?.name}</strong>
-              <small>Quản trị viên · {user?.email}</small>
-            </div>
-            <button type="button" className="button button--outline button--small" onClick={handleLogout}>
-              Đăng xuất
-            </button>
-            {logoutError && <span className="header-auth-error" role="alert">{logoutError}</span>}
+            <AccountMenu />
           </div>
         </header>
 

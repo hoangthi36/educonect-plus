@@ -11,8 +11,8 @@ import {
 
 function CriteriaReviewForm({
   title = 'Phiếu đánh giá lớp học',
-  subtitle = 'Đánh giá dựa trên điều bạn đã quan sát được trong quá trình học.',
-  submitLabel = 'Gửi phiếu đánh giá',
+  subtitle = '',
+  submitLabel = 'Gửi đánh giá',
   allowEmptyComment = false,
   busy = false,
   error = '',
@@ -139,7 +139,7 @@ function CriteriaReviewForm({
         </p>
       </div>
 
-      {allowEmptyComment && !draft.noLesson ? (
+      {!draft.noLesson && (allowEmptyComment || summary.scoredCount >= 3) ? (
         <label className="form-field">
           <span>Nhận xét (không bắt buộc)</span>
           <textarea
@@ -204,8 +204,9 @@ function CriteriaReviewForm({
           disabled={busy || !draft.comment.trim()}
           onChange={(e) => setDraft((cur) => ({ ...cur, shareComment: e.target.checked }))}
         />
-        <span>Đồng ý chia sẻ nhận xét công khai trên hồ sơ gia sư (qua kiểm duyệt)</span>
+        <span>Chia sẻ nhận xét công khai trên hồ sơ gia sư</span>
       </label>
+      <p className="muted">Điểm được ghi nhận ngay, không cần gia sư duyệt. Nhận xét hợp lệ tự công khai; nội dung có cảnh báo được kiểm tra riêng.</p>
 
       {shownError ? <div className="form-message form-message--error" role="alert">{shownError}</div> : null}
 

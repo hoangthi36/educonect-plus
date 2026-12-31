@@ -1,3 +1,6 @@
+import Drawer from '../../components/Drawer.jsx'
+import AdminDateInput from '../../components/AdminDateInput.jsx'
+import ActionMenu from '../../components/ActionMenu.jsx'
 import { formatAdminDateTime as formatVnDateTime, formatAdminDate as formatVnDate } from '../../utils/adminFormat.js'
 import { useResource } from '../../features/auth/useResource.js'
 import { useCallback, useEffect, useState } from 'react'
@@ -36,7 +39,7 @@ function AdminRanking({ id }) {
 }
 
 const STATUS_OPTIONS = [
-  { value: 'all', label: 'Chưa xóa mềm' },
+  { value: 'all', label: 'Đang sử dụng' },
   { value: 'active', label: 'Đang hoạt động' },
   { value: 'disabled', label: 'Đã khóa toàn tài khoản' },
   { value: 'deleted', label: 'Đã xóa mềm vai trò' },
@@ -144,6 +147,7 @@ function BlockerList({ blockers }) {
 }
 
 function AdminAccountsPage({ role }) {
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const isTutor = role === 'tutor'
   const segment = isTutor ? 'tutors' : 'parents'
   const roleLabel = isTutor ? 'gia sư' : 'phụ huynh'
@@ -487,13 +491,7 @@ function AdminAccountsPage({ role }) {
   return (
     <div className="admin-stack">
       <div className="admin-tabs-bar">
-        <div>
-          <p className="muted">
-            {isTutor
-              ? 'Tra cứu hồ sơ, trạng thái xác minh, số dư Token, đánh giá và quyền nhận kết nối của gia sư.'
-              : 'Quản lý phụ huynh: tìm kiếm theo mã/tên/email, chỉnh sửa trường cho phép, khóa/mở toàn tài khoản hoặc xóa mềm theo vai trò.'}
-          </p>
-        </div>
+
         <button
           type="button"
           className="button button--primary"
@@ -513,24 +511,7 @@ function AdminAccountsPage({ role }) {
         </div>
       )}
 
-      <div className="admin-stats-compact">
-        <article className="dashboard-card">
-          <span className="muted">Đang hoạt động</span>
-          <strong>{state.summary.active}</strong>
-        </article>
-        <article className="dashboard-card">
-          <span className="muted">Khóa toàn tài khoản</span>
-          <strong>{state.summary.disabled}</strong>
-        </article>
-        <article className="dashboard-card">
-          <span className="muted">Đã xóa mềm vai trò</span>
-          <strong>{state.summary.deleted}</strong>
-        </article>
-        <article className="dashboard-card">
-          <span className="muted">{isTutor ? 'Khóa do 4 vụ việc' : 'Kết quả khớp lọc'}</span>
-          <strong>{isTutor ? state.summary.locked : state.total}</strong>
-        </article>
-      </div>
+      <div className="admin-tabs" role="tablist" aria-label="Trạng thái tài khoản">{STATUS_OPTIONS.map(option => <button type="button" role="tab" key={option.value} className={'admin-tab' + (filters.status === option.value ? ' is-active' : '')} aria-selected={filters.status === option.value} onClick={() => updateParams({ status: option.value })}>{({ all: 'Đang sử dụng', active: 'Hoạt động', disabled: 'Đã khóa', deleted: 'Đã xóa' })[option.value]} <span>{state.loading ? '—' : option.value === 'all' ? state.summary.active + state.summary.disabled : state.summary[option.value]}</span></button>)}</div>
 
       {createOpen && (
         <form className="dashboard-card admin-stack" onSubmit={submitCreate}>
@@ -629,81 +610,13 @@ function AdminAccountsPage({ role }) {
 
       <div className={`admin-split${selectedId ? ' has-selection' : ''}`}>
         <article className="dashboard-card admin-stack">
-          <div className="admin-filters">
-            <label className="form-field">
-              <span>Tìm tên, mã, email, khu vực</span>
-              <input
-                type="search"
-                value={filters.q}
-                onChange={(e) => updateParams({ q: e.target.value })}
-                placeholder="Nhập tên, email hoặc ID"
-              />
-            </label>
-            <label className="form-field">
-              <span>Trạng thái tài khoản</span>
-              <select
-                value={filters.status}
-                onChange={(e) => updateParams({ status: e.target.value })}
-              >
-                {STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field">
-              <span>Sắp xếp</span>
-              <select
-                value={filters.sort}
-                onChange={(e) => updateParams({ sort: e.target.value })}
-              >
-                {SORT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="form-field">
-              <span>Từ ngày tạo</span>
-              <input
-                type="date"
-                value={filters.from}
-                onChange={(e) => updateParams({ from: e.target.value })}
-              />
-            </label>
-            <label className="form-field">
-              <span>Đến ngày tạo</span>
-              <input
-                type="date"
-                value={filters.to}
-                onChange={(e) => updateParams({ to: e.target.value })}
-              />
-            </label>
-            {isTutor && (
-              <>
-                <label className="form-field">
-                  <span>Duyệt hồ sơ</span>
-                  <select
-                    value={filters.verificationStatus}
-                    onChange={(e) => updateParams({ verificationStatus: e.target.value })}
-                  >
-                    {VERIFICATION_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="form-field">
-                  <span>Khóa do 4 vụ việc</span>
-                  <select
-                    value={filters.locked}
-                    onChange={(e) => updateParams({ locked: e.target.value })}
-                  >
-                    <option value="all">Tất cả</option>
-                    <option value="true">Đang bị khóa 4 vụ</option>
-                    <option value="false">Chưa chạm ngưỡng khóa</option>
-                  </select>
-                </label>
-              </>
-            )}
+          <div className="admin-account-toolbar">
+            <label className="form-field"><span className="sr-only">{isTutor ? 'Tìm gia sư' : 'Tìm phụ huynh'}</span><input type="search" value={filters.q} onChange={event => updateParams({ q: event.target.value })} placeholder={isTutor ? 'Tìm gia sư' : 'Tìm phụ huynh'} /></label>
+            {isTutor && <label className="form-field"><span className="sr-only">Xác minh hồ sơ</span><select value={filters.verificationStatus} onChange={event => updateParams({ verificationStatus: event.target.value })}>{VERIFICATION_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
+            <button className="button button--outline" onClick={() => setFiltersOpen(true)}>Bộ lọc</button>
+            <label className="form-field"><span className="sr-only">Sắp xếp</span><select value={filters.sort} onChange={event => updateParams({ sort: event.target.value })}>{SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           </div>
+          {filtersOpen && <Drawer title="Bộ lọc tài khoản" onClose={() => setFiltersOpen(false)} footer={<div className="admin-actions-row"><button className="button button--outline" onClick={() => setSearchParams({})}>Xóa bộ lọc</button><button className="button button--primary" onClick={() => setFiltersOpen(false)}>Xem kết quả</button></div>}><div className="admin-stack"><label className="form-field">Từ ngày tạo<AdminDateInput value={filters.from} onChange={event => updateParams({ from: event.target.value })} /></label><label className="form-field">Đến ngày tạo<AdminDateInput value={filters.to} onChange={event => updateParams({ to: event.target.value })} /></label>{isTutor && <label className="form-field">Hạn chế do vi phạm<select value={filters.locked} onChange={event => updateParams({ locked: event.target.value })}><option value="all">Tất cả</option><option value="true">Đã chạm ngưỡng khóa</option><option value="false">Chưa chạm ngưỡng khóa</option></select></label>}</div></Drawer>}
 
           {state.error ? (
             <div className="form-message form-message--error" role="alert">
@@ -715,23 +628,23 @@ function AdminAccountsPage({ role }) {
           ) : state.loading ? (
             <p role="status">Đang tải danh sách {roleLabel}…</p>
           ) : state.items.length === 0 ? (
-            <p className="empty-state">Không có tài khoản {roleLabel} nào khớp bộ lọc.</p>
+            <div className="empty-state"><p>Không có {roleLabel} phù hợp.</p><button className="button button--outline" onClick={() => setSearchParams({})}>Xóa bộ lọc</button></div>
           ) : (
             <>
               <div className="offers-table-wrap">
                 <table className={`offers-table account-list${isTutor ? ' tutor-list' : ''}`}>
                   <thead>
                     <tr>
-                      <th>Tài khoản</th>
-                      <th>Email &amp; Khu vực</th>
-                      <th>Kết nối / Lớp</th>
+                      <th>{isTutor ? 'Gia sư' : 'Phụ huynh'}</th>
+                      <th>Khu vực</th>
+
                       <th>Ngày tạo</th>
                       <th>Trạng thái</th>
                       {isTutor && (
                         <>
                           <th>Xác minh</th>
-                          <th>Số dư Token</th>
-                          <th>Điểm sao</th>
+                          <th>Token</th>
+                          <th>Đánh giá</th>
                           <th>Nhận kết nối</th>
                         </>
                       )}
@@ -740,20 +653,14 @@ function AdminAccountsPage({ role }) {
                   </thead>
                   <tbody>
                     {state.items.map((item) => (
-                      <tr key={item.id} className={selectedId === item.id ? 'is-selected' : ''}>
-                        <td>
-                          <strong>{item.name}</strong>
-                          <div><code>{item.id}</code></div>
+                      <tr key={item.id} className={selectedId === item.id ? 'is-selected' : ''} data-openable="true" tabIndex={0} aria-label="Xem chi tiết" onClick={event => { if (!event.target.closest('button, a, input, select, textarea, summary')) (() => loadAccountDetail(item.id))(event) }} onKeyDown={event => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); (() => loadAccountDetail(item.id))(event) } }}>
+                        <td><div className="admin-user-cell"><span className="user-avatar" aria-hidden="true">{item.name?.trim().split(/\s+/).map(part => part[0]).slice(-2).join('')}</span><div>
+                          <strong>{item.name}</strong><div className="muted">{item.email || '—'}</div>
+
                           {item.roles.length > 1 && <span className="admin-badge">Hai vai trò</span>}
-                        </td>
-                        <td>
-                          <div>{item.email}</div>
-                          <small className="muted">{item.location || 'Chưa cập nhật khu vực'}</small>
-                        </td>
-                        <td>
-                          {item.connectionsCount} kết nối
-                          <div><small className="muted">{item.activeClassesCount} lớp đang học</small></div>
-                        </td>
+                        </div></div></td>
+                        <td data-label="Khu vực">{item.location || '—'}</td>
+
                         <td data-label="Ngày tạo">{formatVnDate(item.createdAt)}</td>
                         <td>
                           <div className="admin-actions-row">
@@ -763,7 +670,7 @@ function AdminAccountsPage({ role }) {
                               }`}
                             >
                               {item.isDeleted
-                                ? 'Đã xóa mềm'
+                                ? 'Đã xóa'
                                 : item.accountStatus === 'disabled'
                                   ? 'Đã khóa tài khoản'
                                   : 'Hoạt động'}
@@ -782,11 +689,10 @@ function AdminAccountsPage({ role }) {
                             </td>
                             <td data-label="Token">
                               {item.walletRestricted ? (
-                                <small className="muted">Ẩn (thiếu quyền tokens)</small>
+                                <small className="muted">—</small>
                               ) : (
                                 <>
-                                  <strong>{item.wallet?.available ?? 0}</strong> khả dụng
-                                  <div><small className="muted">Giữ {item.wallet?.held ?? 0} · Dùng {item.wallet?.used ?? 0}</small></div>
+                                  <strong>{item.wallet?.available ?? '—'}</strong>
                                 </>
                               )}
                             </td>
@@ -796,7 +702,7 @@ function AdminAccountsPage({ role }) {
                                   <strong>{formatRating(item.rating.ratingAvg)}</strong> ({item.rating.ratingCount})
                                 </>
                               ) : (
-                                <small className="muted">Chưa có đánh giá</small>
+                                <small className="muted">—</small>
                               )}
                             </td>
                             <td data-label="Nhận kết nối">
@@ -806,7 +712,7 @@ function AdminAccountsPage({ role }) {
                             </td>
                           </>
                         )}
-                        <td>
+                        <td><ActionMenu label="Thao tác">
                           <button
                             type="button"
                             className="button button--outline button--small"
@@ -814,7 +720,7 @@ function AdminAccountsPage({ role }) {
                           >
                             Chi tiết
                           </button>
-                        </td>
+                        </ActionMenu></td>
                       </tr>
                     ))}
                   </tbody>
@@ -838,24 +744,18 @@ function AdminAccountsPage({ role }) {
         </article>
 
         {selectedId && (
-          <aside className="dashboard-card admin-detail-panel admin-stack" aria-label={`Chi tiết ${roleLabel}`}>
+          <Drawer title="Chi tiết tài khoản" onClose={() => {
+                  setSelectedId('')
+                  setDetail({ loading: false, error: '', account: null })
+                  setEditForm(null)
+                  setConfirmModal(null)
+                }}><aside className="dashboard-card admin-detail-panel admin-stack" aria-label={`Chi tiết ${roleLabel}`}>
             <div className="dashboard-card__heading">
               <div>
                 <span className="eyebrow">Chi tiết tài khoản · {isTutor ? 'Gia sư' : 'Phụ huynh'}</span>
                 <h2>{detail.account?.name || 'Đang tải…'}</h2>
               </div>
-              <button
-                type="button"
-                className="button button--outline button--small"
-                onClick={() => {
-                  setSelectedId('')
-                  setDetail({ loading: false, error: '', account: null })
-                  setEditForm(null)
-                  setConfirmModal(null)
-                }}
-              >
-                ← Quay lại
-              </button>
+
             </div>
 
             {detail.loading ? (
@@ -1214,7 +1114,7 @@ function AdminAccountsPage({ role }) {
                 </div>
               </>
             )}
-          </aside>
+          </aside></Drawer>
         )}
       </div>
     </div>

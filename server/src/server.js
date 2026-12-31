@@ -44,7 +44,7 @@ try {
     void shutdown('HTTP server error', 1)
   })
   if (config.reviewWorker) stopWorker = startReviewWorker()
-  logger.info('Educonect+ server listening', { port: config.port, reviewWorker: config.reviewWorker })
+  logger.info('Educonnect+ server listening', { port: config.port, reviewWorker: config.reviewWorker })
 } catch (error) {
   logger.error('Server startup failed', { stage, error })
   await shutdown('startup failure', 1)

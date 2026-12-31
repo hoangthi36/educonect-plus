@@ -1,66 +1,21 @@
 import { Link } from 'react-router-dom'
-import {
-  documentKindLabels,
-  formatDistance,
-  formatRating,
-  formatVnd,
-} from '../utils/tutorFormat.js'
+import { useEffect, useState } from 'react'
+import ExpandableText from './ExpandableText.jsx'
+import { formatDistance, formatRating, formatVnd } from '../utils/tutorFormat.js'
 
-function TutorCard({ tutor, layout = 'grid' }) {
-  const name = tutor.name || 'Gia sư'
-  const subjects = Array.isArray(tutor.subjects) ? tutor.subjects : []
-  const verifiedDocs = (tutor.verifiedDocuments || []).filter((kind) => documentKindLabels[kind])
-  const distanceLabel = formatDistance(tutor.distanceKm)
-  const metaParts = [tutor.headline, tutor.location, distanceLabel].filter(Boolean)
-  const matchedLabel = [tutor.matchedOffer?.subject, tutor.matchedOffer?.level].filter(Boolean).join(' · ')
-  const feeLabel = Number.isFinite(tutor.rate)
-    ? `${formatVnd(tutor.rate)}/buổi${tutor.durationMinutes ? ` · ${tutor.durationMinutes} phút` : ''}`
-    : 'Chưa cập nhật'
-
-  return (
-    <article className={`tutor-card tutor-card--${layout}`}>
-      <div className="tutor-card__top">
-        <div className="tutor-card__avatar tutor-card__avatar--1" aria-hidden="true">
-          {tutor.avatar ? <img src={tutor.avatar} alt="" width="64" height="64" /> : name.slice(0, 1)}
-        </div>
-        <div className="tutor-card__body">
-          <span className="tutor-card__caption">
-            Đã xác minh · {formatRating(tutor.ratingAvg, tutor.ratingCount)}
-          </span>
-          <h3>{name}</h3>
-          {metaParts.length > 0 && <p>{metaParts.join(' · ')}</p>}
-        </div>
-      </div>
-
-      {subjects.length > 0 && (
-        <div className="tag-list">
-          {subjects.slice(0, 3).map((item) => <span key={item}>{item}</span>)}
-        </div>
-      )}
-
-      {matchedLabel && <p className="tutor-card__matched">Phù hợp: {matchedLabel}</p>}
-
-      {verifiedDocs.length > 0 && (
-        <div className="tutor-card__badges">
-          {verifiedDocs.map((kind) => (
-            <span className="verified-badge" key={kind}>✓ {documentKindLabels[kind]}</span>
-          ))}
-        </div>
-      )}
-
-      {tutor.experience && <p className="tutor-card__experience">{tutor.experience}</p>}
-
-      <div className="tutor-card__footer">
-        <span>
-          <small>Mức tham khảo</small>
-          <strong>{feeLabel}</strong>
-        </span>
-        <Link className="button button--outline button--small" to={`/tutors/${tutor.id}`}>
-          Xem hồ sơ
-        </Link>
-      </div>
-    </article>
-  )
+export default function TutorCard({ tutor, layout = 'grid' }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  useEffect(() => setImageFailed(false), [tutor.avatar])
+  const name = tutor.name || 'Gia s?'
+  const subjects = tutor.offers?.length ? [...new Set(tutor.offers.map(offer => [offer.subject, offer.level].filter(Boolean).join(" · ")))] : tutor.subjects || []
+  const fee = Number.isFinite(tutor.rate) ? formatVnd(tutor.rate) + "/buổi" + (tutor.durationMinutes ? " · " + tutor.durationMinutes + " phút" : '') : "Thỏa thuận"
+  return <article className={'tutor-card tutor-card--' + layout}>
+    <div className="tutor-card__top"><div className="tutor-card__avatar" aria-hidden="true">{tutor.avatar && !imageFailed ? <img src={tutor.avatar} alt="" width="72" height="72" onError={() => setImageFailed(true)} /> : name[0]}</div>
+      <div className="tutor-card__body"><span className="verified-badge">{tutor.verified ? "✓ Đã xác minh" : "Chưa xác minh"}</span><h3>{name}</h3><span className="muted">{formatRating(tutor.ratingAvg, tutor.ratingCount)}</span></div>
+    </div>
+    <ExpandableText lines={2}>{tutor.headline}</ExpandableText>
+    <div className="tutor-card__facts">{tutor.experience && <ExpandableText lines={2}>{tutor.experience}</ExpandableText>}{tutor.institution && <span>{tutor.institution}</span>}</div>
+    <div className="tutor-card__facts"><span>{subjects.join(" · ") || "—"}</span><span>{tutor.location || "—"}{formatDistance(tutor.distanceKm) ? " · " + formatDistance(tutor.distanceKm) : ''}</span></div>
+    <div className="tutor-card__footer"><strong>{fee}</strong><Link className="button button--primary" to={'/tutors/' + tutor.id}>Xem hồ sơ</Link></div>
+  </article>
 }
-
-export default TutorCard

@@ -94,3 +94,9 @@ Bài văn bản gắn tác giả và vai trò, lọc, xem trước, sửa, đón
 GET /api/tutors, /featured và /:id dùng services/tutors.js. Hồ sơ hiện hành của đúng vai trò quyết định bảng phí và thời lượng. Quyết định xác minh cùng dữ liệu discovery xác định ảnh và tọa độ dùng cho khoảng cách. Không trả tọa độ gốc, tài liệu hay liên hệ. Ảnh đại diện đã duyệt được phục vụ ở /api/tutors/:id/portrait nếu chưa chọn ảnh discovery.
 
 Xem [phiên tích hợp](../sessions/2026-12-20-integration.md). Các ghi chú trước đó mô tả từng nhánh trước khi hợp nhất.
+
+## 30/12/2026 · Giao diện tìm kiếm và hồ sơ công khai
+
+Thay quy tắc ẩn danh mục đối với gia sư: gia sư được mở /tutors và hồ sơ công khai của gia sư khác; thao tác kết nối trên hồ sơ chỉ dành cho phụ huynh. API tiếp tục chọn trường công khai tại server, bổ sung institution từ hồ sơ hiện có, loại nội dung chứa liên hệ hoặc địa chỉ cụ thể. Bộ lọc ngang gồm môn/lớp/khu vực/học phí; khoảng cách, từ khóa và sắp xếp trong drawer. Giữ query string, phân trang cursor, debounce và ghép điều kiện cùng offer. Không có đánh giá hiện Gia sư mới.
+
+Sửa tương phản hai khối giới thiệu trên trang chủ: khối Phụ huynh dùng chữ tối trên nền sáng, tiêu đề dùng primary và mô tả dùng text với opacity 1. Không đổi điều hướng tìm/đăng ký. [Biên bản kiểm tra](../sessions/2026-12-30-home-tuong-phan.md).

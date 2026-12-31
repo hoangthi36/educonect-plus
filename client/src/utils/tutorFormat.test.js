@@ -14,10 +14,10 @@ test('formatVnd định dạng số tiền hợp lệ và bỏ qua giá trị r�
   assert.equal(formatVnd(Number.NaN), '')
 })
 
-test('formatRating hiển thị Chưa có đánh giá khi N = 0 hoặc thiếu điểm', () => {
-  assert.equal(formatRating(null, 0), 'Chưa có đánh giá')
-  assert.equal(formatRating(4.8, 0), 'Chưa có đánh giá')
-  assert.equal(formatRating(null, 3), 'Chưa có đánh giá')
+test('formatRating hiển thị Gia sư mới khi N = 0 hoặc thiếu điểm', () => {
+  assert.equal(formatRating(null, 0), 'Gia sư mới')
+  assert.equal(formatRating(4.8, 0), 'Gia sư mới')
+  assert.equal(formatRating(null, 3), 'Gia sư mới')
   assert.equal(formatRating(4.75, 10), '4.8 ★ (10 phụ huynh)')
 })
 

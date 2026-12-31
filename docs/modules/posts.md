@@ -112,3 +112,7 @@ Xem [phiên tích hợp](../sessions/2026-12-20-integration.md). Các ghi chú t
 - `AdminLayout` và console đều dùng `AdminPostsPage` và API `/api/admin/posts*`. Bỏ CRUD bài nhanh từ `/api/admin/posts/:id/manage`; bộ đếm/hàng chờ đọc bài chung và ảnh chờ OCR.
 - `config/database.js` chuyển bài văn bản cũ tại chỗ bằng `services/postMigration.js` khi kết nối DB. Giữ mã, phiên bản, thời điểm và dữ liệu cũ; không chuyển pending/hidden/closed/deleted thành published. Chạy lại không tạo bài trùng. Giữ nguyên lịch sử kết nối/Token; metadata postId cũ tiếp tục đọc được.
 - Bộ kiểm thử API bao phủ chuyển dữ liệu, quyền sở hữu, lifecycle, tìm kiếm, phiên bản, gửi lặp và lịch sử cũ. Xem kết quả kiểm thử giao diện và bàn giao tại [phiên thống nhất](../sessions/2026-12-27-uc7-thong-nhat.md).
+
+## 30/12/2026 · Tinh gọn bảng tin
+
+Bảng tin công khai rộng 640px, nội dung có Xem thêm, học phí và lịch giữ trực tiếp. ActionMenu dùng chung chứa thao tác quản lý/báo cáo theo điều kiện cũ. Gửi yêu cầu hoặc Mở trò chuyện ở ngoài menu. Bài của tôi giữ nút tạo mới và trạng thái. Không thêm hành động mở lại/xóa ở trạng thái backend chưa hỗ trợ.

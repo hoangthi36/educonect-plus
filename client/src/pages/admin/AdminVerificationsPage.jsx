@@ -1,3 +1,4 @@
+import Drawer from '../../components/Drawer.jsx'
 import { formatAdminDateTime as formatVnDateTime } from '../../utils/adminFormat.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../styles/onboarding.css'
@@ -425,22 +426,16 @@ function AdminVerificationsPage() {
         </article>
 
         {selectedId && (
-          <aside className="dashboard-card admin-detail-panel admin-stack" aria-label="Chi tiết hồ sơ xác minh">
+          <Drawer title="Hồ sơ xác minh" onClose={() => {
+                  setSelectedId('')
+                  setDetail({ loading: false, error: '', record: null, history: [] })
+                }}><aside className="dashboard-card admin-detail-panel admin-stack" aria-label="Chi tiết hồ sơ xác minh">
             <div className="dashboard-card__heading">
               <div>
                 <span className="eyebrow">Hồ sơ xác minh {record ? `· v${record.version}` : ''}</span>
                 <h2>{record?.name || 'Đang tải…'}</h2>
               </div>
-              <button
-                type="button"
-                className="button button--outline button--small"
-                onClick={() => {
-                  setSelectedId('')
-                  setDetail({ loading: false, error: '', record: null, history: [] })
-                }}
-              >
-                ← Quay lại
-              </button>
+
             </div>
 
             {detail.loading ? (
@@ -622,7 +617,7 @@ function AdminVerificationsPage() {
                 )}
               </>
             )}
-          </aside>
+          </aside></Drawer>
         )}
       </div>
       <dialog ref={confirmation} className="verification-confirm" aria-labelledby="verification-confirm-title" onCancel={event => { if (busy) event.preventDefault() }}>

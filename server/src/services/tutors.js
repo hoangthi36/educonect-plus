@@ -2,7 +2,7 @@ import { profileOf } from '../utils/safeUser.js'
 import { isObjectIdOrHexString } from 'mongoose'
 import User from '../models/User.js'
 import { validationError } from '../utils/httpError.js'
-import { hasContact } from './connections.js'
+import { hasContact, hasDetailedAddress } from './connections.js'
 import { collection, ensure } from './domain.js'
 
 const EARTH_RADIUS_KM = 6371
@@ -370,7 +370,7 @@ function cleanText(value, fallback = '') {
   if (typeof value !== 'string') return fallback
   const trimmed = value.trim()
   if (!trimmed) return fallback
-  return hasContact(trimmed) ? fallback : trimmed
+  return hasContact(trimmed) || hasDetailedAddress(trimmed) ? fallback : trimmed
 }
 
 function sanitizeOffer(offer) {
@@ -424,6 +424,7 @@ export function toPublicTutorCard(record, stats, match, rank) {
     ward,
     subjects,
     experience: cleanText(profile.experience),
+    institution: cleanText(profile.institution),
     rate: match?.rate ?? null,
     durationMinutes: match?.durationMinutes ?? null,
     matchedOffer: match?.primary ? sanitizeOffer(match.primary) : null,
@@ -444,7 +445,6 @@ export function toPublicTutorDetail(record, stats) {
   const major = cleanText(profile.major)
   const institution = cleanText(profile.institution)
   const education = [degree, major, institution].filter(Boolean).join(' · ')
-  const { positiveRate } = extractStatsMetrics(stats)
   const availability = uniqueNonEmpty(card.offers.map((item) => item.availability))
 
   return {
@@ -458,8 +458,6 @@ export function toPublicTutorDetail(record, stats) {
     approach: cleanText(profile.method),
     achievements: cleanText(profile.achievements),
     availability,
-    positiveRate,
-    criteriaSummary: Array.isArray(stats?.criteriaSummary) ? stats.criteriaSummary : [],
   }
 }
 

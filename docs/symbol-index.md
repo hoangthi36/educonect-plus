@@ -141,7 +141,8 @@ Các tên bên dưới dành cho thiết kế, chưa thuộc 10 endpoint hiện 
 |---|---|---|
 | GET /api/tutors/featured | Công khai, nhu cầu tùy chọn | Danh sách thẻ trang chủ, tối đa 10 |
 | GET /api/tutors | Công khai, lọc UC3, sort, cursor | items, nextCursor, asOf cho TutorsPage |
-| GET /api/tutors/:id | Công khai nếu hợp lệ | Hồ sơ, ratingAvg, ratingCount, positiveRate, criteriaSummary cho TutorProfilePage |
+| GET /api/tutors/:id | Công khai nếu hợp lệ | Hồ sơ, ratingAvg, ratingCount cho TutorProfilePage |
+| GET /api/reviews/tutor/:tutorId | Công khai | Nhận xét đã lọc theo UC10.6, tên che một phần, sao và thời gian. Phân trang bằng limit và cursor. |
 | GET /api/posts | Công khai, tab và cursor | Bài được phép xem và tóm tắt sao tác giả nếu là gia sư |
 | GET /api/me/tutor-ranking | Gia sư hiện tại | P, nhóm, thành phần, ngày hết phạt, computedAt, trạng thái đang tính lại |
 | GET /api/admin/tutors/:id/ranking | Admin có quyền | Thành phần, lịch sử, quyết định liên quan, revision |
@@ -312,13 +313,13 @@ server/src/routes/operations.js · claimAdminCreation, operations. routes/modera
 - **Endpoints và hàm gọi:**
   - `GET /api/tutors/featured` → `listFeaturedTutors(query)` — đầu vào tùy chọn `subject`, `level`, `location`, `minPrice`, `maxPrice`; trả `{ items, asOf }` tối đa 10 thẻ theo công thức `9 + 1`. Caller: `client/src/pages/HomePage.jsx` qua `Resource`.
   - `GET /api/tutors` → `searchTutors(query)` — đầu vào `q`, `subject`, `level`, `location`, `minPrice`, `maxPrice`, `near`, `lat`, `lng`, `radius`, `sort` (`relevance` | `price_asc` | `price_desc` | `distance`), `limit` (1–50, mặc định 12), `cursor`; trả `{ items, total, nextCursor, asOf, sort }`. Lỗi `400 VALIDATION_ERROR` khi bộ lọc/tọa độ/cursor sai. Caller: `client/src/pages/TutorsPage.jsx` qua `Resource`.
-  - `GET /api/tutors/:id` → `getPublicTutor(id)` — trả chi tiết công khai cho hồ sơ hợp lệ (gồm `education`, `occupation`, `institution`, `degree`, `major`, `introduction`, `approach`, `achievements`, `availability`, `positiveRate`, `criteriaSummary`, `offers`, `verifiedDocuments` không gồm `identity`); trả `404 DOMAIN_404` nếu ID không hợp lệ, chưa duyệt, bị vô hiệu hoặc khóa 4 vụ. Caller: `client/src/pages/TutorProfilePage.jsx` qua `Resource`.
+  - `GET /api/tutors/:id` → `getPublicTutor(id)` — trả chi tiết công khai cho hồ sơ hợp lệ (gồm `education`, `occupation`, `institution`, `degree`, `major`, `introduction`, `approach`, `achievements`, `availability`, `ratingAvg`, `ratingCount`, `offers`, `verifiedDocuments` không gồm `identity`); trả `404 DOMAIN_404` nếu ID không hợp lệ, chưa duyệt, bị vô hiệu hoặc khóa 4 vụ. Caller: `client/src/pages/TutorProfilePage.jsx` qua `Resource`.
 - **Hàm thuần và ánh xạ (`server/src/services/tutors.js`):** `normalizeText`, `haversineKm`, `extractCoords`, `encodeCursor`, `decodeCursor`, `parseSearchQuery`, `matchOffers`, `computeSearchRank`, `selectFeatured`, `toPublicTutorCard`, `toPublicTutorDetail`. Đọc `verification`, `users` (`User`), `tutorStats` (nếu có); dùng `hasContact` từ `services/connections.js`.
 - **Giao diện & helper Client (UC3 Tác vụ 2):**
   - `client/src/utils/tutorFormat.js`: `documentKindLabels`, `criteriaLabels`, `sortOptions`, `levelSuggestions`, `formatVnd`, `formatRating`, `formatDistance`, `buildActiveFilterChips`. Caller: `TutorCard.jsx`, `TutorsPage.jsx`, `TutorProfilePage.jsx`.
   - `client/src/components/TutorCard.jsx`: thẻ gia sư hiển thị học phí khớp (`matchedOffer`), nhãn minh chứng (không gồm `identity`), khoảng cách và `Chưa có đánh giá` khi `N = 0`.
   - `client/src/pages/TutorsPage.jsx`: gọi `GET /api/tutors` qua `apiRequest` với debounce `200ms` + `AbortController` + nối trang bằng `nextCursor`, quản lý tham số URL (`q`, `subject`, `level`, `location`, `minPrice`, `maxPrice`, `sort`, `near`, `lat`, `lng`, `radius`), `ActiveFilterChips` và `navigator.geolocation`.
-  - `client/src/pages/TutorProfilePage.jsx`: gọi `GET /api/tutors/:id` qua `useResource`/`Result`, render `NotFoundPage` khi `404`, hiển thị bảng `offers`, `positiveRate`, `criteriaSummary` và gọi `POST /api/connections` qua `AuthContext.mutate` khi phụ huynh gửi yêu cầu trao đổi (điều hướng tới `/connections`).
+  - `client/src/pages/TutorProfilePage.jsx`: gọi `GET /api/tutors/:id` qua `useResource`/`Result`, render `NotFoundPage` khi `404`, hiển thị bảng `offers`, `ratingAvg`, `ratingCount` và gọi `POST /api/connections` qua `AuthContext.mutate` khi phụ huynh gửi yêu cầu trao đổi (điều hướng tới `/connections`).
 - **Phân tách điều hướng & vai trò Client (UC3 Tác vụ 3):**
   - `client/src/utils/navigation.js`: `canBrowseTutors(role)`, `getPrimaryNavItems(role)`, `getFooterExploreLinks(role)`. Loại `/tutors` khi `role === 'tutor'`.
   - `client/src/components/SiteHeader.jsx` và `client/src/components/SiteFooter.jsx`: render menu/footer theo vai trò từ `navigation.js`.
@@ -474,3 +475,42 @@ Kiểm thử: `server/test/paymentSandbox.test.js`, `server/scripts/ui.mjs`. Kh�
 | `pages/SupportPage.jsx`, `features/CaseActions.jsx` | Một form `/api/me/support`, giữ danh sách phiếu cũ `/api/support` bên dưới; mở mục theo ?case=, gửi giải trình. |
 
 Kiểm thử: `server/test/uc10.test.js`, `adminCasesRefunds.test.js`, `adminPolicies.test.js`, các ca UC10 được chọn trong `workflow.test.js`, `client/src/utils/uc10.test.js`, `server/scripts/uc10-ui.mjs`. [Biên bản và bảng chênh lệch UC10.7](./sessions/2026-12-27-uc10.md).
+
+## 30/12/2026 · UI thống nhất, Hỗ trợ và UC10
+
+- components/ActionMenu.jsx: actions/children, quyền do caller, disabled/loading, danger/divider, align; một menu toàn trang, portal, keyboard, focus. components/Drawer.jsx: native dialog; components/AccountMenu.jsx, ExpandableText.jsx, AdminDateInput.jsx và Icon.jsx dùng chung.
+- utils/supportSuggestions.js: supportSuggestions/guideForQuestion; SupportPage dùng verification/tokens/connections/teaching/review-form hiện có để gợi ý và liên kết route, không tạo dữ liệu fallback giả.
+- services/reportPolicies.js: applyReportPolicy(body, adminUser); POST /api/admin/report-policies/apply, quyền policies+CSRF. sourcePolicyId/editVersion/requestId/reasons/initialize/reason; idempotent, transaction, 400/409, giữ các endpoint nháp/công bố cũ.
+- services/commentModeration.js: classifyPublicComment; dùng chung cho đánh giá định kỳ và phiếu cuối.
+- services/ranking.js: refreshTutorRating(tutorId, session), chỉ cập nhật thống kê Rating; priorityScore và worker giữ nguyên.
+- services/reviews.js: updateOwnReviewComment, PATCH /api/reviews/:id/comment, parent sở hữu + CSRF + commentVersion; không ghi lại sao. reportPublicReview, POST /api/reviews/tutor/:tutorId/comments/:publicId/report, Client đăng nhập + CSRF; giữ trạng thái công khai, hậu kiểm chống trùng. publicId là mã công khai thay cho ID review gốc trong danh sách công khai. listAdminReviews thêm hidden/reported; moderateAdminReview hỗ trợ hidden và căn cứ vô hiệu hóa.
+
+## 30/12/2026 · Điểm, nhận xét và kháng nghị
+
+| Định nghĩa | Caller, hợp đồng, quyền và tác động |
+|---|---|
+| services/teaching.js finalResponse | Phiếu cuối criteria-v2: >=3 câu có sao không cần comment; dưới ngưỡng vẫn cần phản hồi. queueFinal ingest và cập nhật Rating ngay, không chờ gia sư. |
+| services/reviews.js submitPeriodicReview / updateOwnReviewComment | Tăng commentVersion khi văn bản/quyền chia sẻ đổi, giữ quyết định nếu gửi lại cùng nội dung; sự kiện sau commit làm mới đúng người. Parent + sở hữu + CSRF. |
+| services/reviews.js reportPublicReview | POST /api/reviews/tutor/:tutorId/comments/:publicId/report. Thêm kind=appeal, reason 5–500, evidenceIds <=3 hoặc evidenceRef <=1000, commentVersion tùy chọn. Appeal bắt buộc tutorId chính chủ, bằng chứng thuộc người/vai trò và chưa gắn; 400/403/409 theo lỗi. Idempotent theo người/phiên bản; không tự ẩn/đổi sao. |
+| services/reviews.js listMyReviews / listAdminReviews | /mine nhánh tutor thêm publicId, version, removed và kháng nghị chính chủ/kết quả đã chiếu an toàn. Admin cases thêm reports/snapshot/bằng chứng/lịch sử và ba version. hidden bao gồm rejected. API công khai thêm commentVersion nhưng không trả thông tin báo cáo/tệp. |
+| services/reviews.js moderateAdminReview | POST /api/admin/reviews/:id/moderate, admin cases + CSRF, reason luôn bắt buộc. UI gửi commentVersion/reportRevision/moderationVersion, 409 khi cũ. Atomic quyết định/history/giải quyết reports/audit/notifications. removeFromScore cần enum căn cứ; restoreToScore khôi phục và xóa căn cứ hiện hành. |
+| services/reviews.js reconcileUnmoderatedComments | Nội bộ khi đọc, chỉ phân loại phiếu v2 pending chưa xử lý/đánh dấu; điều kiện kiểm tra lại khi ghi. Không tự thay quyết định/Rating. |
+| services/reports.js uploadReportEvidence / readReportEvidence / submitClientReport | Dùng storage/route cũ. reviewReportId ngăn tái sử dụng tệp đã gắn kháng nghị; quyền đọc uploader hoặc Admin cases giữ nguyên. |
+| middleware/auth.js allowedDuringTutorLock | Thêm GET mine/evidence, POST upload và kind=appeal đúng URL. Chủ sở hữu tiếp tục kiểm tra trong service. Khóa toàn tài khoản vẫn chặn, không cấp chat/Token/moderate. |
+| components/ReviewReportForm.jsx / features/TutorReviewAppeals.jsx | Modal lý do + tệp/tham chiếu, danh sách chính chủ ở TeachingPanel/SupportPage, drawer kết quả và bằng chứng riêng. TutorProfile dùng chung form theo chủ hồ sơ. |
+| pages/admin/AdminReviewModerationPanel.jsx | Danh sách bốn tab, nút Ẩn/Cho phép, drawer có tệp/snapshot/lịch sử; modal quyết định bắt buộc lý do và căn cứ khi vô hiệu hóa. |
+| auth/AuthContext.jsx / useResource.js / NotificationBell.jsx | edu:reviews-updated sau mutate, notification/teaching invalidation cho danh sách. reviewReported mở hàng báo cáo Admin; reviewDecided mở Hỗ trợ gia sư hoặc Lớp học phụ huynh. notificationScope lọc quyền cases khi đọc thông báo. |
+
+[Biên bản và kiểm chứng](./sessions/2026-12-30-uc10-danh-gia-khang-nghi.md). Không xóa API/hàm cũ; không thay route hoặc luồng Token.
+
+## 30/12/2026 · Tên thương hiệu và slogan
+
+components/Brand.jsx: tên hiển thị Educonnect+, brand__tagline chứa đủ slogan trong header/footer. SiteHeader và SiteFooter dùng chung component. HomePage bỏ slogan lặp ở hero. styles/refinement.css bảo đảm slogan không bị ẩn ở breakpoint, header mobile 96px và menu mở bên dưới. Nhãn trang đăng nhập/đăng ký/404/Admin, title/description HTML và mẫu thư dùng Educonnect+. Không đổi tên package, route, file logo, domain, cookie hoặc dữ liệu tài khoản. [Biên bản](./sessions/2026-12-30-brand-slogan.md).
+
+30/12/2026 · HomePage `.audience-card`: styles.css sửa màu chữ nhánh Phụ huynh và bỏ opacity mô tả, dùng primary/text trên nền sáng cho cả hai thẻ. Không đổi hàm/API/route. [Kiểm chứng tương phản](./sessions/2026-12-30-home-tuong-phan.md).
+
+## 30/12/2026 · Chuông tin nhắn
+
+- services/connections.js sendMessage(req,attachment): dùng chung POST messages, POST files và socket message:send. Ghi notification message:<UUID>, type messageReceived, reference connectionId, người/vai trò nhận do server xác định. Transaction chung; retry đã có receipt trả bản cũ và không tạo notification/event. Tin bị chặn không tạo thông báo. Không đổi API, Token hoặc quyền chat/tệp.
+- components/NotificationBell.jsx labels/destination và utils/teachingForm.js NOTIFICATION_LABELS: nhãn Bạn có tin nhắn mới; chuông bấm tới /connections?id=<reference>, dùng POST notifications/read như cũ. Không hiển thị nội dung tin hoặc byte file.
+- server/scripts/message-notifications-ui.mjs: Chrome + API/Socket.IO + DB cô lập, hai chiều, người nhận ở trang khác/đang mở chat, retry HTTP của tin socket, ngoại tuyến/đăng nhập lại mobile và Token giữ nguyên. [Kết quả](./sessions/2026-12-30-uc2-chuong-tin-nhan.md).

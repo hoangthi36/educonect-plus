@@ -83,6 +83,7 @@ test('UC10.7-10.8 Admin /api/admin/report-policies: quyền, mẫu chuẩn, khó
   const noPerm = await loginAgent('no-policies@example.test')
   await noPerm.get('/report-policies').expect(403)
   await noPerm.post('/report-policies', { subjectRole: 'tutor', useDefaultTemplate: true }).expect(403)
+  await noPerm.post('/report-policies/apply', { subjectRole: 'tutor', initialize: true }).expect(403)
 
   const admin = await loginAgent('policies-admin@example.test')
 

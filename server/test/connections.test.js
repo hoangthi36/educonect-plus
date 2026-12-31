@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import { connectDatabase, disconnectDatabase } from '../src/config/database.js'
 import User from '../src/models/User.js'
-import { collection, transaction } from '../src/services/domain.js'
+import { collection, committed, transaction } from '../src/services/domain.js'
+import { listNotifications } from '../src/services/notifications.js'
 import { hasContact, hasDetailedAddress, hasSplitPhone, sendMessage, transition } from '../src/services/connections.js'
 import { postTokens, readWallet } from '../src/services/tokens.js'
 
@@ -35,10 +36,10 @@ test('UC2: consecutive phone fragments do not combine lesson, time and fee numbe
 })
 
 describe('UC2 pre-confirmation service guards', () => {
-  let repl, parent, tutor
+  let repl, parent, tutor, db
   before(async () => {
     repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
-    await connectDatabase(repl.getUri('uc2_guards'))
+    db = (await connectDatabase(repl.getUri('uc2_guards'))).db
     parent = await User.create({ emailVerifiedAt: new Date(), name: 'Phụ huynh UC2', role: 'parent', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only' })
     tutor = await User.create({ emailVerifiedAt: new Date(), name: 'Gia sư UC2', role: 'tutor', emailNormalized: randomUUID() + '@example.test', passwordHash: 'test-only',
       profile: { location: 'Quận 3', offers: [{ subject: 'Toán', level: '10', fee: 300000, minutes: 90 }] } })
@@ -118,5 +119,77 @@ describe('UC2 pre-confirmation service guards', () => {
     assert.ok(shared.text.includes('0901234567'))
     assert.equal((await readWallet(tutor.id)).used, 1)
     assert.equal(await collection('teachingRecords').countDocuments({ connectionId: id }), 1)
+  })
+
+  test('new messages notify only the other role, persist for offline recipients and do not repeat on retry', async () => {
+    const id = await chat()
+    const wallet = await readWallet(tutor.id)
+    const requestId = randomUUID()
+    const changes = []
+    const listener = change => changes.push(change)
+    committed.on('change', listener)
+    try {
+      const first = await send(id, 'Nội dung chỉ dành cho hội thoại.', parent, requestId)
+      assert.equal((await send(id, first.text, parent, requestId))._id, first._id)
+      assert.equal(await collection('notifications').countDocuments({ reference: id, type: 'messageReceived' }), 1)
+      const notice = await collection('notifications').findOne({ _id: 'message:' + first._id })
+      assert.deepEqual([notice.recipientId, notice.recipientRole, notice.reference, notice.type], [tutor.id, 'tutor', id, 'messageReceived'])
+      assert.equal(notice.readAt, undefined)
+      assert.equal(notice.text, undefined)
+      const page = await listNotifications({ id: tutor.id }, 'tutor')
+      assert.ok(page.items.some(item => item._id === notice._id))
+      assert.ok(page.unreadCount > 0)
+      assert.equal((await listNotifications({ id: tutor.id }, 'parent')).items.some(item => item._id === notice._id), false)
+      assert.equal((await listNotifications({ id: parent.id }, 'parent')).items.some(item => item._id === notice._id), false)
+      assert.equal(JSON.stringify(page).includes(first.text), false)
+      const reply = await send(id, 'Mình đã nhận được tin nhắn.', tutor)
+      const replyNotice = await collection('notifications').findOne({ _id: 'message:' + reply._id })
+      assert.deepEqual([replyNotice.recipientId, replyNotice.recipientRole], [parent.id, 'parent'])
+      assert.equal(changes.filter(change => change.event === 'notification:changed').length, 2)
+      assert.equal(changes.filter(change => change.event === 'message:created').length, 2)
+      assert.deepEqual(changes.filter(change => change.event === 'notification:changed').map(change => change.data), [
+        { recipientRole: 'tutor', recipientId: tutor.id }, { recipientRole: 'parent', recipientId: parent.id },
+      ])
+      assert.deepEqual(await readWallet(tutor.id), wallet)
+    } finally { committed.off('change', listener) }
+  })
+
+  test('blocked messages do not create notifications or emit changes', async () => {
+    const id = await chat()
+    const changes = []
+    const listener = change => changes.push(change)
+    committed.on('change', listener)
+    try {
+      await assert.rejects(send(id, 'Liên hệ 0912345678'), { status: 400 })
+      await assert.rejects(send(id, 'Nội dung người ngoài', { id: 'not-a-participant', role: 'parent' }), { status: 404 })
+      assert.equal(await collection('notifications').countDocuments({ reference: id }), 0)
+      assert.equal(await collection('messages').countDocuments({ connectionId: id }), 0)
+      assert.deepEqual(changes, [])
+    } finally { committed.off('change', listener) }
+  })
+
+  test('notification write failure rolls back the message, receipt and sequence, with no emitted event', async () => {
+    const id = await chat()
+    const requestId = randomUUID()
+    await collection('notifications').updateOne({ _id: 'notification-validator-fixture' }, { $set: { type: 'test' } }, { upsert: true })
+    await db.command({ collMod: 'notifications', validator: { type: { $ne: 'messageReceived' } }, validationLevel: 'strict' })
+    const changes = []
+    const listener = change => changes.push(change)
+    committed.on('change', listener)
+    try {
+      await assert.rejects(send(id, 'Tin nhắn kiểm tra giao dịch.', parent, requestId))
+      assert.equal(await collection('messages').countDocuments({ connectionId: id }), 0)
+      assert.equal(await collection('messageRequests').countDocuments({ _id: id + ':' + parent.id + ':' + requestId }), 0)
+      assert.equal((await collection('connections').findOne({ _id: id })).messageCount, 0)
+      assert.equal(await collection('notifications').countDocuments({ reference: id }), 0)
+      assert.deepEqual(changes, [])
+    } finally {
+      committed.off('change', listener)
+      await db.command({ collMod: 'notifications', validator: {} })
+      await collection('notifications').deleteOne({ _id: 'notification-validator-fixture' })
+    }
+    const saved = await send(id, 'Tin nhắn kiểm tra giao dịch.', parent, requestId)
+    assert.equal(saved.sequence, 1)
+    assert.ok(await collection('notifications').findOne({ _id: 'message:' + saved._id }))
   })
 })

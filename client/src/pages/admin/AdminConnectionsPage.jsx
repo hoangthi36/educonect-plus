@@ -1,3 +1,7 @@
+import { formatAdminReference } from '../../utils/adminFormat.js'
+import Drawer from '../../components/Drawer.jsx'
+import AdminDateInput from '../../components/AdminDateInput.jsx'
+import ActionMenu from '../../components/ActionMenu.jsx'
 import { formatAdminDateTime as formatVnDateTime } from '../../utils/adminFormat.js'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -208,16 +212,16 @@ function AdminConnectionsPage() {
             </label>
             <label className="form-field">
               <span>Từ ngày</span>
-              <input
-                type="date"
+              <AdminDateInput
+
                 value={fromDate}
                 onChange={(e) => updateParams({ from: e.target.value })}
               />
             </label>
             <label className="form-field">
               <span>Đến ngày</span>
-              <input
-                type="date"
+              <AdminDateInput
+
                 value={toDate}
                 onChange={(e) => updateParams({ to: e.target.value })}
               />
@@ -254,7 +258,7 @@ function AdminConnectionsPage() {
                   <tbody>
                     {state.items.map((item) => (
                       <tr key={item.id} className={selectedId === item.id ? 'is-selected' : ''}>
-                        <td data-label="Mã kết nối"><code>{item.id}</code></td>
+                        <td data-label="Mã kết nối"><code>{formatAdminReference(item.id)}</code></td>
                         <td data-label="Phụ huynh">{item.parentName || item.parentId}</td>
                         <td data-label="Gia sư">{item.tutorName || item.tutorId}</td>
                         <td data-label="Trạng thái">
@@ -265,7 +269,7 @@ function AdminConnectionsPage() {
                         <td data-label="Lớp học">{TEACHING_LABELS[item.teachingStatus] || item.teachingStatus}</td>
                         <td data-label="Token giữ">{HOLD_LABELS[item.holdState] || item.holdState}</td>
                         <td data-label="Ngày tạo">{formatVnDateTime(item.createdAt)}</td>
-                        <td data-label="Thao tác">
+                        <td data-label="Thao tác"><ActionMenu label="Thao tác">
                           <button
                             type="button"
                             className="button button--outline button--small"
@@ -273,7 +277,7 @@ function AdminConnectionsPage() {
                           >
                             Xem
                           </button>
-                        </td>
+                        </ActionMenu></td>
                       </tr>
                     ))}
                   </tbody>
@@ -297,22 +301,16 @@ function AdminConnectionsPage() {
         </article>
 
         {selectedId && (
-          <aside className="dashboard-card admin-detail-panel admin-stack" aria-label="Chi tiết kết nối">
+          <Drawer title="Chi tiết kết nối" onClose={() => {
+                  setSelectedId('')
+                  setDetail({ loading: false, error: '', data: null })
+                }}><aside className="dashboard-card admin-detail-panel admin-stack" aria-label="Chi tiết kết nối">
             <div className="dashboard-card__heading">
               <div>
                 <span className="eyebrow">Chi tiết kết nối</span>
                 <h2><code>{selectedId}</code></h2>
               </div>
-              <button
-                type="button"
-                className="button button--outline button--small"
-                onClick={() => {
-                  setSelectedId('')
-                  setDetail({ loading: false, error: '', data: null })
-                }}
-              >
-                ← Quay lại
-              </button>
+
             </div>
 
             {detail.loading ? (
@@ -413,7 +411,7 @@ function AdminConnectionsPage() {
                 </div>
               </>
             )}
-          </aside>
+          </aside></Drawer>
         )}
       </div>
     </div>

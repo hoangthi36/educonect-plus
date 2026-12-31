@@ -682,6 +682,20 @@ test('UC8/10: tutor role lock preserves only own appeal, support and account his
   await t.post(report+'/respond',response).expect(409)
   await t.post('support',{requestId:randomUUID(),body:'Về khiếu nại'}).expect(200)
   assert.equal((await outsider.get('support')).body.items.length,0)
+  const reviewId = randomUUID()
+  await collection('reviews').insertOne({ _id: reviewId, tutorId: t.id, parentId: p.id, shareComment: true, commentModerationStatus: 'approved', comment: 'Gia sư đến muộn và giảng bài quá nhanh.', status: 'SCORED', scoreUnits: 60 })
+  const publicReview = (await p.get('reviews/tutor/' + t.id).expect(200)).body.items.find(item => item.comment === 'Gia sư đến muộn và giảng bài quá nhanh.')
+  const commentPath = 'reviews/tutor/' + t.id + '/comments/' + publicReview.publicId + '/report'
+  const proof = (await t.post('reports/evidence', image).expect(201)).body.id
+  await t.get('reports/evidence/' + proof).expect(200)
+  await outsider.get('reports/evidence/' + proof).expect(403)
+  assert.ok((await t.get('reviews/mine').expect(200)).body.items.some(item => item.id === reviewId))
+  const appeal = { kind: 'appeal', reason: 'Đề nghị đối chiếu lịch học.', evidenceIds: [proof] }
+  await outsider.post(commentPath, appeal).expect(403)
+  await t.post(commentPath, { reason: 'Báo cáo thông thường vẫn bị khóa.' }).expect(403)
+  await t.post(commentPath, appeal).expect(200)
+  assert.equal((await collection('reviews').findOne({ _id: reviewId })).commentModerationStatus, 'approved')
+  await t.post('admin/reviews/' + reviewId + '/moderate', { decision: 'approved', reason: 'Không có quyền.' }).expect(403)
   await User.updateOne({_id:t.id},{accountStatus:'disabled'})
   for(const url of ['reports','support','tokens'])await t.get(url).expect(403)
   await t.post('support',{requestId:randomUUID(),body:'Về khiếu nại'}).expect(403)
@@ -865,17 +879,18 @@ test('Merge UC6/10: one periodic review per parent and period, permission checks
   await p.put(path + '/reviews/P2', data).expect(409)
   const { review } = (await p.put(url, data).expect(200)).body
   assert.equal(review.rating, 5)
-  assert.equal(review.commentModerationStatus, 'pending')
+  assert.equal(review.commentModerationStatus, 'approved')
   assert.equal((await p.put(url, data).expect(200)).body.review.created, false)
   assert.equal(await collection('reviews').countDocuments({ teachingId: id }), 1)
   assert.ok(await collection('rankingJobs').findOne({ accountId: t.id }))
-  assert.equal(await collection('tutorStats').countDocuments({ _id: t.id }), 0)
+  assert.equal((await collection('tutorStats').findOne({ _id: t.id })).ratingAvg, 5)
+  assert.equal((await collection('tutorStats').findOne({ _id: t.id })).priorityScore, undefined)
   const moderator = await actor('admin', ['cases'])
   const moderate = 'admin/reviews/' + encodeURIComponent(review.id) + '/moderate'
-  const exclude = { decision: 'rejected', removeFromScore: true, reason: 'Kiểm tra phiếu' }
+  const exclude = { decision: 'rejected', removeFromScore: true, invalidityReason: 'ineligible', reason: 'Kiểm tra phiếu' }
   await (await actor('admin',['support'])).post(moderate, exclude).expect(403)
   assert.equal((await moderator.post(moderate, exclude).expect(200)).body.scoreRecalculated, false)
-  assert.equal(await collection('tutorStats').countDocuments({ _id: t.id }), 0)
+  assert.equal((await collection('tutorStats').findOne({ _id: t.id })).N, 0)
   const previous = app.locals.reviewWorker
   try {
     app.locals.reviewWorker = true

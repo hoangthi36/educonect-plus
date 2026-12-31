@@ -15,14 +15,18 @@ const labels = {
   caseDecided: 'Vụ việc đã có kết luận',
   refundConfirmation: 'Cần xác nhận bồi hoàn', refundCompleted: 'Đã bồi hoàn Token', refundRejected: 'Bồi hoàn bị từ chối',
   supportReply: 'Hỗ trợ đã phản hồi', supportDone: 'Phiếu hỗ trợ đã hoàn tất',
+  reviewReported: 'Có báo cáo nhận xét cần xem xét', reviewDecided: 'Nhận xét đã có kết quả xử lý',
+  messageReceived: 'Bạn có tin nhắn mới',
 }
 
 function destination(item, role) {
+  if (item.type === 'reviewReported' && role === 'admin') return '/admin/cases?tab=reviews&moderationStatus=reported'
+  if (item.type === 'reviewDecided') return role === 'tutor' ? '/support?reviews=1' : '/connections?tab=classes&reviews=1'
   if (item.type.startsWith('case') && role === 'admin') return '/admin/cases/' + encodeURIComponent(item.reference)
   if (item.type.startsWith('case')) return '/support?case=' + encodeURIComponent(item.reference)
   if (['paymentPaid', 'sandboxPaymentPaid'].includes(item.type)) return role === 'admin'
     ? '/admin/tokens?q=' + encodeURIComponent(item.reference) : '/tutor/credits'
-  if (['request', 'accept', 'decline', 'close', 'propose', 'revise', 'confirm'].includes(item.type)) return '/connections?id=' + encodeURIComponent(item.reference)
+  if (['messageReceived', 'request', 'accept', 'decline', 'close', 'propose', 'revise', 'confirm'].includes(item.type)) return '/connections?id=' + encodeURIComponent(item.reference)
   if (['teachingEnded', 'finalReviewRequested', 'periodicReviewRequested'].includes(item.type)) return '/connections?tab=classes'
   if (['verified', 'supplement', 'rejected'].includes(item.type)) return '/tutor/dashboard'
   if (item.type.startsWith('case') || item.type.startsWith('refund') || item.type.startsWith('support')) return '/support'

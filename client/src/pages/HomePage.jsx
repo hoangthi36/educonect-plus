@@ -203,7 +203,7 @@ function HomePage() {
             <span className="eyebrow">Cách hoạt động</span>
             <h2 id="process-title">Ba bước để bắt đầu một kết nối phù hợp</h2>
             <p>
-              Educonect+ ưu tiên một hành trình dễ hiểu: bắt đầu từ nhu cầu thật, trao đổi rõ ràng
+              Educonnect+ ưu tiên một hành trình dễ hiểu: bắt đầu từ nhu cầu thật, trao đổi rõ ràng
               và chỉ tiếp tục khi cả hai bên thấy phù hợp.
             </p>
             {isTutor ? (
@@ -230,7 +230,7 @@ function HomePage() {
           <div className="container">
             <div className="section-heading section-heading--center">
               <span className="eyebrow">Mỗi bên một nhu cầu</span>
-              <h2 id="audience-title">Educonect+ đồng hành từ điểm bắt đầu</h2>
+              <h2 id="audience-title">Educonnect+ đồng hành từ điểm bắt đầu</h2>
             </div>
             <div className="audience-grid">
               {isParent ? (
