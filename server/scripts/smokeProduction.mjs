@@ -34,7 +34,7 @@ try {
   const app = createApp({ config, sessionStore, serveClient: true, clientDirectory })
 
   const home = await request(app).get('/').set('Accept', 'text/html').expect(200)
-  assert.match(home.text, /Educonect\+/)
+  assert.match(home.text, /Educonnect\+/)
 
   const deepLink = await request(app).get('/tutor/dashboard').set('Accept', 'text/html').expect(200)
   assert.match(deepLink.headers['content-type'], /text\/html/)
